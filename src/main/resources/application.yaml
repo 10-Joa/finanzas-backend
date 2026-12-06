@@ -1,0 +1,12 @@
+spring:
+  application:
+    name: finanzas-api
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/finanzas
+    username: finanzas
+    password: finanzas
+
+springdoc:
+  swagger-ui:
+    url: /openapi.yaml        # muestra el contrato escrito a mano
+    path: /swagger-ui.html

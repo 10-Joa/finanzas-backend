@@ -1,0 +1,5450 @@
+openapi: 3.0.3
+info:
+  title: Finanzas API
+  version: 0.1.0
+  description: 'Contrato del API de Finanzas Personales.
+
+
+    - Autenticación: JWT en `Authorization: Bearer <token>`. Es **global**: todos los endpoints la exigen salvo los públicos
+    (`/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/invitations/preview`,
+    `/invitations/decline`).
+
+    - Espacio activo: los endpoints de negocio exigen `X-Workspace-Id`, validado contra tus membresías.
+
+    - Trazabilidad: toda petición lleva `X-Request-Id` (UUID; si no lo envías se genera). Vuelve en la respuesta, en los errores
+    (`requestId`) y en los logs.
+
+    - Los tokens (invitaciones, recuperación de contraseña) viajan siempre en el cuerpo, nunca en la ruta ni en la query.
+
+    - Un movimiento es un solo registro: pagos de proyecto, aportes y cuotas se ven en Semana, Resumen y Reportes sin duplicarse.
+
+    - Errores: `application/problem+json` (RFC 7807).
+
+    - Estado: contrato de diseño. Los endpoints se implementan por fases.'
+servers:
+- url: http://localhost:8080/api/v1
+  description: Local
+tags:
+- name: Auth
+  description: Registro, sesión y contraseñas
+- name: Workspaces
+  description: Espacios, ajustes, miembros e invitaciones
+- name: Accounts
+  description: Cuentas y estados de cuenta de tarjeta
+- name: Categories
+  description: Categorías
+- name: Transactions
+  description: 'Movimientos: un solo registro, varias vistas'
+- name: ExchangeRates
+  description: Tipos de cambio sugeridos
+- name: Recurring
+  description: Gastos e ingresos recurrentes
+- name: Installments
+  description: Compras en cuotas
+- name: Projects
+  description: 'Proyectos: áreas, trabajos y pagos'
+- name: Savings
+  description: Metas de ahorro
+- name: Budgets
+  description: Presupuestos por categoría (fase 7)
+- name: Reports
+  description: Reportes (solo lectura). Respetan el criterio de tarjetas del espacio.
+- name: Imports
+  description: Importación CSV (fase 7)
+- name: Audit
+  description: Historial de cambios
+paths:
+  /auth/register:
+    post:
+      tags:
+      - Auth
+      operationId: register
+      summary: Crear cuenta (crea también tu espacio propio)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          headers:
+            X-Request-Id: &id001
+              $ref: '#/components/headers/RequestId'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      operationId: login
+      summary: Iniciar sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /auth/refresh:
+    post:
+      tags:
+      - Auth
+      operationId: refresh
+      summary: Renovar el token de acceso (rota el refresh token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenResponse'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      operationId: logout
+      summary: Cerrar sesión (revoca el refresh token)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /auth/forgot-password:
+    post:
+      tags:
+      - Auth
+      operationId: forgotPassword
+      summary: Pedir enlace de recuperación (respuesta siempre genérica)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '202':
+          description: Aceptado
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /auth/reset-password:
+    post:
+      tags:
+      - Auth
+      operationId: resetPassword
+      summary: Definir contraseña nueva con el token del correo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /auth/change-password:
+    post:
+      tags:
+      - Auth
+      operationId: changePassword
+      summary: Cambiar contraseña (pide la actual)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /me:
+    get:
+      tags:
+      - Auth
+      operationId: me
+      summary: Usuario actual
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /workspaces:
+    get:
+      tags:
+      - Workspaces
+      operationId: listWorkspaces
+      summary: Mis espacios
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Workspace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+    post:
+      tags:
+      - Workspaces
+      operationId: createWorkspace
+      summary: Crear espacio nuevo (quedas como dueño)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceCreate'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /workspaces/{workspaceId}:
+    get:
+      tags:
+      - Workspaces
+      operationId: getWorkspace
+      summary: Detalle del espacio
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+  /workspaces/{workspaceId}/settings:
+    put:
+      tags:
+      - Workspaces
+      operationId: updateSettings
+      summary: Moneda base, zona horaria, semana, criterio de tarjetas y módulos
+      description: 'Solo el dueño (x-required-role: OWNER).'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceSettings'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: OWNER
+  /workspaces/{workspaceId}/members:
+    get:
+      tags:
+      - Workspaces
+      operationId: listMembers
+      summary: Miembros y roles
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Member'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+  /workspaces/{workspaceId}/members/{userId}/role:
+    put:
+      tags:
+      - Workspaces
+      operationId: updateMemberRole
+      summary: Cambiar rol de un miembro
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RoleUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: OWNER
+  /workspaces/{workspaceId}/members/{userId}:
+    delete:
+      tags:
+      - Workspaces
+      operationId: removeMember
+      summary: Quitar a un miembro
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: OWNER
+  /workspaces/{workspaceId}/invitations:
+    get:
+      tags:
+      - Workspaces
+      operationId: listInvitations
+      summary: Invitaciones pendientes
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Invitation'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: OWNER
+    post:
+      tags:
+      - Workspaces
+      operationId: createInvitation
+      summary: Invitar a alguien (devuelve el enlace para correo, WhatsApp o copiar)
+      description: Si el correo está configurado, también lo envía.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationCreate'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: OWNER
+  /workspaces/{workspaceId}/invitations/{invitationId}:
+    delete:
+      tags:
+      - Workspaces
+      operationId: revokeInvitation
+      summary: Revocar una invitación
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: OWNER
+  /me/invitations:
+    get:
+      tags:
+      - Workspaces
+      operationId: myInvitations
+      summary: Invitaciones pendientes para mi correo
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InvitationPreview'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /accounts:
+    get:
+      tags:
+      - Accounts
+      operationId: listAccounts
+      summary: Listar cuentas
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: includeArchived
+        in: query
+        required: false
+        description: Incluir archivadas
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Accounts
+      operationId: createAccount
+      summary: Crear cuenta (nombre libre)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /accounts/balances:
+    get:
+      tags:
+      - Accounts
+      operationId: accountBalances
+      summary: Saldo de cada cuenta y total en moneda base
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AccountBalance'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /accounts/{accountId}:
+    get:
+      tags:
+      - Accounts
+      operationId: getAccount
+      summary: Detalle
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    put:
+      tags:
+      - Accounts
+      operationId: updateAccount
+      summary: Editar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Accounts
+      operationId: deleteAccount
+      summary: Archivar o borrar (borrado lógico)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /accounts/{accountId}/statements:
+    get:
+      tags:
+      - Accounts
+      operationId: listStatements
+      summary: Estados de cuenta de una tarjeta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CardStatement'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+  /accounts/{accountId}/statements/{period}:
+    put:
+      tags:
+      - Accounts
+      operationId: upsertStatement
+      summary: Fechas reales de corte y pago de un mes
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: period
+        in: path
+        required: true
+        schema:
+          type: string
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardStatementInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardStatement'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /categories:
+    get:
+      tags:
+      - Categories
+      operationId: listCategories
+      summary: Listar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: kind
+        in: query
+        required: false
+        description: Filtrar por tipo
+        schema:
+          type: string
+          enum:
+          - INCOME
+          - EXPENSE
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Category'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Categories
+      operationId: createCategory
+      summary: Crear
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /categories/{categoryId}:
+    put:
+      tags:
+      - Categories
+      operationId: updateCategory
+      summary: Editar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Categories
+      operationId: deleteCategory
+      summary: Borrar (lógico)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /transactions:
+    get:
+      tags:
+      - Transactions
+      operationId: listTransactions
+      summary: Listar con filtros y paginación por cursor
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Desde (incluida)
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: Hasta (incluida)
+        schema:
+          type: string
+          format: date
+      - name: accountId
+        in: query
+        required: false
+        description: Cuenta
+        schema:
+          type: string
+          format: uuid
+      - name: categoryId
+        in: query
+        required: false
+        description: Categoría
+        schema:
+          type: string
+          format: uuid
+      - name: projectId
+        in: query
+        required: false
+        description: Proyecto
+        schema:
+          type: string
+          format: uuid
+      - name: type
+        in: query
+        required: false
+        description: Tipo
+        schema:
+          type: string
+          enum:
+          - INCOME
+          - EXPENSE
+          - TRANSFER
+      - name: status
+        in: query
+        required: false
+        description: Estado
+        schema:
+          type: string
+          enum:
+          - POSTED
+          - PLANNED
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor de la página anterior
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: Máximo por página
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionPage'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Transactions
+      operationId: createTransaction
+      summary: Registrar movimiento
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /transactions/{transactionId}:
+    get:
+      tags:
+      - Transactions
+      operationId: getTransaction
+      summary: Detalle
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    put:
+      tags:
+      - Transactions
+      operationId: updateTransaction
+      summary: Editar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Transactions
+      operationId: deleteTransaction
+      summary: Eliminar (va a la papelera)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /transactions/{transactionId}/confirm:
+    post:
+      tags:
+      - Transactions
+      operationId: confirmTransaction
+      summary: Confirmar un movimiento pendiente (PLANNED a POSTED)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /exchange-rates:
+    get:
+      tags:
+      - ExchangeRates
+      operationId: listRates
+      summary: Tipos de cambio usados
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Moneda origen
+        schema:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+      - name: to
+        in: query
+        required: false
+        description: Moneda destino
+        schema:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExchangeRate'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - ExchangeRates
+      operationId: createRate
+      summary: Guardar un tipo de cambio
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeRateInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRate'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /recurring-rules:
+    get:
+      tags:
+      - Recurring
+      operationId: listRules
+      summary: Listar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RecurringRule'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Recurring
+      operationId: createRule
+      summary: Crear
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecurringRuleInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecurringRule'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /recurring-rules/{ruleId}:
+    put:
+      tags:
+      - Recurring
+      operationId: updateRule
+      summary: Editar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecurringRuleInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecurringRule'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Recurring
+      operationId: deleteRule
+      summary: Borrar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /installment-plans:
+    get:
+      tags:
+      - Installments
+      operationId: listPlans
+      summary: Listar planes
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/InstallmentPlan'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Installments
+      operationId: createPlan
+      summary: Crear plan (genera el cronograma estimado)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallmentPlanInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /installment-plans/{planId}:
+    get:
+      tags:
+      - Installments
+      operationId: getPlan
+      summary: Detalle con cronograma
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstallmentPlan'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    delete:
+      tags:
+      - Installments
+      operationId: deletePlan
+      summary: Borrar plan
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /installment-plans/{planId}/installments/{number}/pay:
+    post:
+      tags:
+      - Installments
+      operationId: payInstallment
+      summary: Pagar una cuota con el monto real
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayInstallmentRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Installment'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /projects:
+    get:
+      tags:
+      - Projects
+      operationId: listProjects
+      summary: Listar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: status
+        in: query
+        required: false
+        description: Estado
+        schema:
+          type: string
+          enum:
+          - IDEA
+          - PLANNED
+          - IN_PROGRESS
+          - DONE
+          - CANCELLED
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Project'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Projects
+      operationId: createProject
+      summary: Crear (solo el nombre es obligatorio)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /projects/{projectId}:
+    get:
+      tags:
+      - Projects
+      operationId: getProject
+      summary: Detalle
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    put:
+      tags:
+      - Projects
+      operationId: updateProject
+      summary: Editar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Projects
+      operationId: deleteProject
+      summary: Borrar (lógico)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /projects/{projectId}/summary:
+    get:
+      tags:
+      - Projects
+      operationId: projectSummary
+      summary: Presupuesto, pagado, estados por trabajo y pagos programados
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSummary'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+  /projects/{projectId}/areas:
+    post:
+      tags:
+      - Projects
+      operationId: createArea
+      summary: Agregar área
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectAreaInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectArea'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /projects/{projectId}/areas/{areaId}:
+    put:
+      tags:
+      - Projects
+      operationId: updateArea
+      summary: Editar área
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectAreaInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectArea'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Projects
+      operationId: deleteArea
+      summary: Borrar área
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /projects/{projectId}/items:
+    post:
+      tags:
+      - Projects
+      operationId: createItem
+      summary: Agregar trabajo
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectItemInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectItem'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /projects/{projectId}/items/{itemId}:
+    put:
+      tags:
+      - Projects
+      operationId: updateItem
+      summary: Editar trabajo
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectItemInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectItem'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Projects
+      operationId: deleteItem
+      summary: Borrar trabajo
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /projects/{projectId}/payments:
+    post:
+      tags:
+      - Projects
+      operationId: createPayment
+      summary: Registrar un pago (crea el movimiento con el vínculo al proyecto y al trabajo)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectPaymentInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /projects/{projectId}/payment-plan:
+    post:
+      tags:
+      - Projects
+      operationId: createPaymentPlan
+      summary: Programar pagos acordados (movimientos PLANNED)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentPlanInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Transaction'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals:
+    get:
+      tags:
+      - Savings
+      operationId: listGoals
+      summary: Listar metas
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: status
+        in: query
+        required: false
+        description: Estado
+        schema:
+          type: string
+          enum:
+          - IDEA
+          - ACTIVE
+          - PAUSED
+          - ACHIEVED
+          - CANCELLED
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Goal'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Savings
+      operationId: createGoal
+      summary: Crear meta (solo el nombre es obligatorio)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals/{goalId}:
+    get:
+      tags:
+      - Savings
+      operationId: getGoal
+      summary: Detalle
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    put:
+      tags:
+      - Savings
+      operationId: updateGoal
+      summary: Editar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Savings
+      operationId: deleteGoal
+      summary: Borrar (lógico)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals/{goalId}/profile:
+    put:
+      tags:
+      - Savings
+      operationId: updateGoalProfile
+      summary: 'Ficha: destino, duración, frase y notas'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalProfile'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals/{goalId}/cover:
+    post:
+      tags:
+      - Savings
+      operationId: uploadGoalCover
+      summary: Subir la foto de la meta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Goal'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals/{goalId}/places:
+    get:
+      tags:
+      - Savings
+      operationId: listPlaces
+      summary: Lugares por visitar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GoalPlace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Savings
+      operationId: createPlace
+      summary: Agregar lugar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalPlaceInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalPlace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals/{goalId}/places/{placeId}:
+    put:
+      tags:
+      - Savings
+      operationId: updatePlace
+      summary: Editar lugar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: placeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalPlaceInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalPlace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Savings
+      operationId: deletePlace
+      summary: Borrar lugar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: placeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals/{goalId}/items:
+    get:
+      tags:
+      - Savings
+      operationId: listGoalItems
+      summary: Presupuesto por rubros
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GoalItem'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Savings
+      operationId: createGoalItem
+      summary: Agregar rubro (si hay rubros, el monto objetivo se calcula con ellos)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalItemInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalItem'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals/{goalId}/items/{itemId}:
+    put:
+      tags:
+      - Savings
+      operationId: updateGoalItem
+      summary: Editar rubro
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoalItemInput'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalItem'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+    delete:
+      tags:
+      - Savings
+      operationId: deleteGoalItem
+      summary: Borrar rubro
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/goals/{goalId}/progress:
+    get:
+      tags:
+      - Savings
+      operationId: goalProgress
+      summary: Avance, promedio real y fecha estimada
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalProgress'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+  /savings/goals/{goalId}/projection:
+    get:
+      tags:
+      - Savings
+      operationId: goalProjection
+      summary: 'Simulador: cuánto tardas con un aporte mensual'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      - name: monthly
+        in: query
+        required: true
+        description: Aporte mensual a simular
+        schema:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GoalProjection'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+  /savings/goals/{goalId}/term-options:
+    get:
+      tags:
+      - Savings
+      operationId: goalTermOptions
+      summary: Opciones por plazo (1, 2, 3, 5, 7, 10, 15 años) y plazo libre
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      - name: years
+        in: query
+        required: false
+        description: Plazo libre en años
+        schema:
+          type: number
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermOptions'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+  /savings/goals/{goalId}/contributions:
+    get:
+      tags:
+      - Savings
+      operationId: listContributions
+      summary: Aportes
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Contribution'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Savings
+      operationId: addContribution
+      summary: Agregar aporte (seguimiento o transferencia real)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContributionInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contribution'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /savings/summary:
+    get:
+      tags:
+      - Savings
+      operationId: savingsSummary
+      summary: Resumen de ahorro de todo el espacio
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavingsSummary'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /budgets:
+    get:
+      tags:
+      - Budgets
+      operationId: listBudgets
+      summary: Listar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: month
+        in: query
+        required: false
+        description: Mes
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          example: 2026-12
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Budget'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+    post:
+      tags:
+      - Budgets
+      operationId: upsertBudget
+      summary: Crear o actualizar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetInput'
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Budget'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /budgets/{budgetId}:
+    delete:
+      tags:
+      - Budgets
+      operationId: deleteBudget
+      summary: Borrar
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: budgetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /reports/weekly:
+    get:
+      tags:
+      - Reports
+      operationId: weeklyReport
+      summary: Vista semanal
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: month
+        in: query
+        required: true
+        description: Mes a mostrar
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          example: 2026-12
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeeklyReport'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /reports/monthly:
+    get:
+      tags:
+      - Reports
+      operationId: monthlyReport
+      summary: Ingresos vs egresos por mes
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Desde (incluida)
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: Hasta (incluida)
+        schema:
+          type: string
+          format: date
+      - name: accountId
+        in: query
+        required: false
+        description: Cuenta
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyReport'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /reports/by-category:
+    get:
+      tags:
+      - Reports
+      operationId: byCategoryReport
+      summary: Categorías, con comparación contra el promedio
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Desde (incluida)
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: Hasta (incluida)
+        schema:
+          type: string
+          format: date
+      - name: compare
+        in: query
+        required: false
+        description: Comparar contra
+        schema:
+          type: string
+          enum:
+          - avg6m
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryReport'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /reports/net-savings:
+    get:
+      tags:
+      - Reports
+      operationId: netSavingsReport
+      summary: Ahorro neto por mes
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: months
+        in: query
+        required: false
+        description: Cantidad de meses
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NetSavingsReport'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /reports/commitments:
+    get:
+      tags:
+      - Reports
+      operationId: commitmentsReport
+      summary: 'Compromisos próximos: cuotas, pagos programados y recurrentes'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: months
+        in: query
+        required: false
+        description: Cantidad de meses
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommitmentsReport'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /reports/card-purchases-by-category:
+    get:
+      tags:
+      - Reports
+      operationId: cardPurchasesByCategory
+      summary: Compras con tarjeta por categoría (para el criterio al pagar)
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Desde (incluida)
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: Hasta (incluida)
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategoryReport'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /reports/export.csv:
+    get:
+      tags:
+      - Reports
+      operationId: exportCsv
+      summary: Exportar movimientos del rango en CSV
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Desde (incluida)
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        description: Hasta (incluida)
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            text/csv:
+              schema:
+                type: string
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+  /imports:
+    post:
+      tags:
+      - Imports
+      operationId: uploadImport
+      summary: Subir archivo
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /imports/{batchId}:
+    get:
+      tags:
+      - Imports
+      operationId: previewImport
+      summary: 'Previsualizar: columnas, duplicados y errores'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportPreview'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+    delete:
+      tags:
+      - Imports
+      operationId: undoImport
+      summary: Deshacer el lote
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /imports/{batchId}/confirm:
+    post:
+      tags:
+      - Imports
+      operationId: confirmImport
+      summary: Confirmar la importación
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportBatch'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+  /audit-log:
+    get:
+      tags:
+      - Audit
+      operationId: listAudit
+      summary: Historial del espacio
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: entity
+        in: query
+        required: false
+        description: Entidad
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        description: Cursor
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: Máximo
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AuditEntry'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: OWNER
+  /invitations/preview:
+    post:
+      tags:
+      - Workspaces
+      operationId: previewInvitation
+      summary: Ver una invitación con su token (para mostrarla antes de iniciar sesión)
+      description: Público. El token viaja en el cuerpo. Responde 404 si no existe, venció o fue revocada.
+      requestBody: &id002
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationTokenRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPreview'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /invitations/accept:
+    post:
+      tags:
+      - Workspaces
+      operationId: acceptInvitation
+      summary: Aceptar una invitación (requiere sesión; si no hay cuenta se crea primero)
+      description: El correo de tu cuenta debe coincidir con el de la invitación; si no, 403. El token es de un solo uso.
+      requestBody: *id002
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+  /invitations/decline:
+    post:
+      tags:
+      - Workspaces
+      operationId: declineInvitation
+      summary: Rechazar una invitación
+      description: Público. El token viaja en el cuerpo.
+      requestBody: *id002
+      responses:
+        '204':
+          description: Sin contenido
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Workspace:
+      name: X-Workspace-Id
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+      description: Espacio activo. Se valida contra las membresías del usuario.
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema:
+        type: string
+        maxLength: 100
+      description: Evita duplicados al reintentar (útil en modo sin conexión).
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      schema:
+        type: string
+        format: uuid
+      description: Identificador de la petición (UUID) para rastrear logs y auditoría. Si no lo envías, el servidor genera
+        uno. Siempre vuelve en la cabecera de la respuesta, en el campo requestId de los errores y en todos los logs de esa
+        petición.
+  responses:
+    BadRequest:
+      description: Solicitud inválida
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        X-Request-Id: *id001
+    Unauthorized:
+      description: No autenticado
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        X-Request-Id: *id001
+    Forbidden:
+      description: Sin permiso para esta acción o este espacio
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        X-Request-Id: *id001
+    NotFound:
+      description: No existe
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        X-Request-Id: *id001
+    Conflict:
+      description: Conflicto (duplicado o versión desactualizada)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        X-Request-Id: *id001
+    Unprocessable:
+      description: Regla de negocio incumplida
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+      headers:
+        X-Request-Id: *id001
+  schemas:
+    Role:
+      type: string
+      enum:
+      - OWNER
+      - EDITOR
+      - VIEWER
+    InviteRole:
+      type: string
+      enum:
+      - EDITOR
+      - VIEWER
+    AccountType:
+      type: string
+      enum:
+      - CASH
+      - BANK
+      - SAVINGS
+      - CREDIT_CARD
+    TxType:
+      type: string
+      enum:
+      - INCOME
+      - EXPENSE
+      - TRANSFER
+    TxStatus:
+      type: string
+      enum:
+      - POSTED
+      - PLANNED
+    ProjectStatus:
+      type: string
+      enum:
+      - IDEA
+      - PLANNED
+      - IN_PROGRESS
+      - DONE
+      - CANCELLED
+    GoalStatus:
+      type: string
+      enum:
+      - IDEA
+      - ACTIVE
+      - PAUSED
+      - ACHIEVED
+      - CANCELLED
+    DatePrecision:
+      type: string
+      enum:
+      - MONTH
+      - DAY
+    CardAccountingMode:
+      type: string
+      enum:
+      - ON_PAYMENT
+      - ON_PURCHASE
+    WeekStart:
+      type: string
+      enum:
+      - MONDAY
+      - SUNDAY
+    InterestType:
+      type: string
+      enum:
+      - NONE
+      - RATE
+    InstallmentStatus:
+      type: string
+      enum:
+      - PENDING
+      - PAID
+      - SKIPPED
+    ModuleName:
+      type: string
+      enum:
+      - INSTALLMENTS
+      - SAVINGS
+      - PROJECTS
+      - REPORTS
+    ItemStatus:
+      type: string
+      enum:
+      - PENDING
+      - PARTIAL
+      - PAID
+      - OVER_BUDGET
+    CategoryKind:
+      type: string
+      enum:
+      - INCOME
+      - EXPENSE
+    ImportStatus:
+      type: string
+      enum:
+      - UPLOADED
+      - PREVIEWED
+      - CONFIRMED
+      - UNDONE
+      - FAILED
+    Problem:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        requestId:
+          type: string
+          format: uuid
+          description: 'El X-Request-Id de la petición: con él se buscan los logs de este error.'
+        code:
+          type: string
+          description: Código estable del error de negocio (por ejemplo ACCOUNT_NAME_TAKEN).
+      description: RFC 7807 (application/problem+json)
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        name:
+          type: string
+        locale:
+          type: string
+    RegisterRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        timezone:
+          type: string
+        baseCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+      required:
+      - name
+      - email
+      - password
+    LoginRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+      required:
+      - email
+      - password
+    RefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+      required:
+      - refreshToken
+    TokenResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - accessToken
+      - refreshToken
+      - expiresIn
+    ForgotPasswordRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      required:
+      - email
+    ResetPasswordRequest:
+      type: object
+      properties:
+        token:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+      required:
+      - token
+      - newPassword
+    ChangePasswordRequest:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+          minLength: 8
+      required:
+      - currentPassword
+      - newPassword
+    Workspace:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        baseCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        timezone:
+          type: string
+        weekStartsOn:
+          $ref: '#/components/schemas/WeekStart'
+        cardAccountingMode:
+          $ref: '#/components/schemas/CardAccountingMode'
+        enabledModules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleName'
+        role:
+          $ref: '#/components/schemas/Role'
+    WorkspaceCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        baseCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        timezone:
+          type: string
+        weekStartsOn:
+          $ref: '#/components/schemas/WeekStart'
+        cardAccountingMode:
+          $ref: '#/components/schemas/CardAccountingMode'
+        enabledModules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleName'
+      required:
+      - name
+      - baseCurrency
+      - timezone
+    WorkspaceSettings:
+      type: object
+      properties:
+        name:
+          type: string
+        baseCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        timezone:
+          type: string
+        weekStartsOn:
+          $ref: '#/components/schemas/WeekStart'
+        cardAccountingMode:
+          $ref: '#/components/schemas/CardAccountingMode'
+        enabledModules:
+          type: array
+          items:
+            $ref: '#/components/schemas/ModuleName'
+    Member:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/Role'
+    RoleUpdate:
+      type: object
+      properties:
+        role:
+          $ref: '#/components/schemas/InviteRole'
+      required:
+      - role
+    InvitationCreate:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/InviteRole'
+      required:
+      - email
+      - role
+    Invitation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        role:
+          $ref: '#/components/schemas/InviteRole'
+        expiresAt:
+          type: string
+          format: date-time
+        acceptedAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+        link:
+          type: string
+          description: Enlace de un solo uso (solo se devuelve al crear). El token va en el fragmento (#token=...), que el
+            navegador no envía al servidor; sirve para correo, WhatsApp o copiar.
+    InvitationPreview:
+      type: object
+      properties:
+        workspaceName:
+          type: string
+        invitedBy:
+          type: string
+        role:
+          $ref: '#/components/schemas/InviteRole'
+        email:
+          type: string
+          format: email
+        hasAccount:
+          type: boolean
+        expiresAt:
+          type: string
+          format: date-time
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/AccountType'
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        openingBalance:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        archived:
+          type: boolean
+        paymentUrl:
+          type: string
+        closingDay:
+          type: integer
+        dueDay:
+          type: integer
+        creditLimit:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+    AccountInput:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/AccountType'
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        openingBalance:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        paymentUrl:
+          type: string
+        closingDay:
+          type: integer
+        dueDay:
+          type: integer
+        creditLimit:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+      required:
+      - name
+      - type
+      - currency
+    AccountBalance:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/AccountType'
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        balance:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        balanceBase:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        debt:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+      description: En tarjetas, balance es negativo y debt es la deuda.
+    CardStatement:
+      type: object
+      properties:
+        period:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          example: 2026-12
+        closingDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        statementAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        minimumPayment:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        paidAt:
+          type: string
+          format: date-time
+    CardStatementInput:
+      type: object
+      properties:
+        closingDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        statementAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        minimumPayment:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+      required:
+      - closingDate
+      - dueDate
+    Category:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        parentId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CategoryKind'
+        archived:
+          type: boolean
+    CategoryInput:
+      type: object
+      properties:
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/CategoryKind'
+        parentId:
+          type: string
+          format: uuid
+      required:
+      - name
+      - kind
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        type:
+          $ref: '#/components/schemas/TxType'
+        status:
+          $ref: '#/components/schemas/TxStatus'
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        accountId:
+          type: string
+          format: uuid
+        toAccountId:
+          type: string
+          format: uuid
+        toAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        exchangeRate:
+          type: number
+        amountBase:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        categoryId:
+          type: string
+          format: uuid
+        note:
+          type: string
+        projectId:
+          type: string
+          format: uuid
+        projectItemId:
+          type: string
+          format: uuid
+        createdBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        version:
+          type: integer
+    TransactionInput:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        type:
+          $ref: '#/components/schemas/TxType'
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        accountId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/TxStatus'
+        toAccountId:
+          type: string
+          format: uuid
+        toAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        exchangeRate:
+          type: number
+          description: Tipo de cambio usado (editable). Solo si la cuenta no está en la moneda base.
+        categoryId:
+          type: string
+          format: uuid
+        note:
+          type: string
+        projectId:
+          type: string
+          format: uuid
+        projectItemId:
+          type: string
+          format: uuid
+      required:
+      - date
+      - type
+      - amount
+      - accountId
+    TransactionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+        nextCursor:
+          type: string
+    ExchangeRate:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fromCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        toCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        date:
+          type: string
+          format: date
+        rate:
+          type: number
+        source:
+          type: string
+          enum:
+          - MANUAL
+          - API
+    ExchangeRateInput:
+      type: object
+      properties:
+        fromCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        toCurrency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        date:
+          type: string
+          format: date
+        rate:
+          type: number
+      required:
+      - fromCurrency
+      - toCurrency
+      - date
+      - rate
+    RecurringRule:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - INCOME
+          - EXPENSE
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        isEstimated:
+          type: boolean
+        accountId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        dayOfMonth:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        active:
+          type: boolean
+        nextRun:
+          type: string
+          format: date
+    RecurringRuleInput:
+      type: object
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+          - INCOME
+          - EXPENSE
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        accountId:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        dayOfMonth:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        isEstimated:
+          type: boolean
+        active:
+          type: boolean
+      required:
+      - name
+      - type
+      - amount
+      - accountId
+      - categoryId
+      - dayOfMonth
+      - startDate
+    Installment:
+      type: object
+      properties:
+        number:
+          type: integer
+        dueDate:
+          type: string
+          format: date
+        estimatedAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        actualAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        status:
+          $ref: '#/components/schemas/InstallmentStatus'
+        paymentTransactionId:
+          type: string
+          format: uuid
+    InstallmentPlan:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        cardAccountId:
+          type: string
+          format: uuid
+        description:
+          type: string
+        principalAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        installmentsCount:
+          type: integer
+        interestType:
+          $ref: '#/components/schemas/InterestType'
+        annualRate:
+          type: number
+        firstDueDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DONE
+        pendingPrincipal:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        installments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Installment'
+    InstallmentPlanInput:
+      type: object
+      properties:
+        cardAccountId:
+          type: string
+          format: uuid
+        description:
+          type: string
+        principalAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        installmentsCount:
+          type: integer
+        firstDueDate:
+          type: string
+          format: date
+        interestType:
+          $ref: '#/components/schemas/InterestType'
+        annualRate:
+          type: number
+        categoryId:
+          type: string
+          format: uuid
+        registerPurchase:
+          type: boolean
+        purchaseDate:
+          type: string
+          format: date
+      required:
+      - cardAccountId
+      - description
+      - principalAmount
+      - installmentsCount
+      - firstDueDate
+    PayInstallmentRequest:
+      type: object
+      properties:
+        fromAccountId:
+          type: string
+          format: uuid
+        actualAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+      required:
+      - fromAccountId
+      - actualAmount
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProjectStatus'
+        budgetTotal:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        location:
+          type: string
+        responsible:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        note:
+          type: string
+    ProjectInput:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ProjectStatus'
+        budgetTotal:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        location:
+          type: string
+        responsible:
+          type: string
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        note:
+          type: string
+      required:
+      - name
+    ProjectArea:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        sortOrder:
+          type: integer
+    ProjectAreaInput:
+      type: object
+      properties:
+        name:
+          type: string
+        sortOrder:
+          type: integer
+      required:
+      - name
+    ProjectItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        areaId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        budgetAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        sortOrder:
+          type: integer
+    ProjectItemInput:
+      type: object
+      properties:
+        name:
+          type: string
+        areaId:
+          type: string
+          format: uuid
+        budgetAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        sortOrder:
+          type: integer
+      required:
+      - name
+    ProjectPaymentInput:
+      type: object
+      properties:
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        accountId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        projectItemId:
+          type: string
+          format: uuid
+        note:
+          type: string
+        status:
+          $ref: '#/components/schemas/TxStatus'
+      required:
+      - amount
+      - accountId
+    PaymentPlanEntry:
+      type: object
+      properties:
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        date:
+          type: string
+          format: date
+      required:
+      - amount
+      - date
+    PaymentPlanInput:
+      type: object
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        payments:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentPlanEntry'
+        projectItemId:
+          type: string
+          format: uuid
+      required:
+      - accountId
+      - payments
+    ProjectItemSummary:
+      type: object
+      properties:
+        item:
+          $ref: '#/components/schemas/ProjectItem'
+        paid:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        remaining:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        status:
+          $ref: '#/components/schemas/ItemStatus'
+    ProjectAreaSummary:
+      type: object
+      properties:
+        area:
+          $ref: '#/components/schemas/ProjectArea'
+        budget:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        paid:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectItemSummary'
+    ProjectSummary:
+      type: object
+      properties:
+        project:
+          $ref: '#/components/schemas/Project'
+        budget:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        paid:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        remaining:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        durationWeeks:
+          type: integer
+        areas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectAreaSummary'
+        unassignedItems:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectItemSummary'
+        plannedPayments:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transaction'
+    Goal:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/GoalStatus'
+        targetAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        targetDate:
+          type: string
+          format: date
+        datePrecision:
+          $ref: '#/components/schemas/DatePrecision'
+        plannedMonthly:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        expectedReturnRate:
+          type: number
+        linkedAccountId:
+          type: string
+          format: uuid
+        priority:
+          type: integer
+        destination:
+          type: string
+        durationLabel:
+          type: string
+        motivationQuote:
+          type: string
+        coverUrl:
+          type: string
+        notes:
+          type: string
+        achievedAt:
+          type: string
+          format: date-time
+        saved:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        remaining:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        progressPct:
+          type: number
+    GoalInput:
+      type: object
+      properties:
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/GoalStatus'
+        targetAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
+        targetDate:
+          type: string
+          format: date
+        datePrecision:
+          $ref: '#/components/schemas/DatePrecision'
+        plannedMonthly:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        expectedReturnRate:
+          type: number
+        linkedAccountId:
+          type: string
+          format: uuid
+        priority:
+          type: integer
+      required:
+      - name
+    GoalProfile:
+      type: object
+      properties:
+        destination:
+          type: string
+        durationLabel:
+          type: string
+        motivationQuote:
+          type: string
+        notes:
+          type: string
+    GoalPlace:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        note:
+          type: string
+        estimatedCost:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        visited:
+          type: boolean
+        sortOrder:
+          type: integer
+    GoalPlaceInput:
+      type: object
+      properties:
+        name:
+          type: string
+        note:
+          type: string
+        estimatedCost:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        visited:
+          type: boolean
+        sortOrder:
+          type: integer
+      required:
+      - name
+    GoalItem:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        sortOrder:
+          type: integer
+    GoalItemInput:
+      type: object
+      properties:
+        name:
+          type: string
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        sortOrder:
+          type: integer
+      required:
+      - name
+      - amount
+    ContributionInput:
+      type: object
+      properties:
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        date:
+          type: string
+          format: date
+        note:
+          type: string
+        fromAccountId:
+          type: string
+          format: uuid
+          description: Con fromAccountId y toAccountId se crea una transferencia real; sin ellos es solo seguimiento.
+        toAccountId:
+          type: string
+          format: uuid
+      required:
+      - amount
+    Contribution:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        amount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        note:
+          type: string
+        transactionId:
+          type: string
+          format: uuid
+    GoalProgress:
+      type: object
+      properties:
+        saved:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        remaining:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        progressPct:
+          type: number
+        averageMonthly:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        monthsToGoal:
+          type: integer
+        estimatedDate:
+          type: string
+          format: date
+        requiredMonthly:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        onTrack:
+          type: boolean
+    GoalProjection:
+      type: object
+      properties:
+        monthly:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        months:
+          type: integer
+        estimatedDate:
+          type: string
+          format: date
+        requiredMonthlyForTargetDate:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+    TermOption:
+      type: object
+      properties:
+        years:
+          type: number
+        requiredMonthly:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        reachable:
+          type: boolean
+    TermOptions:
+      type: object
+      properties:
+        remaining:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        averageMonthly:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/TermOption'
+        custom:
+          $ref: '#/components/schemas/TermOption'
+    SavingsSummary:
+      type: object
+      properties:
+        totalSaved:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        activeGoals:
+          type: integer
+        goals:
+          type: array
+          items:
+            $ref: '#/components/schemas/Goal'
+    WeeklyReport:
+      type: object
+      properties:
+        weeks:
+          type: array
+          items:
+            type: object
+            properties:
+              weekStart:
+                type: string
+                format: date
+              income:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              expense:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              net:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+        days:
+          type: array
+          items:
+            type: object
+            properties:
+              date:
+                type: string
+                format: date
+              transactions:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Transaction'
+    MonthlyReport:
+      type: object
+      properties:
+        months:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+                example: 2026-12
+              income:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              expense:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              net:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              savingsRate:
+                type: number
+        averageIncome:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        averageExpense:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+    CategoryReport:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              categoryId:
+                type: string
+                format: uuid
+              name:
+                type: string
+              amount:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              average:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              variationPct:
+                type: number
+    NetSavingsReport:
+      type: object
+      properties:
+        months:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+                example: 2026-12
+              net:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+        average:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+        savingsRate:
+          type: number
+    CommitmentsReport:
+      type: object
+      properties:
+        months:
+          type: array
+          items:
+            type: object
+            properties:
+              month:
+                type: string
+                pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+                example: 2026-12
+              installments:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              plannedPayments:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              recurring:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+              total:
+                type: number
+                description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+                example: 12.5
+    Budget:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        categoryId:
+          type: string
+          format: uuid
+        month:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          example: 2026-12
+        limitAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+    BudgetInput:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        month:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          example: 2026-12
+        limitAmount:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 12.5
+      required:
+      - categoryId
+      - month
+      - limitAmount
+    ImportBatch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ImportStatus'
+        fileName:
+          type: string
+        totalRows:
+          type: integer
+        okRows:
+          type: integer
+        duplicateRows:
+          type: integer
+        errorRows:
+          type: integer
+    ImportPreview:
+      type: object
+      properties:
+        batch:
+          $ref: '#/components/schemas/ImportBatch'
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              index:
+                type: integer
+              status:
+                type: string
+              error:
+                type: string
+              data:
+                type: object
+                additionalProperties: true
+    AuditEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: string
+          format: uuid
+        entity:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        action:
+          type: string
+        changes:
+          type: object
+          additionalProperties: true
+        at:
+          type: string
+          format: date-time
+    InvitationTokenRequest:
+      type: object
+      required:
+      - token
+      properties:
+        token:
+          type: string
+          description: Token de un solo uso del enlace de invitación. Va siempre en el cuerpo, nunca en la ruta ni en la query.
+  headers:
+    RequestId:
+      description: El mismo identificador de la petición (el que enviaste o el generado)
+      schema:
+        type: string
+        format: uuid
+security:
+- bearerAuth: []
