@@ -35,3 +35,16 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Proyecto: secretos, logs y archivos locales ###
+.env
+.env.*
+!.env.example
+application-local.yaml
+application-local.yml
+application-local.properties
+*.log
+logs/
+backups/
+.DS_Store
+Thumbs.db

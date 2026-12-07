@@ -5,7 +5,8 @@ plugins {
 }
 
 group = "com.finanzas"
-version = "0.0.1-SNAPSHOT"
+version = "0.1.0-SNAPSHOT"
+description = "Finanzas Personales: API"
 
 java {
 	toolchain {
@@ -18,24 +19,36 @@ repositories {
 }
 
 dependencies {
-	implementation("org.springframework.boot:spring-boot-starter-actuator")
-	implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
-	implementation("org.springframework.boot:spring-boot-starter-mail")
-	implementation("org.springframework.boot:spring-boot-starter-validation")
+	// Web reactivo, validación y operación
 	implementation("org.springframework.boot:spring-boot-starter-webflux")
-	runtimeOnly("org.postgresql:postgresql")
+	implementation("org.springframework.boot:spring-boot-starter-validation")
+	implementation("org.springframework.boot:spring-boot-starter-actuator")
+
+	// Datos: R2DBC para la aplicación; el driver JDBC lo usará Flyway cuando lo agreguemos
+	implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
 	runtimeOnly("org.postgresql:r2dbc-postgresql")
+	runtimeOnly("org.postgresql:postgresql")
+
+	// Correo (invitaciones y recuperación de contraseña)
+	implementation("org.springframework.boot:spring-boot-starter-mail")
+
+	// Swagger UI (muestra src/main/resources/static/openapi.yaml) y trazabilidad (X-Request-Id en los logs)
+	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1")
+	implementation("io.micrometer:context-propagation")
+
+	// Pruebas
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-r2dbc-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-mail-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webflux-test")
-	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
-
-	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1")  
-	implementation("io.micrometer:context-propagation")
+	testImplementation("io.projectreactor:reactor-test")
 	testImplementation("com.tngtech.archunit:archunit-junit5:1.4.2")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+tasks.jar {
+	enabled = false   // solo el jar ejecutable de Spring Boot (bootJar)
 }
 
 tasks.withType<Test> {

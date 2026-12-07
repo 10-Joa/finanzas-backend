@@ -2,11 +2,52 @@ spring:
   application:
     name: finanzas-api
   r2dbc:
-    url: r2dbc:postgresql://localhost:5432/finanzas
-    username: finanzas
-    password: finanzas
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finanzas}
+    username: ${DB_USER:finanzas}
+    password: ${DB_PASSWORD:finanzas}
+    pool:
+      initial-size: 2
+      max-size: 10
+  mail:
+    host: ${MAIL_HOST:localhost}          # Mailpit en desarrollo (SMTP 1025)
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USER:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${MAIL_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+  reactor:
+    context-propagation: auto             # propaga el X-Request-Id (MDC) entre hilos de WebFlux
+
+server:
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
 
 springdoc:
   swagger-ui:
-    url: /openapi.yaml        # muestra el contrato escrito a mano
+    url: /openapi.yaml                    # contrato escrito a mano (contract-first)
     path: /swagger-ui.html
+    display-request-duration: true
+    tags-sorter: alpha
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  health:
+    mail:
+      enabled: false                      # que /actuator/health no dependa del servidor SMTP
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-sin-id}]"  # cada línea de log lleva el X-Request-Id
+  level:
+    com.finanzas: INFO
+
+app:
+  mail:
+    from: ${MAIL_FROM:no-reply@finanzas.local}
+  frontend-url: ${FRONTEND_URL:http://localhost:4200}   # base de los enlaces de invitación y recuperación
