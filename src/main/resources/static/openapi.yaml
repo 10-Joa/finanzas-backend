@@ -22,42 +22,56 @@ info:
 
     - Estado: contrato de diseño. Los endpoints se implementan por fases.'
 servers:
-- url: http://localhost:8080/api/v1
-  description: Local
+  - url: http://localhost:8080/api/v1
+    description: Local
 tags:
-- name: Auth
-  description: Registro, sesión y contraseñas
-- name: Workspaces
-  description: Espacios, ajustes, miembros e invitaciones
-- name: Accounts
-  description: Cuentas y estados de cuenta de tarjeta
-- name: Categories
-  description: Categorías
-- name: Transactions
-  description: 'Movimientos: un solo registro, varias vistas'
-- name: ExchangeRates
-  description: Tipos de cambio sugeridos
-- name: Recurring
-  description: Gastos e ingresos recurrentes
-- name: Installments
-  description: Compras en cuotas
-- name: Projects
-  description: 'Proyectos: áreas, trabajos y pagos'
-- name: Savings
-  description: Metas de ahorro
-- name: Budgets
-  description: Presupuestos por categoría (fase 7)
-- name: Reports
-  description: Reportes (solo lectura). Respetan el criterio de tarjetas del espacio.
-- name: Imports
-  description: Importación CSV (fase 7)
-- name: Audit
-  description: Historial de cambios
+  - name: Auth
+    description: 'Registro, sesión y contraseñas · módulo: identity'
+    x-module: identity
+  - name: Workspaces
+    description: 'Espacios, ajustes, miembros e invitaciones · módulo: identity'
+    x-module: identity
+  - name: Accounts
+    description: 'Cuentas y estados de cuenta de tarjeta · módulo: ledger'
+    x-module: ledger
+  - name: Categories
+    description: 'Categorías · módulo: ledger'
+    x-module: ledger
+  - name: Transactions
+    description: 'Movimientos: un solo registro, varias vistas · módulo: ledger'
+    x-module: ledger
+  - name: ExchangeRates
+    description: 'Tipos de cambio sugeridos · módulo: ledger'
+    x-module: ledger
+  - name: Recurring
+    description: 'Gastos e ingresos recurrentes · módulo: recurring'
+    x-module: recurring
+  - name: Installments
+    description: 'Compras en cuotas · módulo: installments'
+    x-module: installments
+  - name: Projects
+    description: 'Proyectos: áreas, trabajos y pagos · módulo: projects'
+    x-module: projects
+  - name: Savings
+    description: 'Metas de ahorro · módulo: savings'
+    x-module: savings
+  - name: Budgets
+    description: 'Presupuestos por categoría (fase 7) · módulo: budgets'
+    x-module: budgets
+  - name: Reports
+    description: 'Reportes (solo lectura). Respetan el criterio de tarjetas del espacio. · módulo: reports'
+    x-module: reports
+  - name: Imports
+    description: 'Importación CSV (fase 7) · módulo: imports'
+    x-module: imports
+  - name: Audit
+    description: 'Historial de cambios · módulo: audit'
+    x-module: audit
 paths:
   /auth/register:
     post:
       tags:
-      - Auth
+        - Auth
       operationId: register
       summary: Crear cuenta (crea también tu espacio propio)
       requestBody:
@@ -84,11 +98,11 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /auth/login:
     post:
       tags:
-      - Auth
+        - Auth
       operationId: login
       summary: Iniciar sesión
       requestBody:
@@ -114,11 +128,11 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /auth/refresh:
     post:
       tags:
-      - Auth
+        - Auth
       operationId: refresh
       summary: Renovar el token de acceso (rota el refresh token)
       requestBody:
@@ -144,11 +158,11 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /auth/logout:
     post:
       tags:
-      - Auth
+        - Auth
       operationId: logout
       summary: Cerrar sesión (revoca el refresh token)
       requestBody:
@@ -171,11 +185,11 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /auth/forgot-password:
     post:
       tags:
-      - Auth
+        - Auth
       operationId: forgotPassword
       summary: Pedir enlace de recuperación (respuesta siempre genérica)
       requestBody:
@@ -197,11 +211,11 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /auth/reset-password:
     post:
       tags:
-      - Auth
+        - Auth
       operationId: resetPassword
       summary: Definir contraseña nueva con el token del correo
       requestBody:
@@ -223,11 +237,11 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /auth/change-password:
     post:
       tags:
-      - Auth
+        - Auth
       operationId: changePassword
       summary: Cambiar contraseña (pide la actual)
       requestBody:
@@ -250,11 +264,11 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /me:
     get:
       tags:
-      - Auth
+        - Auth
       operationId: me
       summary: Usuario actual
       responses:
@@ -271,11 +285,11 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /workspaces:
     get:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: listWorkspaces
       summary: Mis espacios
       responses:
@@ -294,10 +308,10 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
     post:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: createWorkspace
       summary: Crear espacio nuevo (quedas como dueño)
       requestBody:
@@ -324,21 +338,21 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /workspaces/{workspaceId}:
     get:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: getWorkspace
       summary: Detalle del espacio
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: OK
@@ -358,18 +372,18 @@ paths:
   /workspaces/{workspaceId}/settings:
     put:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: updateSettings
       summary: Moneda base, zona horaria, semana, criterio de tarjetas y módulos
       description: 'Solo el dueño (x-required-role: OWNER).'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -399,17 +413,17 @@ paths:
   /workspaces/{workspaceId}/members:
     get:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: listMembers
       summary: Miembros y roles
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: OK
@@ -431,23 +445,23 @@ paths:
   /workspaces/{workspaceId}/members/{userId}/role:
     put:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: updateMemberRole
       summary: Cambiar rol de un miembro
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -477,23 +491,23 @@ paths:
   /workspaces/{workspaceId}/members/{userId}:
     delete:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: removeMember
       summary: Quitar a un miembro
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: userId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         '204':
           description: Sin contenido
@@ -513,17 +527,17 @@ paths:
   /workspaces/{workspaceId}/invitations:
     get:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: listInvitations
       summary: Invitaciones pendientes
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: OK
@@ -544,18 +558,18 @@ paths:
       x-required-role: OWNER
     post:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: createInvitation
       summary: Invitar a alguien (devuelve el enlace para correo, WhatsApp o copiar)
       description: Si el correo está configurado, también lo envía.
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -585,23 +599,23 @@ paths:
   /workspaces/{workspaceId}/invitations/{invitationId}:
     delete:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: revokeInvitation
       summary: Revocar una invitación
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: workspaceId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: invitationId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - name: workspaceId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: invitationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
       responses:
         '204':
           description: Sin contenido
@@ -621,7 +635,7 @@ paths:
   /me/invitations:
     get:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: myInvitations
       summary: Invitaciones pendientes para mi correo
       responses:
@@ -640,22 +654,22 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /accounts:
     get:
       tags:
-      - Accounts
+        - Accounts
       operationId: listAccounts
       summary: Listar cuentas
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: includeArchived
-        in: query
-        required: false
-        description: Incluir archivadas
-        schema:
-          type: boolean
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: includeArchived
+          in: query
+          required: false
+          description: Incluir archivadas
+          schema:
+            type: boolean
       responses:
         '200':
           description: OK
@@ -676,12 +690,12 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Accounts
+        - Accounts
       operationId: createAccount
       summary: Crear cuenta (nombre libre)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -711,12 +725,12 @@ paths:
   /accounts/balances:
     get:
       tags:
-      - Accounts
+        - Accounts
       operationId: accountBalances
       summary: Saldo de cada cuenta y total en moneda base
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -738,18 +752,18 @@ paths:
   /accounts/{accountId}:
     get:
       tags:
-      - Accounts
+        - Accounts
       operationId: getAccount
       summary: Detalle
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: accountId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -770,18 +784,18 @@ paths:
       x-required-role: VIEWER
     put:
       tags:
-      - Accounts
+        - Accounts
       operationId: updateAccount
       summary: Editar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: accountId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -812,18 +826,18 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Accounts
+        - Accounts
       operationId: deleteAccount
       summary: Archivar o borrar (borrado lógico)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: accountId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -845,18 +859,18 @@ paths:
   /accounts/{accountId}/statements:
     get:
       tags:
-      - Accounts
+        - Accounts
       operationId: listStatements
       summary: Estados de cuenta de una tarjeta
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: accountId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -880,23 +894,23 @@ paths:
   /accounts/{accountId}/statements/{period}:
     put:
       tags:
-      - Accounts
+        - Accounts
       operationId: upsertStatement
       summary: Fechas reales de corte y pago de un mes
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: accountId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: period
-        in: path
-        required: true
-        schema:
-          type: string
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -928,21 +942,21 @@ paths:
   /categories:
     get:
       tags:
-      - Categories
+        - Categories
       operationId: listCategories
       summary: Listar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: kind
-        in: query
-        required: false
-        description: Filtrar por tipo
-        schema:
-          type: string
-          enum:
-          - INCOME
-          - EXPENSE
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: kind
+          in: query
+          required: false
+          description: Filtrar por tipo
+          schema:
+            type: string
+            enum:
+              - INCOME
+              - EXPENSE
       responses:
         '200':
           description: OK
@@ -963,12 +977,12 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Categories
+        - Categories
       operationId: createCategory
       summary: Crear
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -998,18 +1012,18 @@ paths:
   /categories/{categoryId}:
     put:
       tags:
-      - Categories
+        - Categories
       operationId: updateCategory
       summary: Editar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: categoryId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1040,18 +1054,18 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Categories
+        - Categories
       operationId: deleteCategory
       summary: Borrar (lógico)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: categoryId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: categoryId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -1073,78 +1087,78 @@ paths:
   /transactions:
     get:
       tags:
-      - Transactions
+        - Transactions
       operationId: listTransactions
       summary: Listar con filtros y paginación por cursor
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: from
-        in: query
-        required: false
-        description: Desde (incluida)
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        description: Hasta (incluida)
-        schema:
-          type: string
-          format: date
-      - name: accountId
-        in: query
-        required: false
-        description: Cuenta
-        schema:
-          type: string
-          format: uuid
-      - name: categoryId
-        in: query
-        required: false
-        description: Categoría
-        schema:
-          type: string
-          format: uuid
-      - name: projectId
-        in: query
-        required: false
-        description: Proyecto
-        schema:
-          type: string
-          format: uuid
-      - name: type
-        in: query
-        required: false
-        description: Tipo
-        schema:
-          type: string
-          enum:
-          - INCOME
-          - EXPENSE
-          - TRANSFER
-      - name: status
-        in: query
-        required: false
-        description: Estado
-        schema:
-          type: string
-          enum:
-          - POSTED
-          - PLANNED
-      - name: cursor
-        in: query
-        required: false
-        description: Cursor de la página anterior
-        schema:
-          type: string
-      - name: limit
-        in: query
-        required: false
-        description: Máximo por página
-        schema:
-          type: integer
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: from
+          in: query
+          required: false
+          description: Desde (incluida)
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Hasta (incluida)
+          schema:
+            type: string
+            format: date
+        - name: accountId
+          in: query
+          required: false
+          description: Cuenta
+          schema:
+            type: string
+            format: uuid
+        - name: categoryId
+          in: query
+          required: false
+          description: Categoría
+          schema:
+            type: string
+            format: uuid
+        - name: projectId
+          in: query
+          required: false
+          description: Proyecto
+          schema:
+            type: string
+            format: uuid
+        - name: type
+          in: query
+          required: false
+          description: Tipo
+          schema:
+            type: string
+            enum:
+              - INCOME
+              - EXPENSE
+              - TRANSFER
+        - name: status
+          in: query
+          required: false
+          description: Estado
+          schema:
+            type: string
+            enum:
+              - POSTED
+              - PLANNED
+        - name: cursor
+          in: query
+          required: false
+          description: Cursor de la página anterior
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Máximo por página
+          schema:
+            type: integer
       responses:
         '200':
           description: OK
@@ -1163,13 +1177,13 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Transactions
+        - Transactions
       operationId: createTransaction
       summary: Registrar movimiento
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -1199,18 +1213,18 @@ paths:
   /transactions/{transactionId}:
     get:
       tags:
-      - Transactions
+        - Transactions
       operationId: getTransaction
       summary: Detalle
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: transactionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -1231,18 +1245,18 @@ paths:
       x-required-role: VIEWER
     put:
       tags:
-      - Transactions
+        - Transactions
       operationId: updateTransaction
       summary: Editar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: transactionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1273,18 +1287,18 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Transactions
+        - Transactions
       operationId: deleteTransaction
       summary: Eliminar (va a la papelera)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: transactionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -1306,18 +1320,18 @@ paths:
   /transactions/{transactionId}/confirm:
     post:
       tags:
-      - Transactions
+        - Transactions
       operationId: confirmTransaction
       summary: Confirmar un movimiento pendiente (PLANNED a POSTED)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: transactionId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: transactionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -1343,28 +1357,28 @@ paths:
   /exchange-rates:
     get:
       tags:
-      - ExchangeRates
+        - ExchangeRates
       operationId: listRates
       summary: Tipos de cambio usados
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: from
-        in: query
-        required: false
-        description: Moneda origen
-        schema:
-          type: string
-          pattern: ^[A-Z]{3}$
-          example: PEN
-      - name: to
-        in: query
-        required: false
-        description: Moneda destino
-        schema:
-          type: string
-          pattern: ^[A-Z]{3}$
-          example: PEN
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: from
+          in: query
+          required: false
+          description: Moneda origen
+          schema:
+            type: string
+            pattern: ^[A-Z]{3}$
+            example: PEN
+        - name: to
+          in: query
+          required: false
+          description: Moneda destino
+          schema:
+            type: string
+            pattern: ^[A-Z]{3}$
+            example: PEN
       responses:
         '200':
           description: OK
@@ -1385,12 +1399,12 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - ExchangeRates
+        - ExchangeRates
       operationId: createRate
       summary: Guardar un tipo de cambio
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1420,12 +1434,12 @@ paths:
   /recurring-rules:
     get:
       tags:
-      - Recurring
+        - Recurring
       operationId: listRules
       summary: Listar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -1446,12 +1460,12 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Recurring
+        - Recurring
       operationId: createRule
       summary: Crear
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1481,18 +1495,18 @@ paths:
   /recurring-rules/{ruleId}:
     put:
       tags:
-      - Recurring
+        - Recurring
       operationId: updateRule
       summary: Editar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: ruleId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: ruleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1523,18 +1537,18 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Recurring
+        - Recurring
       operationId: deleteRule
       summary: Borrar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: ruleId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: ruleId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -1556,12 +1570,12 @@ paths:
   /installment-plans:
     get:
       tags:
-      - Installments
+        - Installments
       operationId: listPlans
       summary: Listar planes
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -1582,12 +1596,12 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Installments
+        - Installments
       operationId: createPlan
       summary: Crear plan (genera el cronograma estimado)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1617,18 +1631,18 @@ paths:
   /installment-plans/{planId}:
     get:
       tags:
-      - Installments
+        - Installments
       operationId: getPlan
       summary: Detalle con cronograma
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: planId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -1649,18 +1663,18 @@ paths:
       x-required-role: VIEWER
     delete:
       tags:
-      - Installments
+        - Installments
       operationId: deletePlan
       summary: Borrar plan
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: planId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -1682,23 +1696,23 @@ paths:
   /installment-plans/{planId}/installments/{number}/pay:
     post:
       tags:
-      - Installments
+        - Installments
       operationId: payInstallment
       summary: Pagar una cuota con el monto real
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: planId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: number
-        in: path
-        required: true
-        schema:
-          type: integer
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: planId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: number
+          in: path
+          required: true
+          schema:
+            type: integer
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1730,24 +1744,24 @@ paths:
   /projects:
     get:
       tags:
-      - Projects
+        - Projects
       operationId: listProjects
       summary: Listar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: status
-        in: query
-        required: false
-        description: Estado
-        schema:
-          type: string
-          enum:
-          - IDEA
-          - PLANNED
-          - IN_PROGRESS
-          - DONE
-          - CANCELLED
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: status
+          in: query
+          required: false
+          description: Estado
+          schema:
+            type: string
+            enum:
+              - IDEA
+              - PLANNED
+              - IN_PROGRESS
+              - DONE
+              - CANCELLED
       responses:
         '200':
           description: OK
@@ -1768,12 +1782,12 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Projects
+        - Projects
       operationId: createProject
       summary: Crear (solo el nombre es obligatorio)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1803,18 +1817,18 @@ paths:
   /projects/{projectId}:
     get:
       tags:
-      - Projects
+        - Projects
       operationId: getProject
       summary: Detalle
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -1835,18 +1849,18 @@ paths:
       x-required-role: VIEWER
     put:
       tags:
-      - Projects
+        - Projects
       operationId: updateProject
       summary: Editar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1877,18 +1891,18 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Projects
+        - Projects
       operationId: deleteProject
       summary: Borrar (lógico)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -1910,18 +1924,18 @@ paths:
   /projects/{projectId}/summary:
     get:
       tags:
-      - Projects
+        - Projects
       operationId: projectSummary
       summary: Presupuesto, pagado, estados por trabajo y pagos programados
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -1943,18 +1957,18 @@ paths:
   /projects/{projectId}/areas:
     post:
       tags:
-      - Projects
+        - Projects
       operationId: createArea
       summary: Agregar área
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1986,24 +2000,24 @@ paths:
   /projects/{projectId}/areas/{areaId}:
     put:
       tags:
-      - Projects
+        - Projects
       operationId: updateArea
       summary: Editar área
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: areaId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: areaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2034,24 +2048,24 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Projects
+        - Projects
       operationId: deleteArea
       summary: Borrar área
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: areaId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: areaId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -2073,18 +2087,18 @@ paths:
   /projects/{projectId}/items:
     post:
       tags:
-      - Projects
+        - Projects
       operationId: createItem
       summary: Agregar trabajo
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2116,24 +2130,24 @@ paths:
   /projects/{projectId}/items/{itemId}:
     put:
       tags:
-      - Projects
+        - Projects
       operationId: updateItem
       summary: Editar trabajo
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: itemId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2164,24 +2178,24 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Projects
+        - Projects
       operationId: deleteItem
       summary: Borrar trabajo
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: itemId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -2203,19 +2217,19 @@ paths:
   /projects/{projectId}/payments:
     post:
       tags:
-      - Projects
+        - Projects
       operationId: createPayment
       summary: Registrar un pago (crea el movimiento con el vínculo al proyecto y al trabajo)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2247,18 +2261,18 @@ paths:
   /projects/{projectId}/payment-plan:
     post:
       tags:
-      - Projects
+        - Projects
       operationId: createPaymentPlan
       summary: Programar pagos acordados (movimientos PLANNED)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: projectId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2292,24 +2306,24 @@ paths:
   /savings/goals:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: listGoals
       summary: Listar metas
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: status
-        in: query
-        required: false
-        description: Estado
-        schema:
-          type: string
-          enum:
-          - IDEA
-          - ACTIVE
-          - PAUSED
-          - ACHIEVED
-          - CANCELLED
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: status
+          in: query
+          required: false
+          description: Estado
+          schema:
+            type: string
+            enum:
+              - IDEA
+              - ACTIVE
+              - PAUSED
+              - ACHIEVED
+              - CANCELLED
       responses:
         '200':
           description: OK
@@ -2330,12 +2344,12 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Savings
+        - Savings
       operationId: createGoal
       summary: Crear meta (solo el nombre es obligatorio)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2365,18 +2379,18 @@ paths:
   /savings/goals/{goalId}:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: getGoal
       summary: Detalle
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -2397,18 +2411,18 @@ paths:
       x-required-role: VIEWER
     put:
       tags:
-      - Savings
+        - Savings
       operationId: updateGoal
       summary: Editar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2439,18 +2453,18 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Savings
+        - Savings
       operationId: deleteGoal
       summary: Borrar (lógico)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -2472,18 +2486,18 @@ paths:
   /savings/goals/{goalId}/profile:
     put:
       tags:
-      - Savings
+        - Savings
       operationId: updateGoalProfile
       summary: 'Ficha: destino, duración, frase y notas'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2515,18 +2529,18 @@ paths:
   /savings/goals/{goalId}/cover:
     post:
       tags:
-      - Savings
+        - Savings
       operationId: uploadGoalCover
       summary: Subir la foto de la meta
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2562,18 +2576,18 @@ paths:
   /savings/goals/{goalId}/places:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: listPlaces
       summary: Lugares por visitar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -2596,18 +2610,18 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Savings
+        - Savings
       operationId: createPlace
       summary: Agregar lugar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2639,24 +2653,24 @@ paths:
   /savings/goals/{goalId}/places/{placeId}:
     put:
       tags:
-      - Savings
+        - Savings
       operationId: updatePlace
       summary: Editar lugar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: placeId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: placeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2687,24 +2701,24 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Savings
+        - Savings
       operationId: deletePlace
       summary: Borrar lugar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: placeId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: placeId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -2726,18 +2740,18 @@ paths:
   /savings/goals/{goalId}/items:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: listGoalItems
       summary: Presupuesto por rubros
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -2760,18 +2774,18 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Savings
+        - Savings
       operationId: createGoalItem
       summary: Agregar rubro (si hay rubros, el monto objetivo se calcula con ellos)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2803,24 +2817,24 @@ paths:
   /savings/goals/{goalId}/items/{itemId}:
     put:
       tags:
-      - Savings
+        - Savings
       operationId: updateGoalItem
       summary: Editar rubro
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: itemId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2851,24 +2865,24 @@ paths:
       x-required-role: EDITOR
     delete:
       tags:
-      - Savings
+        - Savings
       operationId: deleteGoalItem
       summary: Borrar rubro
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - name: itemId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -2890,18 +2904,18 @@ paths:
   /savings/goals/{goalId}/progress:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: goalProgress
       summary: Avance, promedio real y fecha estimada
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -2923,26 +2937,26 @@ paths:
   /savings/goals/{goalId}/projection:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: goalProjection
       summary: 'Simulador: cuánto tardas con un aporte mensual'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
-      - name: monthly
-        in: query
-        required: true
-        description: Aporte mensual a simular
-        schema:
-          type: number
-          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
-          example: 12.5
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
+        - name: monthly
+          in: query
+          required: true
+          description: Aporte mensual a simular
+          schema:
+            type: number
+            description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+            example: 12.5
       responses:
         '200':
           description: OK
@@ -2964,24 +2978,24 @@ paths:
   /savings/goals/{goalId}/term-options:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: goalTermOptions
       summary: Opciones por plazo (1, 2, 3, 5, 7, 10, 15 años) y plazo libre
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
-      - name: years
-        in: query
-        required: false
-        description: Plazo libre en años
-        schema:
-          type: number
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
+        - name: years
+          in: query
+          required: false
+          description: Plazo libre en años
+          schema:
+            type: number
       responses:
         '200':
           description: OK
@@ -3003,18 +3017,18 @@ paths:
   /savings/goals/{goalId}/contributions:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: listContributions
       summary: Aportes
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -3037,19 +3051,19 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Savings
+        - Savings
       operationId: addContribution
       summary: Agregar aporte (seguimiento o transferencia real)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: goalId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
-      - $ref: '#/components/parameters/IdempotencyKey'
+        - $ref: '#/components/parameters/RequestId'
+        - name: goalId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3081,12 +3095,12 @@ paths:
   /savings/summary:
     get:
       tags:
-      - Savings
+        - Savings
       operationId: savingsSummary
       summary: Resumen de ahorro de todo el espacio
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -3106,20 +3120,20 @@ paths:
   /budgets:
     get:
       tags:
-      - Budgets
+        - Budgets
       operationId: listBudgets
       summary: Listar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: month
-        in: query
-        required: false
-        description: Mes
-        schema:
-          type: string
-          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          example: 2026-12
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: month
+          in: query
+          required: false
+          description: Mes
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            example: 2026-12
       responses:
         '200':
           description: OK
@@ -3140,12 +3154,12 @@ paths:
       x-required-role: VIEWER
     post:
       tags:
-      - Budgets
+        - Budgets
       operationId: upsertBudget
       summary: Crear o actualizar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -3175,18 +3189,18 @@ paths:
   /budgets/{budgetId}:
     delete:
       tags:
-      - Budgets
+        - Budgets
       operationId: deleteBudget
       summary: Borrar
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: budgetId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: budgetId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -3208,20 +3222,20 @@ paths:
   /reports/weekly:
     get:
       tags:
-      - Reports
+        - Reports
       operationId: weeklyReport
       summary: Vista semanal
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: month
-        in: query
-        required: true
-        description: Mes a mostrar
-        schema:
-          type: string
-          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-          example: 2026-12
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: month
+          in: query
+          required: true
+          description: Mes a mostrar
+          schema:
+            type: string
+            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+            example: 2026-12
       responses:
         '200':
           description: OK
@@ -3241,33 +3255,33 @@ paths:
   /reports/monthly:
     get:
       tags:
-      - Reports
+        - Reports
       operationId: monthlyReport
       summary: Ingresos vs egresos por mes
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: from
-        in: query
-        required: false
-        description: Desde (incluida)
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        description: Hasta (incluida)
-        schema:
-          type: string
-          format: date
-      - name: accountId
-        in: query
-        required: false
-        description: Cuenta
-        schema:
-          type: string
-          format: uuid
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: from
+          in: query
+          required: false
+          description: Desde (incluida)
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Hasta (incluida)
+          schema:
+            type: string
+            format: date
+        - name: accountId
+          in: query
+          required: false
+          description: Cuenta
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: OK
@@ -3287,34 +3301,34 @@ paths:
   /reports/by-category:
     get:
       tags:
-      - Reports
+        - Reports
       operationId: byCategoryReport
       summary: Categorías, con comparación contra el promedio
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: from
-        in: query
-        required: false
-        description: Desde (incluida)
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        description: Hasta (incluida)
-        schema:
-          type: string
-          format: date
-      - name: compare
-        in: query
-        required: false
-        description: Comparar contra
-        schema:
-          type: string
-          enum:
-          - avg6m
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: from
+          in: query
+          required: false
+          description: Desde (incluida)
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Hasta (incluida)
+          schema:
+            type: string
+            format: date
+        - name: compare
+          in: query
+          required: false
+          description: Comparar contra
+          schema:
+            type: string
+            enum:
+              - avg6m
       responses:
         '200':
           description: OK
@@ -3334,18 +3348,18 @@ paths:
   /reports/net-savings:
     get:
       tags:
-      - Reports
+        - Reports
       operationId: netSavingsReport
       summary: Ahorro neto por mes
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: months
-        in: query
-        required: false
-        description: Cantidad de meses
-        schema:
-          type: integer
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: months
+          in: query
+          required: false
+          description: Cantidad de meses
+          schema:
+            type: integer
       responses:
         '200':
           description: OK
@@ -3365,18 +3379,18 @@ paths:
   /reports/commitments:
     get:
       tags:
-      - Reports
+        - Reports
       operationId: commitmentsReport
       summary: 'Compromisos próximos: cuotas, pagos programados y recurrentes'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: months
-        in: query
-        required: false
-        description: Cantidad de meses
-        schema:
-          type: integer
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: months
+          in: query
+          required: false
+          description: Cantidad de meses
+          schema:
+            type: integer
       responses:
         '200':
           description: OK
@@ -3396,26 +3410,26 @@ paths:
   /reports/card-purchases-by-category:
     get:
       tags:
-      - Reports
+        - Reports
       operationId: cardPurchasesByCategory
       summary: Compras con tarjeta por categoría (para el criterio al pagar)
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: from
-        in: query
-        required: false
-        description: Desde (incluida)
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        description: Hasta (incluida)
-        schema:
-          type: string
-          format: date
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: from
+          in: query
+          required: false
+          description: Desde (incluida)
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Hasta (incluida)
+          schema:
+            type: string
+            format: date
       responses:
         '200':
           description: OK
@@ -3435,26 +3449,26 @@ paths:
   /reports/export.csv:
     get:
       tags:
-      - Reports
+        - Reports
       operationId: exportCsv
       summary: Exportar movimientos del rango en CSV
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: from
-        in: query
-        required: false
-        description: Desde (incluida)
-        schema:
-          type: string
-          format: date
-      - name: to
-        in: query
-        required: false
-        description: Hasta (incluida)
-        schema:
-          type: string
-          format: date
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: from
+          in: query
+          required: false
+          description: Desde (incluida)
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: false
+          description: Hasta (incluida)
+          schema:
+            type: string
+            format: date
       responses:
         '200':
           description: OK
@@ -3474,12 +3488,12 @@ paths:
   /imports:
     post:
       tags:
-      - Imports
+        - Imports
       operationId: uploadImport
       summary: Subir archivo
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -3513,18 +3527,18 @@ paths:
   /imports/{batchId}:
     get:
       tags:
-      - Imports
+        - Imports
       operationId: previewImport
       summary: 'Previsualizar: columnas, duplicados y errores'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: batchId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -3545,18 +3559,18 @@ paths:
       x-required-role: VIEWER
     delete:
       tags:
-      - Imports
+        - Imports
       operationId: undoImport
       summary: Deshacer el lote
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: batchId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Sin contenido
@@ -3578,18 +3592,18 @@ paths:
   /imports/{batchId}/confirm:
     post:
       tags:
-      - Imports
+        - Imports
       operationId: confirmImport
       summary: Confirmar la importación
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - name: batchId
-        in: path
-        required: true
-        schema:
-          type: string
-          format: uuid
-      - $ref: '#/components/parameters/Workspace'
+        - $ref: '#/components/parameters/RequestId'
+        - name: batchId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: OK
@@ -3615,30 +3629,30 @@ paths:
   /audit-log:
     get:
       tags:
-      - Audit
+        - Audit
       operationId: listAudit
       summary: Historial del espacio
       parameters:
-      - $ref: '#/components/parameters/RequestId'
-      - $ref: '#/components/parameters/Workspace'
-      - name: entity
-        in: query
-        required: false
-        description: Entidad
-        schema:
-          type: string
-      - name: cursor
-        in: query
-        required: false
-        description: Cursor
-        schema:
-          type: string
-      - name: limit
-        in: query
-        required: false
-        description: Máximo
-        schema:
-          type: integer
+        - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/Workspace'
+        - name: entity
+          in: query
+          required: false
+          description: Entidad
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          required: false
+          description: Cursor
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          description: Máximo
+          schema:
+            type: integer
       responses:
         '200':
           description: OK
@@ -3660,7 +3674,7 @@ paths:
   /invitations/preview:
     post:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: previewInvitation
       summary: Ver una invitación con su token (para mostrarla antes de iniciar sesión)
       description: Público. El token viaja en el cuerpo. Responde 404 si no existe, venció o fue revocada.
@@ -3685,11 +3699,11 @@ paths:
           $ref: '#/components/responses/NotFound'
       security: []
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /invitations/accept:
     post:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: acceptInvitation
       summary: Aceptar una invitación (requiere sesión; si no hay cuenta se crea primero)
       description: El correo de tu cuenta debe coincidir con el de la invitación; si no, 403. El token es de un solo uso.
@@ -3716,11 +3730,11 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
   /invitations/decline:
     post:
       tags:
-      - Workspaces
+        - Workspaces
       operationId: declineInvitation
       summary: Rechazar una invitación
       description: Público. El token viaja en el cuerpo.
@@ -3736,7 +3750,7 @@ paths:
           $ref: '#/components/responses/NotFound'
       security: []
       parameters:
-      - $ref: '#/components/parameters/RequestId'
+        - $ref: '#/components/parameters/RequestId'
 components:
   securitySchemes:
     bearerAuth:
@@ -3823,101 +3837,101 @@ components:
     Role:
       type: string
       enum:
-      - OWNER
-      - EDITOR
-      - VIEWER
+        - OWNER
+        - EDITOR
+        - VIEWER
     InviteRole:
       type: string
       enum:
-      - EDITOR
-      - VIEWER
+        - EDITOR
+        - VIEWER
     AccountType:
       type: string
       enum:
-      - CASH
-      - BANK
-      - SAVINGS
-      - CREDIT_CARD
+        - CASH
+        - BANK
+        - SAVINGS
+        - CREDIT_CARD
     TxType:
       type: string
       enum:
-      - INCOME
-      - EXPENSE
-      - TRANSFER
+        - INCOME
+        - EXPENSE
+        - TRANSFER
     TxStatus:
       type: string
       enum:
-      - POSTED
-      - PLANNED
+        - POSTED
+        - PLANNED
     ProjectStatus:
       type: string
       enum:
-      - IDEA
-      - PLANNED
-      - IN_PROGRESS
-      - DONE
-      - CANCELLED
+        - IDEA
+        - PLANNED
+        - IN_PROGRESS
+        - DONE
+        - CANCELLED
     GoalStatus:
       type: string
       enum:
-      - IDEA
-      - ACTIVE
-      - PAUSED
-      - ACHIEVED
-      - CANCELLED
+        - IDEA
+        - ACTIVE
+        - PAUSED
+        - ACHIEVED
+        - CANCELLED
     DatePrecision:
       type: string
       enum:
-      - MONTH
-      - DAY
+        - MONTH
+        - DAY
     CardAccountingMode:
       type: string
       enum:
-      - ON_PAYMENT
-      - ON_PURCHASE
+        - ON_PAYMENT
+        - ON_PURCHASE
     WeekStart:
       type: string
       enum:
-      - MONDAY
-      - SUNDAY
+        - MONDAY
+        - SUNDAY
     InterestType:
       type: string
       enum:
-      - NONE
-      - RATE
+        - NONE
+        - RATE
     InstallmentStatus:
       type: string
       enum:
-      - PENDING
-      - PAID
-      - SKIPPED
+        - PENDING
+        - PAID
+        - SKIPPED
     ModuleName:
       type: string
       enum:
-      - INSTALLMENTS
-      - SAVINGS
-      - PROJECTS
-      - REPORTS
+        - INSTALLMENTS
+        - SAVINGS
+        - PROJECTS
+        - REPORTS
     ItemStatus:
       type: string
       enum:
-      - PENDING
-      - PARTIAL
-      - PAID
-      - OVER_BUDGET
+        - PENDING
+        - PARTIAL
+        - PAID
+        - OVER_BUDGET
     CategoryKind:
       type: string
       enum:
-      - INCOME
-      - EXPENSE
+        - INCOME
+        - EXPENSE
     ImportStatus:
       type: string
       enum:
-      - UPLOADED
-      - PREVIEWED
-      - CONFIRMED
-      - UNDONE
-      - FAILED
+        - UPLOADED
+        - PREVIEWED
+        - CONFIRMED
+        - UNDONE
+        - FAILED
     Problem:
       type: object
       properties:
@@ -3975,9 +3989,9 @@ components:
           pattern: ^[A-Z]{3}$
           example: PEN
       required:
-      - name
-      - email
-      - password
+        - name
+        - email
+        - password
     LoginRequest:
       type: object
       properties:
@@ -3987,15 +4001,15 @@ components:
         password:
           type: string
       required:
-      - email
-      - password
+        - email
+        - password
     RefreshRequest:
       type: object
       properties:
         refreshToken:
           type: string
       required:
-      - refreshToken
+        - refreshToken
     TokenResponse:
       type: object
       properties:
@@ -4008,9 +4022,9 @@ components:
         user:
           $ref: '#/components/schemas/User'
       required:
-      - accessToken
-      - refreshToken
-      - expiresIn
+        - accessToken
+        - refreshToken
+        - expiresIn
     ForgotPasswordRequest:
       type: object
       properties:
@@ -4018,7 +4032,7 @@ components:
           type: string
           format: email
       required:
-      - email
+        - email
     ResetPasswordRequest:
       type: object
       properties:
@@ -4028,8 +4042,8 @@ components:
           type: string
           minLength: 8
       required:
-      - token
-      - newPassword
+        - token
+        - newPassword
     ChangePasswordRequest:
       type: object
       properties:
@@ -4039,8 +4053,8 @@ components:
           type: string
           minLength: 8
       required:
-      - currentPassword
-      - newPassword
+        - currentPassword
+        - newPassword
     Workspace:
       type: object
       properties:
@@ -4085,9 +4099,9 @@ components:
           items:
             $ref: '#/components/schemas/ModuleName'
       required:
-      - name
-      - baseCurrency
-      - timezone
+        - name
+        - baseCurrency
+        - timezone
     WorkspaceSettings:
       type: object
       properties:
@@ -4126,7 +4140,7 @@ components:
         role:
           $ref: '#/components/schemas/InviteRole'
       required:
-      - role
+        - role
     InvitationCreate:
       type: object
       properties:
@@ -4136,8 +4150,8 @@ components:
         role:
           $ref: '#/components/schemas/InviteRole'
       required:
-      - email
-      - role
+        - email
+        - role
     Invitation:
       type: object
       properties:
@@ -4235,9 +4249,9 @@ components:
           description: Monto decimal con 2 decimales (BigDecimal en el servidor)
           example: 12.5
       required:
-      - name
-      - type
-      - currency
+        - name
+        - type
+        - currency
     AccountBalance:
       type: object
       properties:
@@ -4307,8 +4321,8 @@ components:
           description: Monto decimal con 2 decimales (BigDecimal en el servidor)
           example: 12.5
       required:
-      - closingDate
-      - dueDate
+        - closingDate
+        - dueDate
     Category:
       type: object
       properties:
@@ -4335,8 +4349,8 @@ components:
           type: string
           format: uuid
       required:
-      - name
-      - kind
+        - name
+        - kind
     Transaction:
       type: object
       properties:
@@ -4432,10 +4446,10 @@ components:
           type: string
           format: uuid
       required:
-      - date
-      - type
-      - amount
-      - accountId
+        - date
+        - type
+        - amount
+        - accountId
     TransactionPage:
       type: object
       properties:
@@ -4467,8 +4481,8 @@ components:
         source:
           type: string
           enum:
-          - MANUAL
-          - API
+            - MANUAL
+            - API
     ExchangeRateInput:
       type: object
       properties:
@@ -4486,10 +4500,10 @@ components:
         rate:
           type: number
       required:
-      - fromCurrency
-      - toCurrency
-      - date
-      - rate
+        - fromCurrency
+        - toCurrency
+        - date
+        - rate
     RecurringRule:
       type: object
       properties:
@@ -4501,8 +4515,8 @@ components:
         type:
           type: string
           enum:
-          - INCOME
-          - EXPENSE
+            - INCOME
+            - EXPENSE
         amount:
           type: number
           description: Monto decimal con 2 decimales (BigDecimal en el servidor)
@@ -4536,8 +4550,8 @@ components:
         type:
           type: string
           enum:
-          - INCOME
-          - EXPENSE
+            - INCOME
+            - EXPENSE
         amount:
           type: number
           description: Monto decimal con 2 decimales (BigDecimal en el servidor)
@@ -4561,13 +4575,13 @@ components:
         active:
           type: boolean
       required:
-      - name
-      - type
-      - amount
-      - accountId
-      - categoryId
-      - dayOfMonth
-      - startDate
+        - name
+        - type
+        - amount
+        - accountId
+        - categoryId
+        - dayOfMonth
+        - startDate
     Installment:
       type: object
       properties:
@@ -4616,8 +4630,8 @@ components:
         status:
           type: string
           enum:
-          - ACTIVE
-          - DONE
+            - ACTIVE
+            - DONE
         pendingPrincipal:
           type: number
           description: Monto decimal con 2 decimales (BigDecimal en el servidor)
@@ -4656,11 +4670,11 @@ components:
           type: string
           format: date
       required:
-      - cardAccountId
-      - description
-      - principalAmount
-      - installmentsCount
-      - firstDueDate
+        - cardAccountId
+        - description
+        - principalAmount
+        - installmentsCount
+        - firstDueDate
     PayInstallmentRequest:
       type: object
       properties:
@@ -4677,8 +4691,8 @@ components:
         note:
           type: string
       required:
-      - fromAccountId
-      - actualAmount
+        - fromAccountId
+        - actualAmount
     Project:
       type: object
       properties:
@@ -4729,7 +4743,7 @@ components:
         note:
           type: string
       required:
-      - name
+        - name
     ProjectArea:
       type: object
       properties:
@@ -4748,7 +4762,7 @@ components:
         sortOrder:
           type: integer
       required:
-      - name
+        - name
     ProjectItem:
       type: object
       properties:
@@ -4793,7 +4807,7 @@ components:
         sortOrder:
           type: integer
       required:
-      - name
+        - name
     ProjectPaymentInput:
       type: object
       properties:
@@ -4815,8 +4829,8 @@ components:
         status:
           $ref: '#/components/schemas/TxStatus'
       required:
-      - amount
-      - accountId
+        - amount
+        - accountId
     PaymentPlanEntry:
       type: object
       properties:
@@ -4828,8 +4842,8 @@ components:
           type: string
           format: date
       required:
-      - amount
-      - date
+        - amount
+        - date
     PaymentPlanInput:
       type: object
       properties:
@@ -4844,8 +4858,8 @@ components:
           type: string
           format: uuid
       required:
-      - accountId
-      - payments
+        - accountId
+        - payments
     ProjectItemSummary:
       type: object
       properties:
@@ -4998,7 +5012,7 @@ components:
         priority:
           type: integer
       required:
-      - name
+        - name
     GoalProfile:
       type: object
       properties:
@@ -5044,7 +5058,7 @@ components:
         sortOrder:
           type: integer
       required:
-      - name
+        - name
     GoalItem:
       type: object
       properties:
@@ -5071,8 +5085,8 @@ components:
         sortOrder:
           type: integer
       required:
-      - name
-      - amount
+        - name
+        - amount
     ContributionInput:
       type: object
       properties:
@@ -5093,7 +5107,7 @@ components:
           type: string
           format: uuid
       required:
-      - amount
+        - amount
     Contribution:
       type: object
       properties:
@@ -5371,9 +5385,9 @@ components:
           description: Monto decimal con 2 decimales (BigDecimal en el servidor)
           example: 12.5
       required:
-      - categoryId
-      - month
-      - limitAmount
+        - categoryId
+        - month
+        - limitAmount
     ImportBatch:
       type: object
       properties:
@@ -5435,7 +5449,7 @@ components:
     InvitationTokenRequest:
       type: object
       required:
-      - token
+        - token
       properties:
         token:
           type: string
@@ -5447,4 +5461,4 @@ components:
         type: string
         format: uuid
 security:
-- bearerAuth: []
+  - bearerAuth: []
