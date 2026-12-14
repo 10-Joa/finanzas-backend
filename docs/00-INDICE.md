@@ -14,6 +14,7 @@ Aplicación web (PWA) para llevar finanzas personales, que reemplaza un Excel: i
 | `02-API.md` | Contrato OpenAPI: convenciones, las 101 operaciones, flujos de invitación y contraseña, reportes | Controladores, DTOs, cliente del frontend |
 | `03-BACK.md` | Estado del código, arquitectura hexagonal y modular, seguridad, reglas de dominio, buenas prácticas, pruebas, próximos pasos | Casos de uso, dominio, adaptadores |
 | `04-FRONT.md` | Pantallas, principios de experiencia, tokens de diseño, arquitectura Angular, responsive, integración con el API | Interfaz |
+| `05-PLAN.md` | Plan paso a paso para terminar el back y el front: estado, reglas de trabajo, cada paso con endpoints, reglas, piezas, trampas y pruebas, decisiones abiertas y cómo retomar en un chat nuevo | Al retomar el trabajo o planificar el siguiente paso |
 
 Cada uno incluye las reglas de negocio, así que se entiende solo. Documento histórico completo: `finanzas-diseno.md` (v2.4); la versión de trabajo es la dividida en estos cuatro.
 

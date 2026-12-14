@@ -12,7 +12,7 @@
 ## 2. Convenciones
 
 - **Base:** `/api/v1` (declarado en `servers`); versionado por prefijo.
-- **Autenticación:** `Authorization: Bearer <JWT>`. Access token corto (~15 min) y refresh token con rotación. La exigencia es **global**: todos los endpoints piden JWT salvo los públicos (`/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/invitations/preview`, `/invitations/decline`).
+- **Autenticación:** `Authorization: Bearer <JWT>`. Access token corto (~15 min) y refresh token con rotación. La exigencia es **global**: todos los endpoints piden JWT salvo los públicos (`/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/invitations/preview`, `/invitations/decline`). El JWT se firma con **RS256** (RSA 2048) y cada access token está ligado a una sesión: al renovar, cerrar sesión o cambiar la contraseña, los access tokens anteriores dejan de servir de inmediato.
 - **Espacio activo:** los endpoints de negocio exigen la cabecera `X-Workspace-Id`, validada contra las membresías del usuario. El token identifica al usuario; la cabecera, el espacio. Un espacio ajeno responde 403.
 - **Roles:** `OWNER`, `EDITOR`, `VIEWER`. Cada operación declara su mínimo en `x-required-role` (lectura: VIEWER; escritura: EDITOR; ajustes, miembros e invitaciones: OWNER).
 - **Errores:** `application/problem+json` (RFC 7807) con `type`, `title`, `status`, `detail` y, si aplica, `errors[]` y `code`. 400 inválido, 401 sin sesión, 403 sin permiso, 404 no existe, 409 conflicto o versión desactualizada, 422 regla de negocio.

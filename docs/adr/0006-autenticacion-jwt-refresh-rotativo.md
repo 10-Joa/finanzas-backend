@@ -1,6 +1,6 @@
 # ADR 0006: autenticación con JWT de vida corta y refresh token opaco con rotación
 
-- Estado: aceptada
+- Estado: aceptada. **Parcialmente reemplazada por el ADR 0007** (la firma HS256 pasó a RS256 y los access tokens ahora se pueden revocar)
 - Decisión: el token de acceso es un JWT HS256 de 15 minutos; la sesión se renueva con un refresh token opaco de 30 días guardado solo como hash (SHA-256), que **rota** en cada uso. Reutilizar uno ya rotado cierra todas las sesiones del usuario.
 - Seguridad global: todas las rutas exigen JWT salvo una lista corta de públicas. Los errores 401 y 403 salen como `problem+json` con `requestId`.
 - Contraseñas: codificador delegante de Spring Security (hoy bcrypt) para poder migrar de algoritmo; de 8 caracteres a 72 bytes.

@@ -27,7 +27,9 @@ info:
 
     - **Autenticación:** JWT en `Authorization: Bearer <token>`. Es global: todos los endpoints la exigen salvo
     los públicos (`/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`,
-    `/invitations/preview`, `/invitations/decline`).
+    `/invitations/preview`, `/invitations/decline`). El JWT se firma con **RS256** (RSA 2048). Cada access token
+    está ligado a una sesión: al renovar, cerrar sesión o cambiar la contraseña, los access tokens anteriores dejan
+    de servir de inmediato.
 
     - **Espacio activo:** los endpoints de negocio exigen `X-Workspace-Id`; se valida contra tus membresías.
 
@@ -679,6 +681,9 @@ paths:
 
         - Cada refresh token sirve una sola vez
 
+        - **Al renovar, el access token anterior deja de servir de inmediato** (su sesión se anula) y el nuevo queda
+        ligado a la sesión nueva
+
         - Si se reutiliza uno ya usado se considera robo y se cierran todas las sesiones de ese usuario
 
         - Público
@@ -703,7 +708,9 @@ paths:
 
         2. Llama una vez: obtienes tokens nuevos
 
-        3. Repite con el mismo token viejo: debe dar 401'
+        3. Llama a `GET /me` con el access token anterior: debe dar 401
+
+        4. Repite con el mismo refresh token viejo: debe dar 401'
       x-screens: []
       x-error-codes:
       - AUTH_REFRESH_INVALID
@@ -748,7 +755,7 @@ paths:
 
         - Es idempotente: si el token ya no existe, igual responde 204
 
-        - El access token sigue válido hasta vencer (es de vida corta)
+        - El access token de esa sesión deja de servir de inmediato; las sesiones de otros dispositivos no se afectan
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
@@ -758,7 +765,9 @@ paths:
 
         1. Envía el `refreshToken`
 
-        2. Luego intenta `POST /auth/refresh` con ese token: debe dar 401'
+        2. Luego intenta `POST /auth/refresh` con ese token: debe dar 401
+
+        3. Llama a `GET /me` con el access token de esa sesión: también 401'
       x-screens:
       - Ajustes
   /auth/forgot-password:
@@ -934,8 +943,8 @@ paths:
 
         - Verifica la contraseña actual
 
-        - Anula todos los refresh tokens del usuario: debe volver a iniciar sesión; el access token actual sigue
-        válido hasta vencer (unos 15 minutos)
+        - Anula todas las sesiones del usuario (sus refresh tokens y los access tokens ligados a ellos): debe volver
+        a iniciar sesión
 
 
         **Errores de negocio:**
@@ -955,7 +964,8 @@ paths:
 
         1. Autorizado, envía actual y nueva
 
-        2. Prueba `POST /auth/refresh` con tu refresh token anterior: debe dar 401
+        2. Prueba `POST /auth/refresh` con tu refresh token anterior y `GET /me` con tu access token anterior: ambos
+        dan 401
 
         3. Vuelve a iniciar sesión con la nueva'
       x-screens:
@@ -8022,8 +8032,9 @@ components:
       properties:
         accessToken:
           type: string
-          description: 'JWT de acceso, de vida corta (unos 15 minutos). Se envía en la cabecera `Authorization:
-            Bearer <token>`.'
+          description: 'JWT de acceso firmado con RS256, de vida corta (unos 15 minutos). Se envía en la cabecera
+            `Authorization: Bearer <token>`. Deja de servir antes de vencer si la sesión se renueva, se cierra o
+            se cambia la contraseña.'
           example: eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIuLi4ifQ.firma
         refreshToken:
           type: string
