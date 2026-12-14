@@ -6,7 +6,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** Configuración del módulo de identidad (prefijo app.identity en application.yaml). */
 @ConfigurationProperties(prefix = "app.identity")
 public record IdentityProperties(
-        String jwtSecret,
+        String jwtPrivateKeyLocation,
+        String jwtPublicKeyLocation,
+        boolean jwtGenerateKeysIfMissing,
         String jwtIssuer,
         Duration accessTokenTtl,
         Duration refreshTokenTtl,

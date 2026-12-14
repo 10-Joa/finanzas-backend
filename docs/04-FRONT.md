@@ -1,0 +1,189 @@
+# Frontend (Angular PWA, mobile-first)
+
+> Documento de la capa **FRONT** del proyecto Finanzas Personales · versión 1.0 · estado: cierre de la fase 0.
+> Es autosuficiente: trae las reglas de negocio y la arquitectura que esta capa necesita, el estado actual y lo pendiente. Índice general: `00-INDICE.md`.
+
+## 1. Estado actual
+
+- **Hecho:** el **diseño visual** completo, como canvas navegable: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y (41 pantallas). Documento técnico de apoyo (resumen de decisiones): https://claude.ai/artifact/9S1K7rUAGrFwjWQZpXeGUx.
+- **No existe código frontend todavía.** El repo `finanzas-web` (Angular) se crea en la fase 1.
+- **Contrato con el backend:** `openapi.yaml` (ver `02-API.md`). El cliente HTTP y los tipos se generan desde ahí; no se escriben a mano.
+- Los datos de los mockups son **de ejemplo** (soles, "Mi efectivo", Remodelación casa, Viaje a Cusco). Los símbolos de moneda del producto real salen de la configuración del espacio.
+
+## 2. Principios de experiencia (obligatorios al implementar)
+
+1. **Detalle nunca obligatorio.** Un proyecto o una meta se crea solo con el nombre; todo lo demás se agrega con botones "+ Agregar" cuando el usuario quiera. Estado `Idea` para ambos. Cada módulo vacío muestra un estado vacío que invita a empezar (pantalla "Estados vacíos").
+2. **Un registro, varias vistas.** Un pago de proyecto, un aporte o una cuota es el mismo movimiento que se ve en Semana, Resumen y Reportes. La interfaz avisa si ya existe un movimiento con igual monto, fecha y cuenta.
+3. **Nombres libres.** El usuario nombra sus cuentas; no hay cuentas predeterminadas ("Caja" no es un valor del sistema). El tipo de cuenta (efectivo, banco, ahorro, tarjeta) solo activa campos (por ejemplo corte y pago en tarjetas).
+4. **Moneda configurable.** Montos con el símbolo de la moneda de su cuenta y totales con la moneda base del espacio; nunca textos fijos como "S/". Si la cuenta está en otra moneda, se muestra tipo de cambio editable (prellenado con el último usado) y el equivalente.
+5. **Vocabulario:** el módulo se llama **Proyectos** (no "Obras"); el botón principal es **+ Nuevo movimiento** en todas partes; "Dueño, Editor, Visualizador" para los roles; "Responsable" (genérico, no "maestro").
+6. **Móvil primero.** El registro rápido debe tomar pocos toques y funcionar sin conexión.
+7. **Módulos por espacio:** el menú muestra solo los módulos activos del espacio (Resumen, Semana y Cuentas siempre; Cuotas, Metas de ahorro, Proyectos y Reportes configurables en Ajustes).
+
+## 3. Inventario de pantallas
+
+**Escritorio (página completa):** Ajustes (workspace y miembros), Crear proyecto o meta (mínimo), Cuentas, Cuotas, Ficha de meta (viaje), Metas de ahorro, Proyectos, Reportes, Resumen, Semana.
+
+**Diálogos (escritorio):** Agregar aporte a meta, Cambiar contraseña, Cambiar de espacio, Editar ficha de meta, Editar movimiento, Estado de cuenta de tarjeta, Invitar miembro, Nueva compra en cuotas, Nueva cuenta, Nuevo movimiento (web), Nuevo pago de proyecto.
+
+**Móvil (390 × 844):** Aceptar invitación (móvil), Configuración inicial (móvil), Crear cuenta (móvil), Cuentas (móvil), Cuotas móvil, Estados vacíos, Ficha de meta móvil, Invitación sin cuenta, Login (móvil), Metas (móvil), Nueva contraseña, Nuevo proyecto móvil, Proyecto detalle móvil, Proyectos móvil, Recuperar contraseña, Registro rápido (móvil), Reportes móvil, Resumen (móvil), Revisa tu correo, Semana (móvil).
+
+Los mockups están en el canvas de diseño "Finanzas: diseño de pantallas". Los datos son de ejemplo; los símbolos de moneda se adaptan a la configuración.
+
+| Grupo | Pantallas |
+|---|---|
+| Acceso (móvil) | Login, Crear cuenta, Recuperar contraseña, Revisa tu correo, Nueva contraseña, Configuración inicial, Aceptar invitación, Invitación sin cuenta |
+| Resumen y semana | Resumen (web y móvil), Semana (web y agenda móvil), Nuevo movimiento (web), Registro rápido (móvil), Editar movimiento |
+| Cuentas y tarjetas | Cuentas (web y móvil), Nueva cuenta, Estado de cuenta de tarjeta |
+| Cuotas | Cuotas (web y móvil), Nueva compra en cuotas |
+| Metas | Metas (web y móvil), Ficha de meta (web y móvil), Agregar aporte, Editar ficha |
+| Proyectos | Proyectos (web, lista y detalle móvil), Nuevo pago de proyecto, Crear proyecto o meta (web y móvil) |
+| Reportes | Reportes (web y móvil) |
+| Espacios y ajustes | Ajustes, Invitar miembro, Cambiar de espacio, Cambiar contraseña |
+| Transversal | Estados vacíos (primera vez) |
+
+## 4. Pantallas y casos de uso
+
+| Pantalla | Qué muestra o permite | Casos de uso principales |
+|---|---|---|
+| Resumen | KPIs del mes, categorías, saldos, últimos movimientos, pendientes | `GetMonthlySummary`, `GetAccountBalances` |
+| Semana | Calendario lunes a domingo, totales, promedio diario | `GetWeeklyView` |
+| Registro rápido (móvil) | Egreso/ingreso/transferencia; si es proyecto: proyecto → trabajo → pago programado, saldo u otro | `RegisterTransaction`, `ConfirmPlannedTransaction` |
+| Cuentas | Saldos, tarjetas (deuda, límite, corte/pago), registrar pago, abrir banco | `ManageAccounts`, `RegisterCardPayment` |
+| Cuotas | Deuda total, dentro de cuotas, cronograma estimado vs real | `CreateInstallmentPlan`, `PayInstallment` |
+| Metas | Lista, progreso, aportes, simulador, opciones por plazo | `CreateGoal`, `AddContribution`, `ProjectGoal` |
+| Ficha de meta | Foto, destino, fecha, frase, lugares, presupuesto por rubros | `UpdateGoalProfile`, `ManageGoalPlaces` |
+| Proyectos | Proyectos, áreas y trabajos, fechas, pagos acordados, estado | `CreateProject`, `ManageProjectItems`, `SchedulePayments` |
+| Crear proyecto o meta | Formulario mínimo con extras opcionales ("+ Agregar") | `CreateProject`, `CreateGoal` |
+| Reportes | Filtros, KPIs, gráficos, categorías vs promedio, compromisos | `GetReports*` |
+
+Patrón de interfaz para lo opcional: el formulario de creación pide lo mínimo (nombre; opcionalmente monto) y muestra una lista "Después, cuando quieras" con botones "+ Agregar" por cada detalle. Los estados vacíos de cada sección invitan a agregar detalle sin exigirlo.
+
+---
+
+## 5. Tokens de diseño (tomados del canvas)
+
+| Token | Valor |
+|---|---|
+| Fondo de página | `#F6F7F5` |
+| Superficie (tarjetas) | `#FFFFFF`, borde `#E3E7E4` |
+| Texto | `#14201C`; secundario `#5B6560` |
+| Primario (botones, barras, selección) | `#0F7B5F`; sobre claro `#0B5F49`; fondo suave `#E4F2EC` |
+| Ingreso (texto) | `#0B7A5A` |
+| Egreso y acento de alerta | `#B93C0B` |
+| Borde de campos | `#D5DBD7` |
+| Tipografía | Inter (400, 600, 700) |
+| Tamaños | base 14 px; h1 22 px (20 en móvil); h2 15 px; KPI 26 px (20–22 en móvil) |
+| Forma | radio 8 px en controles, 12 px en tarjetas |
+| Objetivo táctil | mínimo 44 px |
+| Layout escritorio | barra lateral de 200 px; contenido con padding 24 × 28 |
+| Layout móvil | barra inferior de 68 px con botón "+" central de 52 px; contenido con padding 16 |
+
+Estados no solo por color: siempre texto o ícono además del verde y el naranja. Modo claro y oscuro con variables CSS (el canvas solo muestra el claro).
+
+## 12. Buenas prácticas de frontend y responsive
+
+### 12.1 Arquitectura del frontend (Angular)
+
+- Angular estable más reciente, **componentes standalone**, **signals**, nuevo control de flujo (`@if`, `@for`) y `ChangeDetectionStrategy.OnPush` en todo.
+- Estructura por funcionalidades con carga diferida (lazy) por ruta:
+
+```
+src/app
+├── core/       auth, interceptores, guards, layout, configuración
+├── shared/     UI reutilizable (tarjeta, tabla responsive, input de dinero), pipes, api/ (cliente generado)
+└── features/
+    ├── summary/  week/  accounts/  installments/
+    ├── goals/    projects/  reports/  quick-entry/
+```
+
+- Componentes **contenedores** (obtienen datos, manejan estado) y **presentacionales** (solo `input()`/`output()`, sin servicios).
+- Estado local con signals y servicios por funcionalidad; NgRx SignalStore solo si el estado se vuelve compartido y complejo.
+- Cliente HTTP **generado desde OpenAPI**; nunca tipos escritos a mano que puedan desincronizarse.
+- Interceptores: token, errores (`ProblemDetail`), indicador de carga, reintento solo en lecturas.
+- Guards por rol (`VIEWER` no ve acciones de edición; la interfaz oculta y el backend impone).
+- Formularios reactivos **tipados**; validación visible y accesible.
+- TypeScript `strict`, ESLint y Prettier, presupuestos de tamaño de bundle en CI.
+- Dinero y fechas con `Intl` y `LOCALE_ID`; la moneda sale del espacio (símbolo y formato de cada moneda); nunca concatenar texto manual para montos. La zona horaria se detecta con `Intl` y se propone al crear el espacio.
+
+### 12.2 Responsive (mobile-first)
+
+Se diseña primero para 360 px y se amplía.
+
+| Rango | Navegación | Contenido |
+|---|---|---|
+| < 768 px (móvil) | Barra inferior con botón central "+" para registro rápido | Una columna; KPIs en 2×2; tablas pasan a lista de tarjetas |
+| 768–1023 px (tablet) | Riel lateral compacto | Dos columnas donde convenga |
+| ≥ 1024 px (escritorio) | Barra lateral completa | Rejillas multicolumna como en los mockups |
+
+Comportamiento por pantalla:
+
+| Pantalla | Escritorio | Móvil |
+|---|---|---|
+| Resumen | Tarjetas en rejilla | Tarjetas apiladas, KPIs 2×2 |
+| Semana | 7 columnas | Agenda: lista por día con encabezados fijos |
+| Metas y Proyectos | Maestro-detalle (lista + detalle) | Lista → detalle en rutas separadas |
+| Cuentas, Cuotas, tablas | Tabla | Lista de tarjetas con los datos clave |
+| Registro rápido | Diálogo | Hoja a pantalla completa, teclado numérico, botón Guardar siempre visible |
+| Reportes | Gráficos en rejilla | Un gráfico por vez; tablas con scroll dentro de su contenedor |
+
+Reglas transversales:
+- Rejillas con CSS Grid/Flex y unidades relativas; `container queries` para componentes que se adaptan a su contenedor.
+- **Objetivos táctiles ≥ 44 px**; respetar *safe areas* en móviles con muesca.
+- La página nunca desplaza de lado; solo los contenedores de tablas anchas.
+- Modo claro y oscuro con **design tokens** (variables CSS).
+- Imágenes con tamaños responsivos y carga diferida (fotos de metas).
+- Pruebas visuales y E2E en al menos un viewport móvil y uno de escritorio.
+
+### 12.3 Accesibilidad
+
+WCAG 2.2 AA: contraste de texto 4.5:1, estados con algo más que el color (texto o ícono además del naranja/verde), foco visible, `label` en todos los campos, `aria-label` en botones de solo ícono, navegación completa con teclado, anuncios para lectores de pantalla en cambios importantes (guardado, errores).
+
+### 12.4 PWA y modo sin conexión
+
+- Instalable en el celular (service worker de Angular).
+- El **registro rápido funciona sin conexión**: se guarda en una cola local (IndexedDB) y se envía al volver la red usando `Idempotency-Key`, para no duplicar.
+- Caché de lectura de lo reciente; indicador visible de "sin conexión / sincronizando".
+
+### 12.5 Rendimiento
+
+Carga diferida por ruta y `@defer` para gráficos; listas con `track`; paginación por cursor; presupuesto de bundle; imágenes optimizadas; objetivo de buen rendimiento en móvil de gama media.
+
+### 12.6 Pruebas de frontend
+
+Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios y guards, y E2E con Playwright para: login, registrar gasto, registrar pago de proyecto, crear meta mínima, ver reporte.
+
+---
+
+## 7. Integración con el API
+
+- Cliente generado desde `openapi.yaml` (por ejemplo openapi-generator o ng-openapi-gen) en `shared/api`; se regenera cuando cambia el contrato.
+- Interceptores: `Authorization`; `X-Workspace-Id` con el espacio activo (selector "Cambiar de espacio"); errores `application/problem+json` mostrados en el campo o el mensaje correspondiente; reintento solo en lecturas. `X-Request-Id`: un UUID por petición (`crypto.randomUUID()`); si una petición falla, el mensaje de error muestra el `requestId` como "código de soporte".
+- Roles: ocultar acciones de edición para Visualizador y de administración para quien no es Dueño; el backend siempre vuelve a validar.
+- Registro rápido sin conexión: cola local (IndexedDB) y envío con `Idempotency-Key` al volver la red.
+- Zona horaria: se detecta con `Intl.DateTimeFormat().resolvedOptions().timeZone` y se propone al crear el espacio; si luego se abre desde otra zona, se pregunta (no cambia sola).
+- Invitaciones: el enlace lleva el token en el fragmento (`/invitations#token=...`); el frontend lo lee, lo envía en el cuerpo de `POST /invitations/preview|accept|decline` y limpia la URL con `history.replaceState`. Si no hay cuenta, el registro trae el correo fijado; aceptar exige sesión con el mismo correo.
+- Compartir invitación por WhatsApp: botón que abre `https://wa.me/?text=<mensaje con el enlace>`.
+
+## 8. Reglas de negocio (todas las capas)
+
+1. Un movimiento = un registro; las vistas son consultas.
+2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
+3. La semana empieza según el espacio (`week_starts_on`) y "hoy" se calcula con su zona horaria. Las consultas agrupan con esa zona y ese inicio de semana.
+4. Estados de trabajos de proyecto y de cuotas se derivan; no se escriben a mano.
+5. Proyectos y metas nacen con solo el nombre; cada detalle es opcional y se puede agregar o quitar después.
+6. Si hay trabajos o rubros, ellos determinan el total; si no, vale el total manual.
+7. Pagar una tarjeta se **registra** en la app; la app no se conecta al banco ni ejecuta pagos. `payment_url` es solo un acceso directo opcional.
+8. Fechas de corte y pago de tarjeta: valor por defecto en la cuenta, ajustable por mes en `card_statements`.
+9. Nada se borra físicamente; todo cambio relevante queda en `audit_log`.
+10. Una transferencia es mover dinero propio entre cuentas propias; pagarle a otra persona (Yape, transferencia) es un egreso.
+11. Los montos se muestran con la moneda de su cuenta; los totales, con la moneda base del espacio.
+
+---
+
+## 9. Pendiente
+
+1. Crear el repo `finanzas-web` (Angular estable, standalone, signals, OnPush, strict, ESLint, Prettier) y generar el cliente desde el contrato.
+2. Fase 1: registro, login, recuperar contraseña, configuración inicial, selector de espacios, Resumen, Semana, Nuevo movimiento, registro rápido móvil, cuentas.
+3. Después, por fases (ver `03-BACK.md`, sección 15): tarjetas y cuotas, proyectos, metas, reportes, presupuestos e importación, invitaciones y roles.
+4. Versión oscura del diseño y pruebas visuales en un viewport móvil y uno de escritorio.

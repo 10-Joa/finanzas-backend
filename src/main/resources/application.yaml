@@ -53,7 +53,10 @@ app:
     enabled: ${MAIL_ENABLED:false}        # false: los correos solo se escriben en el log (desarrollo). true: se envían por SMTP
     from: ${MAIL_FROM:no-reply@finanzas.local}
   identity:
-    jwt-secret: ${JWT_SECRET:dev-only-secret-change-me-use-at-least-32-bytes}   # EN PRODUCCIÓN: variable de entorno JWT_SECRET (mínimo 32 bytes)
+    # JWT firmado con RS256 (RSA 2048). Privada en PKCS#8 ("BEGIN PRIVATE KEY") y pública en X.509 ("BEGIN PUBLIC KEY").
+    jwt-private-key-location: ${JWT_PRIVATE_KEY_LOCATION:keys/jwt-private.pem}
+    jwt-public-key-location: ${JWT_PUBLIC_KEY_LOCATION:keys/jwt-public.pem}
+    jwt-generate-keys-if-missing: ${JWT_GENERATE_KEYS_IF_MISSING:true}   # SOLO desarrollo. En producción: false y claves de tus secretos
     jwt-issuer: finanzas-api
     access-token-ttl: 15m
     refresh-token-ttl: 30d

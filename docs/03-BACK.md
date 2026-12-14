@@ -1150,9 +1150,10 @@ Cada paso es **una rama, varios commits pequeños y un merge a `main`** cuando e
 
 | Pieza | Decisión |
 |---|---|
-| Token de acceso | JWT **HS256** de vida corta (15 min): `sub` = id del usuario, `email`, `iss` = `finanzas-api`, `iat`, `exp`, `jti`. Se emite con `NimbusJwtEncoder` y se valida con `NimbusReactiveJwtDecoder` (emisor y vencimiento) |
-| Refresh token | Opaco, aleatorio de 256 bits (Base64 URL). En la base solo se guarda su **SHA-256**. Dura 30 días. **Rota**: cada uso lo anula y entrega uno nuevo (`replaced_by`) |
+| Token de acceso | JWT **RS256** (RSA 2048) de vida corta (15 min): `sub` = id del usuario, `sid` = id de la sesión, `email`, `iss` = `finanzas-api`, `iat`, `exp`, `jti`; el encabezado lleva el `kid` de la clave. Se firma con la clave privada (`NimbusJwtEncoder`) y se valida con la pública (`NimbusReactiveJwtDecoder`): firma, emisor, vencimiento **y que la sesión siga vigente** |
+| Refresh token | Opaco, aleatorio de 256 bits (Base64 URL). En la base solo se guarda su **SHA-256** (un hash para buscarlo; no es cifrado ni firma). Dura 30 días. **Rota**: cada uso lo anula y entrega uno nuevo (`replaced_by`). Su id es la **sesión** del access token |
 | Reutilización | Si un refresh token ya rotado vuelve a presentarse, se considera copiado y se **anulan todas las sesiones** del usuario |
+| **Access token revocable** | Cada access token lleva `sid` (el refresh token con el que nació) y en cada petición se comprueba que esa sesión no esté anulada (`SELECT … FROM refresh_tokens WHERE id = :sid AND revoked_at IS NULL`, por clave primaria). Al **renovar**, **cerrar sesión**, **cambiar o restablecer la contraseña** o detectar **reutilización**, el access token anterior deja de servir **de inmediato**, sin esperar los 15 minutos. Cuesta una consulta indexada por petición autenticada |
 | Contraseñas | `DelegatingPasswordEncoder` (hoy bcrypt; el hash guarda su prefijo y se puede migrar a otro algoritmo). De 8 caracteres a 72 bytes. El cálculo corre en `boundedElastic` para no frenar el hilo reactivo |
 | Inicio de sesión | Respuesta idéntica si el correo no existe o la contraseña es incorrecta, y se compara contra un hash de relleno para que tarde lo mismo. Tras 5 fallos seguidos (por correo) bloquea 15 minutos (429). El contador es **en memoria**: sirve para una instancia |
 | Recuperación | `forgot-password` responde siempre 202. El enlace (`{frontend}/reset-password#token=…`) vale 1 hora y se usa una vez; el token va en el cuerpo de `reset-password`. Al restablecer o cambiar la contraseña se anulan todos los refresh tokens |
@@ -1178,11 +1179,28 @@ En `shared` se agregaron `ValidationException` (400), `TooManyRequestsException`
 
 ### G11.3 Configuración (`application.yaml`, prefijo `app.identity`)
 
-`jwt-secret` (variable `JWT_SECRET`, mínimo 32 bytes; el valor de desarrollo avisa en el log), `jwt-issuer`, `access-token-ttl` (15m), `refresh-token-ttl` (30d), `reset-token-ttl` (1h), `default-base-currency`, `default-timezone`, `max-login-attempts` (5), `lock-duration` (15m), `frontend-url`. Correo: `app.mail.enabled` (`MAIL_ENABLED`) y `app.mail.from`.
+`jwt-private-key-location` y `jwt-public-key-location` (archivos PEM; variables `JWT_PRIVATE_KEY_LOCATION` y `JWT_PUBLIC_KEY_LOCATION`), `jwt-generate-keys-if-missing` (`JWT_GENERATE_KEYS_IF_MISSING`, solo desarrollo), `jwt-issuer`, `access-token-ttl` (15m), `refresh-token-ttl` (30d), `reset-token-ttl` (1h), `default-base-currency`, `default-timezone`, `max-login-attempts` (5), `lock-duration` (15m), `frontend-url`. Correo: `app.mail.enabled` (`MAIL_ENABLED`) y `app.mail.from`.
 
 ### G11.4 Pendiente de este módulo
 
-Límite de pedidos en `forgot-password` y `reset-password`; contador de intentos compartido si hay más de una instancia; HTML en los correos; verificación de correo; revocación de access tokens (hoy vencen solos en 15 min).
+Límite de pedidos en `forgot-password` y `reset-password`; contador de intentos compartido si hay más de una instancia; HTML en los correos; verificación de correo; caché corta de la comprobación de sesión si el volumen lo pide; rotación de claves JWT con un endpoint JWKS.
+
+### G11.5 Paso 1b: RS256 y sesiones revocables
+
+**Claves.** El JWT se firma con RS256: la clave **privada** firma y solo la conoce el backend; la **pública** verifica y se puede compartir. Formatos: privada PKCS#8 (`-----BEGIN PRIVATE KEY-----`) y pública X.509 (`-----BEGIN PUBLIC KEY-----`), de 2048 bits o más.
+
+- **Desarrollo:** si los archivos (`keys/jwt-private.pem` y `keys/jwt-public.pem`) no existen y `jwt-generate-keys-if-missing` es `true`, el API los **genera solo** al arrancar y avisa en el log. `keys/` y `*.pem` están en `.gitignore`.
+- **Manual (opcional):**
+  ```bash
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out keys/jwt-private.pem
+  openssl rsa -pubout -in keys/jwt-private.pem -out keys/jwt-public.pem
+  ```
+- **Producción:** claves de tus secretos montadas como archivos, `JWT_PRIVATE_KEY_LOCATION`, `JWT_PUBLIC_KEY_LOCATION` y `JWT_GENERATE_KEYS_IF_MISSING=false`. Si faltan o no son un par válido, el API **no arranca**.
+- **Rotación futura:** cada token lleva el `kid` (huella de la pública); se podrá publicar un endpoint JWKS y aceptar dos claves a la vez.
+
+**Qué es SHA-256 aquí y qué no.** El refresh token y el token de recuperación se guardan como **hash SHA-256** solo para buscarlos sin guardar el token en claro; no es la firma del JWT. La firma del JWT es **RS256** (RSA con SHA-256).
+
+**Por qué la revocación consulta la base.** Un JWT es sin estado: una vez emitido, solo su vencimiento lo invalida. Para anularlo antes hay que guardar algún estado; se eligió ligar cada access token a su sesión (el refresh token) y comprobarla por clave primaria en cada petición.
 
 # PARTE II · Referencia
 

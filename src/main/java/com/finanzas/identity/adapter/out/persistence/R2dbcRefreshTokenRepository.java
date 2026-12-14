@@ -41,6 +41,15 @@ class R2dbcRefreshTokenRepository implements RefreshTokenRepository {
     }
 
     @Override
+    public Mono<Boolean> isActive(UUID id) {
+        return db.sql("SELECT 1 AS one FROM refresh_tokens WHERE id = :id AND revoked_at IS NULL AND expires_at > now()")
+                .bind("id", id)
+                .map((row, metadata) -> 1)
+                .first()
+                .hasElement();
+    }
+
+    @Override
     public Mono<Void> revoke(UUID id, UUID replacedBy, Instant at) {
         DatabaseClient.GenericExecuteSpec spec = db
                 .sql("UPDATE refresh_tokens SET revoked_at = :at, replaced_by = :replacedBy WHERE id = :id AND revoked_at IS NULL")

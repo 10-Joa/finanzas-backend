@@ -42,7 +42,7 @@ class SessionIssuer {
         String plainRefresh = opaqueTokens.generate();
         RefreshToken refresh = new RefreshToken(refreshTokenId, user.id(), opaqueTokens.hash(plainRefresh),
                 now.plus(properties.refreshTokenTtl()), null, null);
-        TokenIssuer.AccessToken access = tokenIssuer.issue(user);
+        TokenIssuer.AccessToken access = tokenIssuer.issue(user, refreshTokenId);
         return refreshTokens.save(refresh)
                 .thenReturn(new AuthSession(UserView.from(user), access.value(), plainRefresh, access.expiresInSeconds()));
     }

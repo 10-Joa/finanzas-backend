@@ -48,3 +48,7 @@ logs/
 backups/
 .DS_Store
 Thumbs.db
+
+### Claves JWT (nunca al repositorio) ###
+keys/
+*.pem
