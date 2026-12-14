@@ -15,6 +15,9 @@ public interface RefreshTokenRepository {
     /** Anula un token; replacedBy puede ser nulo (cierre de sesión). */
     Mono<Void> revoke(UUID id, UUID replacedBy, Instant at);
 
+    /** Si la sesión (refresh token) existe, no fue anulada y no venció. Se consulta en cada petición autenticada. */
+    Mono<Boolean> isActive(UUID id);
+
     /** Anula todos los tokens vigentes del usuario. */
     Mono<Void> revokeAllForUser(UserId userId, Instant at);
 }
