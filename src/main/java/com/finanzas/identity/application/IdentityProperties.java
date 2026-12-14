@@ -1,0 +1,19 @@
+package com.finanzas.identity.application;
+
+import java.time.Duration;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+/** Configuración del módulo de identidad (prefijo app.identity en application.yaml). */
+@ConfigurationProperties(prefix = "app.identity")
+public record IdentityProperties(
+        String jwtSecret,
+        String jwtIssuer,
+        Duration accessTokenTtl,
+        Duration refreshTokenTtl,
+        Duration resetTokenTtl,
+        String defaultBaseCurrency,
+        String defaultTimezone,
+        int maxLoginAttempts,
+        Duration lockDuration,
+        String frontendUrl) {
+}

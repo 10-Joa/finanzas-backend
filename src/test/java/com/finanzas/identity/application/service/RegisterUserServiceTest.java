@@ -1,0 +1,84 @@
+package com.finanzas.identity.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.finanzas.identity.application.port.in.AuthSession;
+import com.finanzas.identity.application.port.in.RegisterUserUseCase.RegisterUserCommand;
+import com.finanzas.identity.domain.Role;
+import com.finanzas.identity.domain.Workspace;
+import com.finanzas.identity.support.Expect;
+import com.finanzas.identity.support.FakePasswordHasher;
+import com.finanzas.identity.support.FakeTokenIssuer;
+import com.finanzas.identity.support.InMemoryMembershipRepository;
+import com.finanzas.identity.support.InMemoryRefreshTokenRepository;
+import com.finanzas.identity.support.InMemoryUserRepository;
+import com.finanzas.identity.support.InMemoryWorkspaceRepository;
+import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.SequentialOpaqueTokens;
+import com.finanzas.identity.support.TestClock;
+import com.finanzas.identity.support.TestProperties;
+import com.finanzas.shared.domain.ConflictException;
+import com.finanzas.shared.domain.ValidationException;
+import org.junit.jupiter.api.Test;
+
+class RegisterUserServiceTest {
+
+    private final InMemoryUserRepository users = new InMemoryUserRepository();
+    private final InMemoryWorkspaceRepository workspaces = new InMemoryWorkspaceRepository();
+    private final InMemoryMembershipRepository memberships = new InMemoryMembershipRepository();
+    private final InMemoryRefreshTokenRepository refreshTokens = new InMemoryRefreshTokenRepository();
+    private final SessionIssuer sessions = new SessionIssuer(new FakeTokenIssuer(), new SequentialOpaqueTokens(),
+            refreshTokens, TestProperties.defaults(), new TestClock());
+    private final RegisterUserService service = new RegisterUserService(users, workspaces, memberships,
+            new FakePasswordHasher(), sessions, new PassThroughTransactionRunner(), TestProperties.defaults());
+
+    private RegisterUserCommand command(String email, String password, String timezone, String currency) {
+        return new RegisterUserCommand("Ana Torres", email, password, timezone, currency);
+    }
+
+    @Test
+    void registra_usuario_con_su_espacio_propio_como_dueno_y_abre_sesion() {
+        AuthSession session = service.register(command("  Ana@Correo.com ", "MiClave2026", "America/Bogota", "usd")).block();
+
+        assertThat(session.user().email()).isEqualTo("ana@correo.com");
+        assertThat(session.accessToken()).isNotNull();
+        assertThat(session.refreshToken()).isEqualTo("tok-1");
+        assertThat(session.expiresInSeconds()).isEqualTo(900L);
+        assertThat(users.all()).hasSize(1);
+        assertThat(users.all().get(0).passwordHash()).isEqualTo("h:MiClave2026");
+        Workspace ws = workspaces.all().get(0);
+        assertThat(ws.name()).isEqualTo("Mis finanzas");
+        assertThat(ws.baseCurrency().getCurrencyCode()).isEqualTo("USD");
+        assertThat(ws.timezone().getId()).isEqualTo("America/Bogota");
+        assertThat(memberships.all()).hasSize(1);
+        assertThat(memberships.all().get(0).role()).isEqualTo(Role.OWNER);
+        assertThat(memberships.all().get(0).workspaceId()).isEqualTo(ws.id());
+        assertThat(refreshTokens.activeCount(users.all().get(0).id())).isEqualTo(1L);
+    }
+
+    @Test
+    void sin_moneda_ni_zona_usa_los_valores_por_defecto() {
+        service.register(command("ana@correo.com", "MiClave2026", null, "")).block();
+        Workspace ws = workspaces.all().get(0);
+        assertThat(ws.baseCurrency().getCurrencyCode()).isEqualTo("PEN");
+        assertThat(ws.timezone().getId()).isEqualTo("America/Lima");
+    }
+
+    @Test
+    void rechaza_un_correo_repetido_sin_distinguir_mayusculas() {
+        service.register(command("ana@correo.com", "MiClave2026", null, null)).block();
+        ConflictException e = Expect.thrown(ConflictException.class,
+                () -> service.register(command("ANA@CORREO.COM", "OtraClave2026", null, null)).block());
+        assertThat(e.code()).isEqualTo("AUTH_EMAIL_TAKEN");
+        assertThat(users.all()).hasSize(1);
+    }
+
+    @Test
+    void rechaza_contrasena_corta_correo_invalido_zona_y_moneda_invalidas() {
+        assertThat(Expect.thrown(ValidationException.class, () -> service.register(command("ana@correo.com", "corta", null, null)).block()).field()).isEqualTo("password");
+        assertThat(Expect.thrown(ValidationException.class, () -> service.register(command("no-es-correo", "MiClave2026", null, null)).block()).field()).isEqualTo("email");
+        assertThat(Expect.thrown(ValidationException.class, () -> service.register(command("ana@correo.com", "MiClave2026", "Marte/Olimpo", null)).block()).field()).isEqualTo("timezone");
+        assertThat(Expect.thrown(ValidationException.class, () -> service.register(command("ana@correo.com", "MiClave2026", null, "XXX1")).block()).field()).isEqualTo("baseCurrency");
+        assertThat(users.all()).isEmpty();
+    }
+}

@@ -1,0 +1,66 @@
+package com.finanzas.identity.application.service;
+
+import com.finanzas.identity.application.port.in.ResetPasswordUseCase;
+import com.finanzas.identity.application.port.out.OpaqueTokens;
+import com.finanzas.identity.application.port.out.PasswordHasher;
+import com.finanzas.identity.application.port.out.PasswordResetTokenRepository;
+import com.finanzas.identity.application.port.out.RefreshTokenRepository;
+import com.finanzas.identity.application.port.out.UserRepository;
+import com.finanzas.identity.domain.PasswordPolicy;
+import com.finanzas.identity.domain.PasswordResetToken;
+import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.ValidationException;
+import java.time.Clock;
+import java.time.Instant;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+
+@Service
+class ResetPasswordService implements ResetPasswordUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(ResetPasswordService.class);
+
+    private final PasswordResetTokenRepository resetTokens;
+    private final UserRepository users;
+    private final RefreshTokenRepository refreshTokens;
+    private final PasswordHasher hasher;
+    private final OpaqueTokens opaqueTokens;
+    private final TransactionRunner tx;
+    private final Clock clock;
+
+    ResetPasswordService(PasswordResetTokenRepository resetTokens, UserRepository users, RefreshTokenRepository refreshTokens,
+                         PasswordHasher hasher, OpaqueTokens opaqueTokens, TransactionRunner tx, Clock clock) {
+        this.resetTokens = resetTokens;
+        this.users = users;
+        this.refreshTokens = refreshTokens;
+        this.hasher = hasher;
+        this.opaqueTokens = opaqueTokens;
+        this.tx = tx;
+        this.clock = clock;
+    }
+
+    @Override
+    public Mono<Void> reset(String token, String newPassword) {
+        return Mono.defer(() -> {
+            PasswordPolicy.validate(newPassword, "newPassword");
+            if (token == null || token.isBlank()) {
+                throw new ValidationException("token", "El token es obligatorio");
+            }
+            Instant now = clock.instant();
+            return resetTokens.findByHash(opaqueTokens.hash(token))
+                    .filter(found -> found.isUsable(now))
+                    .switchIfEmpty(Mono.error(new NotFoundException("TOKEN_INVALID_OR_EXPIRED", "El enlace no es válido o venció")))
+                    .flatMap(found -> hasher.hash(newPassword).flatMap(hash -> tx.inTransaction(apply(found, hash, now))));
+        });
+    }
+
+    private Mono<Void> apply(PasswordResetToken found, String hash, Instant now) {
+        return users.updatePasswordHash(found.userId(), hash)
+                .then(resetTokens.markUsed(found.id(), now))
+                .then(refreshTokens.revokeAllForUser(found.userId(), now))
+                .doOnSuccess(done -> log.info("Contraseña restablecida user={}", found.userId().value()));
+    }
+}
