@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Finanzas API · Paso 1: Autenticación",
+    "name": "Finanzas API · Pasos 1 y 1b: Autenticación y sesiones",
     "description": "Prueba de los 8 endpoints de Auth. Ejecuta las carpetas en orden (Collection Runner o una por una). Cada request trae pruebas automáticas. Guarda tokens en variables de la colección.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo (`./gradlew bootRun`).\n\nPara el flujo de recuperación de contraseña: con MAIL_ENABLED=false (por defecto) el enlace sale en el log del servidor («[CORREO SIMULADO]»); copia el token en la variable `resetToken`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -53,6 +53,18 @@
     },
     {
       "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "previousAccessToken",
+      "value": ""
+    },
+    {
+      "key": "accessTokenBeforeLogout",
+      "value": ""
+    },
+    {
+      "key": "accessTokenBeforeChange",
       "value": ""
     }
   ],
@@ -478,7 +490,8 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.collectionVariables.set('previousRefreshToken', pm.collectionVariables.get('refreshToken'));"
+                  "pm.collectionVariables.set('previousRefreshToken', pm.collectionVariables.get('refreshToken'));",
+                  "pm.collectionVariables.set('previousAccessToken', pm.collectionVariables.get('accessToken'));"
                 ]
               }
             },
@@ -534,6 +547,93 @@
             },
             "auth": {
               "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "8b. Me con el access token ANTERIOR (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code = AUTH_TOKEN_INVALID', () => pm.expect(pm.response.json().code).to.eql('AUTH_TOKEN_INVALID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}"
+              }
+            ],
+            "description": "Al renovar la sesión, el access token anterior deja de servir de inmediato aunque no hayan pasado los 15 minutos.",
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{previousAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "8c. Me con el access token NUEVO (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}"
+              }
+            ],
+            "description": "El token nuevo sí sirve.",
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -652,6 +752,15 @@
           "name": "11. Logout (204)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('accessTokenBeforeLogout', pm.collectionVariables.get('accessToken'));"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -693,6 +802,50 @@
                   "language": "json"
                 }
               }
+            }
+          }
+        },
+        {
+          "name": "11b. Me con el access token del logout (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code = AUTH_TOKEN_INVALID', () => pm.expect(pm.response.json().code).to.eql('AUTH_TOKEN_INVALID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}"
+              }
+            ],
+            "description": "Cerrar sesión anula también el access token de esa sesión.",
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessTokenBeforeLogout}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },
@@ -1143,6 +1296,15 @@
           "name": "7. Change password (204)",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('accessTokenBeforeChange', pm.collectionVariables.get('accessToken'));"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -1185,6 +1347,50 @@
                   "language": "json"
                 }
               }
+            }
+          }
+        },
+        {
+          "name": "7b. Me con el access token anterior al cambio (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 401', () => pm.response.to.have.status(401));",
+                  "pm.test('code = AUTH_TOKEN_INVALID', () => pm.expect(pm.response.json().code).to.eql('AUTH_TOKEN_INVALID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}"
+              }
+            ],
+            "description": "Cambiar la contraseña anula todas las sesiones, incluidos sus access tokens.",
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessTokenBeforeChange}}",
+                  "type": "string"
+                }
+              ]
             }
           }
         },

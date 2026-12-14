@@ -33,6 +33,12 @@ public class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
     }
 
     @Override
+    public Mono<Boolean> isActive(UUID id) {
+        RefreshToken t = byId.get(id);
+        return Mono.just(t != null && !t.isRevoked());
+    }
+
+    @Override
     public Mono<Void> revoke(UUID id, UUID replacedBy, Instant at) {
         RefreshToken t = byId.get(id);
         if (t != null && !t.isRevoked()) {
