@@ -1,0 +1,17 @@
+package com.finanzas.identity.support;
+
+import com.finanzas.identity.application.IdentityProperties;
+import java.time.Duration;
+
+public final class TestProperties {
+
+    private TestProperties() {
+    }
+
+    /** 3 intentos antes de bloquear, para que las pruebas sean cortas. */
+    public static IdentityProperties defaults() {
+        return new IdentityProperties("test-secret-test-secret-test-secret-123", "finanzas-api",
+                Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofHours(1),
+                "PEN", "America/Lima", 3, Duration.ofMinutes(15), "http://localhost:4200");
+    }
+}

@@ -1,0 +1,119 @@
+package com.finanzas.identity.application.service;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.finanzas.identity.application.port.out.SendEmailPort.EmailMessage;
+import com.finanzas.identity.domain.EmailAddress;
+import com.finanzas.identity.domain.User;
+import com.finanzas.identity.support.Expect;
+import com.finanzas.identity.support.FakePasswordHasher;
+import com.finanzas.identity.support.FakeTokenIssuer;
+import com.finanzas.identity.support.InMemoryPasswordResetTokenRepository;
+import com.finanzas.identity.support.InMemoryRefreshTokenRepository;
+import com.finanzas.identity.support.InMemoryUserRepository;
+import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEmailPort;
+import com.finanzas.identity.support.SequentialOpaqueTokens;
+import com.finanzas.identity.support.TestClock;
+import com.finanzas.identity.support.TestProperties;
+import com.finanzas.shared.domain.BusinessRuleException;
+import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.ValidationException;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+
+class PasswordRecoveryServiceTest {
+
+    private final TestClock clock = new TestClock();
+    private final SequentialOpaqueTokens opaque = new SequentialOpaqueTokens();
+    private final InMemoryUserRepository users = new InMemoryUserRepository();
+    private final InMemoryRefreshTokenRepository refreshTokens = new InMemoryRefreshTokenRepository();
+    private final InMemoryPasswordResetTokenRepository resetTokens = new InMemoryPasswordResetTokenRepository();
+    private final RecordingEmailPort email = new RecordingEmailPort();
+    private final FakePasswordHasher hasher = new FakePasswordHasher();
+    private final SessionIssuer sessions = new SessionIssuer(new FakeTokenIssuer(), opaque, refreshTokens, TestProperties.defaults(), clock);
+    private final ForgotPasswordService forgot = new ForgotPasswordService(users, resetTokens, opaque, email, TestProperties.defaults(), clock);
+    private final ResetPasswordService reset = new ResetPasswordService(resetTokens, users, refreshTokens, hasher, opaque,
+            new PassThroughTransactionRunner(), clock);
+    private final ChangePasswordService change = new ChangePasswordService(users, refreshTokens, hasher, new PassThroughTransactionRunner(), clock);
+
+    private User existingUser() {
+        User user = User.register(new EmailAddress("ana@correo.com"), FakePasswordHasher.hashOf("MiClave2026"), "Ana Torres");
+        users.save(user).block();
+        return user;
+    }
+
+    private String tokenFromEmail() {
+        String body = email.sent().get(0).body();
+        int start = body.indexOf("#token=") + "#token=".length();
+        int end = body.indexOf('\n', start);
+        return body.substring(start, end);
+    }
+
+    @Test
+    void forgot_envia_el_enlace_con_el_token_al_correo_registrado() {
+        existingUser();
+        forgot.requestReset("ANA@correo.com").block();
+
+        assertThat(email.sent()).hasSize(1);
+        EmailMessage message = email.sent().get(0);
+        assertThat(message.to()).isEqualTo("ana@correo.com");
+        assertThat(message.body()).contains("http://localhost:4200/reset-password#token=");
+        assertThat(resetTokens.count()).isEqualTo(1);
+    }
+
+    @Test
+    void forgot_siempre_termina_bien_aunque_el_correo_no_exista_o_sea_invalido() {
+        existingUser();
+        forgot.requestReset("nadie@correo.com").block();
+        forgot.requestReset("no-es-correo").block();
+        assertThat(email.sent()).isEmpty();
+        assertThat(resetTokens.count()).isEqualTo(0);
+    }
+
+    @Test
+    void reset_cambia_la_contrasena_anula_el_token_y_cierra_las_sesiones() {
+        User user = existingUser();
+        sessions.open(user).block();
+        forgot.requestReset("ana@correo.com").block();
+        String token = tokenFromEmail();
+
+        reset.reset(token, "NuevaClave2026").block();
+
+        assertThat(users.all().get(0).passwordHash()).isEqualTo("h:NuevaClave2026");
+        assertThat(refreshTokens.activeCount(user.id())).isEqualTo(0L);
+        NotFoundException reused = Expect.thrown(NotFoundException.class, () -> reset.reset(token, "OtraClave2026").block());
+        assertThat(reused.code()).isEqualTo("TOKEN_INVALID_OR_EXPIRED");
+    }
+
+    @Test
+    void reset_con_token_vencido_o_inexistente_responde_igual() {
+        existingUser();
+        forgot.requestReset("ana@correo.com").block();
+        String token = tokenFromEmail();
+        clock.advance(Duration.ofMinutes(61));
+
+        assertThat(Expect.thrown(NotFoundException.class, () -> reset.reset(token, "NuevaClave2026").block()).code()).isEqualTo("TOKEN_INVALID_OR_EXPIRED");
+        assertThat(Expect.thrown(NotFoundException.class, () -> reset.reset("inventado", "NuevaClave2026").block()).code()).isEqualTo("TOKEN_INVALID_OR_EXPIRED");
+    }
+
+    @Test
+    void reset_valida_la_contrasena_nueva() {
+        existingUser();
+        Expect.thrown(ValidationException.class, () -> reset.reset("cualquiera", "corta").block());
+    }
+
+    @Test
+    void change_exige_la_contrasena_actual_y_al_cambiar_anula_los_refresh_tokens() {
+        User user = existingUser();
+        sessions.open(user).block();
+
+        BusinessRuleException wrong = Expect.thrown(BusinessRuleException.class, () -> change.change(user.id(), "ClaveEquivocada", "NuevaClave2026").block());
+        assertThat(wrong.code()).isEqualTo("CURRENT_PASSWORD_INCORRECT");
+        assertThat(refreshTokens.activeCount(user.id())).isEqualTo(1L);
+
+        change.change(user.id(), "MiClave2026", "NuevaClave2026").block();
+        assertThat(users.all().get(0).passwordHash()).isEqualTo("h:NuevaClave2026");
+        assertThat(refreshTokens.activeCount(user.id())).isEqualTo(0L);
+    }
+}
