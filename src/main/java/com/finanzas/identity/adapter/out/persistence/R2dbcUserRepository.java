@@ -1,0 +1,81 @@
+package com.finanzas.identity.adapter.out.persistence;
+
+import com.finanzas.identity.application.port.out.UserRepository;
+import com.finanzas.identity.domain.EmailAddress;
+import com.finanzas.identity.domain.User;
+import com.finanzas.shared.domain.UserId;
+import io.r2dbc.spi.Row;
+import java.time.OffsetDateTime;
+import java.util.UUID;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Mono;
+
+/** Adaptador de salida: usuarios en PostgreSQL (tabla users). Aquí, y solo aquí, vive el SQL. */
+@Repository
+class R2dbcUserRepository implements UserRepository {
+
+    private static final String COLUMNS = "id, email, password_hash, name, locale, disabled_at";
+
+    private final DatabaseClient db;
+
+    R2dbcUserRepository(DatabaseClient db) {
+        this.db = db;
+    }
+
+    @Override
+    public Mono<User> findByEmail(EmailAddress email) {
+        return db.sql("SELECT " + COLUMNS + " FROM users WHERE lower(email) = :email")
+                .bind("email", email.value())
+                .map((row, metadata) -> toUser(row))
+                .one();
+    }
+
+    @Override
+    public Mono<User> findById(UserId id) {
+        return db.sql("SELECT " + COLUMNS + " FROM users WHERE id = :id")
+                .bind("id", id.value())
+                .map((row, metadata) -> toUser(row))
+                .one();
+    }
+
+    @Override
+    public Mono<Boolean> existsByEmail(EmailAddress email) {
+        return db.sql("SELECT 1 AS one FROM users WHERE lower(email) = :email")
+                .bind("email", email.value())
+                .map((row, metadata) -> 1)
+                .first()
+                .hasElement();
+    }
+
+    @Override
+    public Mono<User> save(User user) {
+        return db.sql("INSERT INTO users (id, email, password_hash, name, locale) VALUES (:id, :email, :hash, :name, :locale)")
+                .bind("id", user.id().value())
+                .bind("email", user.email().value())
+                .bind("hash", user.passwordHash())
+                .bind("name", user.name())
+                .bind("locale", user.locale())
+                .fetch().rowsUpdated()
+                .thenReturn(user);
+    }
+
+    @Override
+    public Mono<Void> updatePasswordHash(UserId id, String passwordHash) {
+        return db.sql("UPDATE users SET password_hash = :hash, version = version + 1 WHERE id = :id")
+                .bind("hash", passwordHash)
+                .bind("id", id.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    private static User toUser(Row row) {
+        return new User(
+                new UserId(row.get("id", UUID.class)),
+                new EmailAddress(row.get("email", String.class)),
+                row.get("password_hash", String.class),
+                row.get("name", String.class),
+                row.get("locale", String.class),
+                RowMapping.instant(row.get("disabled_at", OffsetDateTime.class)));
+    }
+}

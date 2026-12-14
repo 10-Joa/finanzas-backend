@@ -1,0 +1,114 @@
+package com.finanzas.identity.adapter.in.web;
+
+import com.finanzas.identity.adapter.in.web.dto.ChangePasswordRequest;
+import com.finanzas.identity.adapter.in.web.dto.ForgotPasswordRequest;
+import com.finanzas.identity.adapter.in.web.dto.LoginRequest;
+import com.finanzas.identity.adapter.in.web.dto.RefreshRequest;
+import com.finanzas.identity.adapter.in.web.dto.RegisterRequest;
+import com.finanzas.identity.adapter.in.web.dto.ResetPasswordRequest;
+import com.finanzas.identity.adapter.in.web.dto.TokenResponse;
+import com.finanzas.identity.adapter.in.web.dto.UserResponse;
+import com.finanzas.identity.adapter.in.web.mapper.AuthWebMapper;
+import com.finanzas.identity.application.port.in.ChangePasswordUseCase;
+import com.finanzas.identity.application.port.in.ForgotPasswordUseCase;
+import com.finanzas.identity.application.port.in.GetCurrentUserQuery;
+import com.finanzas.identity.application.port.in.LoginUseCase;
+import com.finanzas.identity.application.port.in.LoginUseCase.LoginCommand;
+import com.finanzas.identity.application.port.in.LogoutUseCase;
+import com.finanzas.identity.application.port.in.RefreshSessionUseCase;
+import com.finanzas.identity.application.port.in.RegisterUserUseCase;
+import com.finanzas.identity.application.port.in.RegisterUserUseCase.RegisterUserCommand;
+import com.finanzas.identity.application.port.in.ResetPasswordUseCase;
+import com.finanzas.shared.domain.UserId;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import reactor.core.publisher.Mono;
+
+/**
+ * Adaptador de entrada HTTP del tag Auth del contrato (openapi.yaml). Solo traduce HTTP a comandos y de vuelta:
+ * las reglas viven en el dominio y los casos de uso.
+ */
+@RestController
+@RequestMapping("/api/v1")
+class AuthController {
+
+    private final RegisterUserUseCase register;
+    private final LoginUseCase login;
+    private final RefreshSessionUseCase refresh;
+    private final LogoutUseCase logout;
+    private final ForgotPasswordUseCase forgotPassword;
+    private final ResetPasswordUseCase resetPassword;
+    private final ChangePasswordUseCase changePassword;
+    private final GetCurrentUserQuery currentUser;
+
+    AuthController(RegisterUserUseCase register, LoginUseCase login, RefreshSessionUseCase refresh, LogoutUseCase logout,
+                   ForgotPasswordUseCase forgotPassword, ResetPasswordUseCase resetPassword,
+                   ChangePasswordUseCase changePassword, GetCurrentUserQuery currentUser) {
+        this.register = register;
+        this.login = login;
+        this.refresh = refresh;
+        this.logout = logout;
+        this.forgotPassword = forgotPassword;
+        this.resetPassword = resetPassword;
+        this.changePassword = changePassword;
+        this.currentUser = currentUser;
+    }
+
+    @PostMapping("/auth/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    Mono<TokenResponse> register(@Valid @RequestBody RegisterRequest body) {
+        return register.register(new RegisterUserCommand(body.name(), body.email(), body.password(), body.timezone(), body.baseCurrency()))
+                .map(AuthWebMapper::toResponse);
+    }
+
+    @PostMapping("/auth/login")
+    Mono<TokenResponse> login(@Valid @RequestBody LoginRequest body) {
+        return login.login(new LoginCommand(body.email(), body.password())).map(AuthWebMapper::toResponse);
+    }
+
+    @PostMapping("/auth/refresh")
+    Mono<TokenResponse> refresh(@Valid @RequestBody RefreshRequest body) {
+        return refresh.refresh(body.refreshToken()).map(AuthWebMapper::toResponse);
+    }
+
+    @PostMapping("/auth/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    Mono<Void> logout(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody RefreshRequest body) {
+        return logout.logout(userId(jwt), body.refreshToken());
+    }
+
+    @PostMapping("/auth/forgot-password")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    Mono<Void> forgotPassword(@Valid @RequestBody ForgotPasswordRequest body) {
+        return forgotPassword.requestReset(body.email());
+    }
+
+    @PostMapping("/auth/reset-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    Mono<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest body) {
+        return resetPassword.reset(body.token(), body.newPassword());
+    }
+
+    @PostMapping("/auth/change-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    Mono<Void> changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest body) {
+        return changePassword.change(userId(jwt), body.currentPassword(), body.newPassword());
+    }
+
+    @GetMapping("/me")
+    Mono<UserResponse> me(@AuthenticationPrincipal Jwt jwt) {
+        return currentUser.get(userId(jwt)).map(AuthWebMapper::toResponse);
+    }
+
+    private static UserId userId(Jwt jwt) {
+        return UserId.of(jwt.getSubject());
+    }
+}
