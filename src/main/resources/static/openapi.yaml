@@ -268,215 +268,215 @@ info:
 
     *Estado: contrato de diseño; los endpoints se implementan por pasos (ver `docs/03-BACK.md`, sección G10).*'
   x-error-catalog:
-    - code: VALIDATION_ERROR
-      status: 400
-      when: Hay campos inválidos; `errors[]` lista cada campo.
-    - code: BAD_REQUEST
-      status: 400
-      when: El cuerpo o los parámetros están mal formados.
-    - code: WORKSPACE_HEADER_REQUIRED
-      status: 400
-      when: Falta la cabecera `X-Workspace-Id` en un endpoint de negocio.
-    - code: AUTH_TOKEN_INVALID
-      status: 401
-      when: JWT ausente, mal formado o vencido.
-    - code: AUTH_INVALID_CREDENTIALS
-      status: 401
-      when: Correo o contraseña incorrectos.
-    - code: AUTH_REFRESH_INVALID
-      status: 401
-      when: Refresh token inválido, vencido o ya usado.
-    - code: AUTH_ACCOUNT_DISABLED
-      status: 403
-      when: La cuenta de usuario está deshabilitada.
-    - code: NOT_A_MEMBER
-      status: 403
-      when: No perteneces al espacio indicado.
-    - code: ROLE_INSUFFICIENT
-      status: 403
-      when: Tu rol no permite esta acción.
-    - code: INVITATION_EMAIL_MISMATCH
-      status: 403
-      when: El correo de tu cuenta no es el de la invitación.
-    - code: NOT_FOUND
-      status: 404
-      when: El recurso no existe en el espacio actual.
-    - code: TOKEN_INVALID_OR_EXPIRED
-      status: 404
-      when: Token de invitación o recuperación inexistente, vencido, usado o revocado.
-    - code: MEMBER_NOT_FOUND
-      status: 404
-      when: Esa persona no es miembro del espacio.
-    - code: AUTH_EMAIL_TAKEN
-      status: 409
-      when: Ya existe una cuenta con ese correo.
-    - code: ALREADY_MEMBER
-      status: 409
-      when: Esa persona ya es miembro del espacio.
-    - code: INVITATION_PENDING
-      status: 409
-      when: Ya hay una invitación pendiente para ese correo.
-    - code: ACCOUNT_IN_USE
-      status: 409
-      when: La cuenta se usa en recurrentes, cuotas o metas activos.
-    - code: IDEMPOTENCY_KEY_REUSED
-      status: 409
-      when: La `Idempotency-Key` ya se usó con un cuerpo distinto.
-    - code: RATE_ALREADY_EXISTS
-      status: 409
-      when: Ya hay un tipo de cambio manual para ese par y día.
-    - code: PLAN_HAS_PAYMENTS
-      status: 409
-      when: El plan de cuotas ya tiene cuotas pagadas.
-    - code: INSTALLMENT_ALREADY_PAID
-      status: 409
-      when: La cuota ya está pagada.
-    - code: PROJECT_HAS_PAYMENTS
-      status: 409
-      when: El proyecto tiene pagos registrados.
-    - code: AREA_NOT_EMPTY
-      status: 409
-      when: El área tiene trabajos.
-    - code: ITEM_HAS_PAYMENTS
-      status: 409
-      when: El trabajo tiene pagos.
-    - code: IMPORT_INVALID_STATE
-      status: 409
-      when: El lote no está en el estado que exige la operación.
-    - code: CURRENT_PASSWORD_INCORRECT
-      status: 422
-      when: La contraseña actual no coincide.
-    - code: CANNOT_CHANGE_OWNER
-      status: 422
-      when: No se puede cambiar el rol del dueño.
-    - code: CANNOT_REMOVE_OWNER
-      status: 422
-      when: No se puede quitar al dueño.
-    - code: ACCOUNT_NAME_TAKEN
-      status: 422
-      when: Ya existe una cuenta con ese nombre.
-    - code: CARD_FIELDS_NOT_ALLOWED
-      status: 422
-      when: Campos de tarjeta en una cuenta que no es tarjeta.
-    - code: ACCOUNT_HAS_TRANSACTIONS
-      status: 422
-      when: No se puede cambiar la moneda ni el tipo de una cuenta con movimientos.
-    - code: NOT_A_CREDIT_CARD
-      status: 422
-      when: La operación exige una cuenta de tipo tarjeta de crédito.
-    - code: CATEGORY_NAME_TAKEN
-      status: 422
-      when: Ya existe una categoría con ese nombre.
-    - code: CATEGORY_KIND_MISMATCH
-      status: 422
-      when: La categoría no es del tipo del movimiento (o del padre).
-    - code: AMOUNT_MUST_BE_POSITIVE
-      status: 422
-      when: El monto debe ser mayor que cero.
-    - code: TRANSFER_SAME_ACCOUNT
-      status: 422
-      when: Una transferencia no puede tener la misma cuenta de origen y destino.
-    - code: TO_AMOUNT_REQUIRED
-      status: 422
-      when: Una transferencia entre monedas distintas exige `toAmount`.
-    - code: EXCHANGE_RATE_REQUIRED
-      status: 422
-      when: No hay tipo de cambio disponible para esa moneda.
-    - code: TRANSACTION_NOT_PLANNED
-      status: 422
-      when: Solo se pueden confirmar movimientos PLANNED.
-    - code: ITEM_NOT_IN_PROJECT
-      status: 422
-      when: El área o el trabajo no pertenece al proyecto.
-    - code: GOAL_NO_TARGET
-      status: 422
-      when: La meta no tiene monto objetivo.
-    - code: INVALID_RANGE
-      status: 422
-      when: La fecha final es anterior a la inicial.
-    - code: FILE_TYPE_NOT_ALLOWED
-      status: 422
-      when: Tipo de archivo no permitido.
-    - code: FILE_TOO_LARGE
-      status: 422
-      when: El archivo supera el tamaño máximo.
-    - code: AUTH_TOO_MANY_ATTEMPTS
-      status: 429
-      when: Demasiados intentos; espera un momento.
-    - code: INTERNAL_ERROR
-      status: 500
-      when: 'Error inesperado: indica el `requestId` al soporte.'
+  - code: VALIDATION_ERROR
+    status: 400
+    when: Hay campos inválidos; `errors[]` lista cada campo.
+  - code: BAD_REQUEST
+    status: 400
+    when: El cuerpo o los parámetros están mal formados.
+  - code: WORKSPACE_HEADER_REQUIRED
+    status: 400
+    when: Falta la cabecera `X-Workspace-Id` en un endpoint de negocio.
+  - code: AUTH_TOKEN_INVALID
+    status: 401
+    when: JWT ausente, mal formado o vencido.
+  - code: AUTH_INVALID_CREDENTIALS
+    status: 401
+    when: Correo o contraseña incorrectos.
+  - code: AUTH_REFRESH_INVALID
+    status: 401
+    when: Refresh token inválido, vencido o ya usado.
+  - code: AUTH_ACCOUNT_DISABLED
+    status: 403
+    when: La cuenta de usuario está deshabilitada.
+  - code: NOT_A_MEMBER
+    status: 403
+    when: No perteneces al espacio indicado.
+  - code: ROLE_INSUFFICIENT
+    status: 403
+    when: Tu rol no permite esta acción.
+  - code: INVITATION_EMAIL_MISMATCH
+    status: 403
+    when: El correo de tu cuenta no es el de la invitación.
+  - code: NOT_FOUND
+    status: 404
+    when: El recurso no existe en el espacio actual.
+  - code: TOKEN_INVALID_OR_EXPIRED
+    status: 404
+    when: Token de invitación o recuperación inexistente, vencido, usado o revocado.
+  - code: MEMBER_NOT_FOUND
+    status: 404
+    when: Esa persona no es miembro del espacio.
+  - code: AUTH_EMAIL_TAKEN
+    status: 409
+    when: Ya existe una cuenta con ese correo.
+  - code: ALREADY_MEMBER
+    status: 409
+    when: Esa persona ya es miembro del espacio.
+  - code: INVITATION_PENDING
+    status: 409
+    when: Ya hay una invitación pendiente para ese correo.
+  - code: ACCOUNT_IN_USE
+    status: 409
+    when: La cuenta se usa en recurrentes, cuotas o metas activos.
+  - code: IDEMPOTENCY_KEY_REUSED
+    status: 409
+    when: La `Idempotency-Key` ya se usó con un cuerpo distinto.
+  - code: RATE_ALREADY_EXISTS
+    status: 409
+    when: Ya hay un tipo de cambio manual para ese par y día.
+  - code: PLAN_HAS_PAYMENTS
+    status: 409
+    when: El plan de cuotas ya tiene cuotas pagadas.
+  - code: INSTALLMENT_ALREADY_PAID
+    status: 409
+    when: La cuota ya está pagada.
+  - code: PROJECT_HAS_PAYMENTS
+    status: 409
+    when: El proyecto tiene pagos registrados.
+  - code: AREA_NOT_EMPTY
+    status: 409
+    when: El área tiene trabajos.
+  - code: ITEM_HAS_PAYMENTS
+    status: 409
+    when: El trabajo tiene pagos.
+  - code: IMPORT_INVALID_STATE
+    status: 409
+    when: El lote no está en el estado que exige la operación.
+  - code: CURRENT_PASSWORD_INCORRECT
+    status: 422
+    when: La contraseña actual no coincide.
+  - code: CANNOT_CHANGE_OWNER
+    status: 422
+    when: No se puede cambiar el rol del dueño.
+  - code: CANNOT_REMOVE_OWNER
+    status: 422
+    when: No se puede quitar al dueño.
+  - code: ACCOUNT_NAME_TAKEN
+    status: 422
+    when: Ya existe una cuenta con ese nombre.
+  - code: CARD_FIELDS_NOT_ALLOWED
+    status: 422
+    when: Campos de tarjeta en una cuenta que no es tarjeta.
+  - code: ACCOUNT_HAS_TRANSACTIONS
+    status: 422
+    when: No se puede cambiar la moneda ni el tipo de una cuenta con movimientos.
+  - code: NOT_A_CREDIT_CARD
+    status: 422
+    when: La operación exige una cuenta de tipo tarjeta de crédito.
+  - code: CATEGORY_NAME_TAKEN
+    status: 422
+    when: Ya existe una categoría con ese nombre.
+  - code: CATEGORY_KIND_MISMATCH
+    status: 422
+    when: La categoría no es del tipo del movimiento (o del padre).
+  - code: AMOUNT_MUST_BE_POSITIVE
+    status: 422
+    when: El monto debe ser mayor que cero.
+  - code: TRANSFER_SAME_ACCOUNT
+    status: 422
+    when: Una transferencia no puede tener la misma cuenta de origen y destino.
+  - code: TO_AMOUNT_REQUIRED
+    status: 422
+    when: Una transferencia entre monedas distintas exige `toAmount`.
+  - code: EXCHANGE_RATE_REQUIRED
+    status: 422
+    when: No hay tipo de cambio disponible para esa moneda.
+  - code: TRANSACTION_NOT_PLANNED
+    status: 422
+    when: Solo se pueden confirmar movimientos PLANNED.
+  - code: ITEM_NOT_IN_PROJECT
+    status: 422
+    when: El área o el trabajo no pertenece al proyecto.
+  - code: GOAL_NO_TARGET
+    status: 422
+    when: La meta no tiene monto objetivo.
+  - code: INVALID_RANGE
+    status: 422
+    when: La fecha final es anterior a la inicial.
+  - code: FILE_TYPE_NOT_ALLOWED
+    status: 422
+    when: Tipo de archivo no permitido.
+  - code: FILE_TOO_LARGE
+    status: 422
+    when: El archivo supera el tamaño máximo.
+  - code: AUTH_TOO_MANY_ATTEMPTS
+    status: 429
+    when: Demasiados intentos; espera un momento.
+  - code: INTERNAL_ERROR
+    status: 500
+    when: 'Error inesperado: indica el `requestId` al soporte.'
 servers:
-  - url: http://localhost:8080/api/v1
-    description: Local
+- url: http://localhost:8080/api/v1
+  description: Local
 tags:
-  - name: Auth
-    description: '**Registro, sesión y contraseñas.** Pantallas: Crear cuenta, Login, Recuperar contraseña, Nueva
+- name: Auth
+  description: '**Registro, sesión y contraseñas.** Pantallas: Crear cuenta, Login, Recuperar contraseña, Nueva
     contraseña, Cambiar contraseña. Casi todo es público. Registrarse crea también tu espacio propio. Los tokens
     (recuperación de contraseña) viajan siempre en el cuerpo. *(módulo: identity)*'
-    x-module: identity
-  - name: Workspaces
-    description: '**Espacios, ajustes, miembros e invitaciones.** Un **espacio** es un conjunto independiente de datos,
+  x-module: identity
+- name: Workspaces
+  description: '**Espacios, ajustes, miembros e invitaciones.** Un **espacio** es un conjunto independiente de datos,
     moneda y miembros; cada persona tiene el suyo y puede pertenecer a otros. Roles: dueño, editor y visualizador.
     Pantallas: Cambiar de espacio, Ajustes, Invitar miembro, Aceptar invitación. Las invitaciones se comparten por
     correo, WhatsApp o enlace; el token va en el cuerpo. *(módulo: identity)*'
-    x-module: identity
-  - name: Accounts
-    description: '**Cuentas y estados de cuenta de tarjeta.** Cuentas con nombre libre (efectivo, banco, ahorro, tarjeta).
+  x-module: identity
+- name: Accounts
+  description: '**Cuentas y estados de cuenta de tarjeta.** Cuentas con nombre libre (efectivo, banco, ahorro, tarjeta).
     Las tarjetas tienen día de corte y de pago por defecto, ajustables mes a mes con el estado de cuenta. Pantallas:
     Cuentas, Nueva cuenta, Estado de cuenta de tarjeta. *(módulo: ledger)*'
-    x-module: ledger
-  - name: Categories
-    description: '**Categorías.** Clasifican ingresos y egresos; admiten subcategorías. Se crean categorías iniciales
+  x-module: ledger
+- name: Categories
+  description: '**Categorías.** Clasifican ingresos y egresos; admiten subcategorías. Se crean categorías iniciales
     con cada espacio. *(módulo: ledger)*'
-    x-module: ledger
-  - name: Transactions
-    description: '**Movimientos: un solo registro, varias vistas.** Núcleo del sistema: ingreso, egreso o transferencia.
+  x-module: ledger
+- name: Transactions
+  description: '**Movimientos: un solo registro, varias vistas.** Núcleo del sistema: ingreso, egreso o transferencia.
     Pagos de proyecto, aportes y cuotas son este mismo movimiento. `POSTED` es real; `PLANNED` es pendiente. Pantallas:
     Nuevo movimiento, Registro rápido, Editar movimiento, Semana, Resumen. *(módulo: ledger)*'
-    x-module: ledger
-  - name: ExchangeRates
-    description: '**Tipos de cambio sugeridos.** Cada movimiento en otra moneda guarda su tipo de cambio (editable)
+  x-module: ledger
+- name: ExchangeRates
+  description: '**Tipos de cambio sugeridos.** Cada movimiento en otra moneda guarda su tipo de cambio (editable)
     y su equivalente en la moneda base. Aquí se guardan los tipos de cambio para sugerirlos. *(módulo: ledger)*'
-    x-module: ledger
-  - name: Recurring
-    description: '**Gastos e ingresos recurrentes.** Reglas que generan un movimiento cada mes. Un job diario las
+  x-module: ledger
+- name: Recurring
+  description: '**Gastos e ingresos recurrentes.** Reglas que generan un movimiento cada mes. Un job diario las
     ejecuta sin duplicar. *(módulo: recurring)*'
-    x-module: recurring
-  - name: Installments
-    description: '**Compras en cuotas.** Planes de cuotas sobre tarjetas con cronograma estimado y pago del monto
+  x-module: recurring
+- name: Installments
+  description: '**Compras en cuotas.** Planes de cuotas sobre tarjetas con cronograma estimado y pago del monto
     real. Pantallas: Cuotas, Nueva compra en cuotas. *(módulo: installments)*'
-    x-module: installments
-  - name: Projects
-    description: '**Proyectos: áreas, trabajos y pagos.** Todo es opcional salvo el nombre: un proyecto puede ser
+  x-module: installments
+- name: Projects
+  description: '**Proyectos: áreas, trabajos y pagos.** Todo es opcional salvo el nombre: un proyecto puede ser
     solo una idea o tener áreas, trabajos, fechas y pagos. Los pagos son movimientos. Pantallas: Proyectos, Nuevo
     pago de proyecto, Crear proyecto o meta. *(módulo: projects)*'
-    x-module: projects
-  - name: Savings
-    description: '**Metas de ahorro.** Metas con ficha (destino, fecha, lugares, rubros), aportes, simulador y opciones
+  x-module: projects
+- name: Savings
+  description: '**Metas de ahorro.** Metas con ficha (destino, fecha, lugares, rubros), aportes, simulador y opciones
     por plazo. Solo el nombre es obligatorio. Pantallas: Metas, Ficha de meta, Agregar aporte, Editar ficha. *(módulo:
     savings)*'
-    x-module: savings
-  - name: Budgets
-    description: '**Presupuestos por categoría (fase 7).** Límite mensual de gasto por categoría. *(módulo: budgets)*'
-    x-module: budgets
-  - name: Reports
-    description: '**Reportes (solo lectura).** Respetan el criterio de tarjetas del espacio (al pagar o al comprar)
+  x-module: savings
+- name: Budgets
+  description: '**Presupuestos por categoría (fase 7).** Límite mensual de gasto por categoría. *(módulo: budgets)*'
+  x-module: budgets
+- name: Reports
+  description: '**Reportes (solo lectura).** Respetan el criterio de tarjetas del espacio (al pagar o al comprar)
     y excluyen las transferencias entre cuentas propias. Pantallas: Reportes, Semana, Resumen. *(módulo: reports)*'
-    x-module: reports
-  - name: Imports
-    description: '**Importación CSV (fase 7).** Subir, previsualizar, confirmar y deshacer una importación de movimientos.
+  x-module: reports
+- name: Imports
+  description: '**Importación CSV (fase 7).** Subir, previsualizar, confirmar y deshacer una importación de movimientos.
     *(módulo: imports)*'
-    x-module: imports
-  - name: Audit
-    description: '**Historial de cambios.** Historial del espacio; cada entrada guarda el `requestId` de la petición
+  x-module: imports
+- name: Audit
+  description: '**Historial de cambios.** Historial del espacio; cada entrada guarda el `requestId` de la petición
     que hizo el cambio. *(módulo: audit)*'
-    x-module: audit
+  x-module: audit
 paths:
   /auth/register:
     post:
       tags:
-        - Auth
+      - Auth
       operationId: register
       summary: Crear cuenta (crea también tu espacio propio)
       requestBody:
@@ -505,7 +505,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Crea una cuenta de usuario y, junto con ella, su **espacio propio** (del que queda como dueño).
         Devuelve la sesión iniciada.
 
@@ -520,7 +520,7 @@ paths:
 
         - El correo es único (sin distinguir mayúsculas)
 
-        - La contraseña tiene mínimo 8 caracteres y se guarda con hash (nunca en claro)
+        - La contraseña tiene de 8 a 72 caracteres y se guarda con hash (nunca en claro)
 
         - Si no envías `baseCurrency` o `timezone`, el espacio usa los valores por defecto del servidor y se ajustan
         después en Ajustes
@@ -551,15 +551,15 @@ paths:
 
         3. Llama a `GET /me` y a `GET /workspaces` para ver tu espacio'
       x-screens:
-        - Crear cuenta
-        - Configuración inicial
+      - Crear cuenta
+      - Configuración inicial
       x-error-codes:
-        - AUTH_EMAIL_TAKEN
-        - VALIDATION_ERROR
+      - AUTH_EMAIL_TAKEN
+      - VALIDATION_ERROR
   /auth/login:
     post:
       tags:
-        - Auth
+      - Auth
       operationId: login
       summary: Iniciar sesión
       requestBody:
@@ -586,7 +586,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Inicia sesión con correo y contraseña y devuelve el par de tokens.
 
 
@@ -630,15 +630,15 @@ paths:
 
         3. Prueba una contraseña errónea y comprueba el 401'
       x-screens:
-        - Login
+      - Login
       x-error-codes:
-        - AUTH_INVALID_CREDENTIALS
-        - AUTH_ACCOUNT_DISABLED
-        - AUTH_TOO_MANY_ATTEMPTS
+      - AUTH_INVALID_CREDENTIALS
+      - AUTH_ACCOUNT_DISABLED
+      - AUTH_TOO_MANY_ATTEMPTS
   /auth/refresh:
     post:
       tags:
-        - Auth
+      - Auth
       operationId: refresh
       summary: Renovar el token de acceso (rota el refresh token)
       requestBody:
@@ -665,7 +665,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Cambia un refresh token por un par de tokens nuevo. **Rota**: el refresh token usado queda anulado.
 
 
@@ -706,11 +706,11 @@ paths:
         3. Repite con el mismo token viejo: debe dar 401'
       x-screens: []
       x-error-codes:
-        - AUTH_REFRESH_INVALID
+      - AUTH_REFRESH_INVALID
   /auth/logout:
     post:
       tags:
-        - Auth
+      - Auth
       operationId: logout
       summary: Cerrar sesión (revoca el refresh token)
       requestBody:
@@ -734,7 +734,7 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Cierra la sesión: anula el refresh token enviado.
 
 
@@ -760,11 +760,11 @@ paths:
 
         2. Luego intenta `POST /auth/refresh` con ese token: debe dar 401'
       x-screens:
-        - Ajustes
+      - Ajustes
   /auth/forgot-password:
     post:
       tags:
-        - Auth
+      - Auth
       operationId: forgotPassword
       summary: Pedir enlace de recuperación (respuesta siempre genérica)
       requestBody:
@@ -787,7 +787,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Pide un enlace para recuperar la contraseña. Envía un correo con un enlace de un solo uso.
 
 
@@ -819,11 +819,11 @@ paths:
 
         3. Copia el token del enlace para `POST /auth/reset-password`'
       x-screens:
-        - Recuperar contraseña
+      - Recuperar contraseña
   /auth/reset-password:
     post:
       tags:
-        - Auth
+      - Auth
       operationId: resetPassword
       summary: Definir contraseña nueva con el token del correo
       requestBody:
@@ -846,7 +846,7 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       security: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Define una contraseña nueva usando el token recibido por correo.
 
 
@@ -862,7 +862,7 @@ paths:
 
         - Al cambiarla se cierran todas las sesiones abiertas
 
-        - Mínimo 8 caracteres
+        - De 8 a 72 caracteres
 
         - El token va en el cuerpo, nunca en la ruta
 
@@ -890,13 +890,13 @@ paths:
 
         3. Repite el mismo token: debe dar 404'
       x-screens:
-        - Nueva contraseña
+      - Nueva contraseña
       x-error-codes:
-        - TOKEN_INVALID_OR_EXPIRED
+      - TOKEN_INVALID_OR_EXPIRED
   /auth/change-password:
     post:
       tags:
-        - Auth
+      - Auth
       operationId: changePassword
       summary: Cambiar contraseña (pide la actual)
       requestBody:
@@ -920,7 +920,7 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Cambia la contraseña del usuario autenticado, pidiendo la actual.
 
 
@@ -934,7 +934,8 @@ paths:
 
         - Verifica la contraseña actual
 
-        - Cierra las demás sesiones del usuario
+        - Anula todos los refresh tokens del usuario: debe volver a iniciar sesión; el access token actual sigue
+        válido hasta vencer (unos 15 minutos)
 
 
         **Errores de negocio:**
@@ -954,15 +955,17 @@ paths:
 
         1. Autorizado, envía actual y nueva
 
-        2. Vuelve a iniciar sesión con la nueva'
+        2. Prueba `POST /auth/refresh` con tu refresh token anterior: debe dar 401
+
+        3. Vuelve a iniciar sesión con la nueva'
       x-screens:
-        - Cambiar contraseña
+      - Cambiar contraseña
       x-error-codes:
-        - CURRENT_PASSWORD_INCORRECT
+      - CURRENT_PASSWORD_INCORRECT
   /me:
     get:
       tags:
-        - Auth
+      - Auth
       operationId: me
       summary: Usuario actual
       responses:
@@ -979,7 +982,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Devuelve los datos del usuario autenticado.
 
 
@@ -996,12 +999,12 @@ paths:
 
         1. Autorízate y ejecútalo: debe mostrar tu nombre y correo'
       x-screens:
-        - Ajustes
-        - encabezado de la app
+      - Ajustes
+      - encabezado de la app
   /workspaces:
     get:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: listWorkspaces
       summary: Mis espacios
       responses:
@@ -1020,7 +1023,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Lista los espacios a los que perteneces, con tu rol en cada uno.
 
 
@@ -1046,10 +1049,10 @@ paths:
 
         2. Copia el `id` de un espacio para usarlo como `X-Workspace-Id` en los demás endpoints'
       x-screens:
-        - Cambiar de espacio
+      - Cambiar de espacio
     post:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: createWorkspace
       summary: Crear espacio nuevo (quedas como dueño)
       requestBody:
@@ -1078,7 +1081,7 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Crea un espacio nuevo (por ejemplo «Hogar» o «Negocio»). Quien lo crea queda como dueño.
 
 
@@ -1116,26 +1119,26 @@ paths:
 
         2. Llama a `GET /workspaces` y verifica que aparece con rol OWNER'
       x-screens:
-        - Configuración inicial
-        - Cambiar de espacio
+      - Configuración inicial
+      - Cambiar de espacio
       x-error-codes:
-        - VALIDATION_ERROR
+      - VALIDATION_ERROR
   /workspaces/{workspaceId}:
     get:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: getWorkspace
       summary: Detalle del espacio
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: workspaceId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bd9d5732-74f6-5c96-9789-51d088fa0444
-          description: Id del espacio (lo obtienes de `GET /workspaces`).
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
       responses:
         '200':
           description: Detalle del espacio.
@@ -1183,13 +1186,13 @@ paths:
 
         1. Usa un `id` de `GET /workspaces`'
       x-screens:
-        - Ajustes
+      - Ajustes
       x-error-codes:
-        - NOT_A_MEMBER
+      - NOT_A_MEMBER
   /workspaces/{workspaceId}/settings:
     put:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: updateSettings
       summary: Moneda base, zona horaria, semana, criterio de tarjetas y módulos
       description: 'Cambia los ajustes del espacio (moneda base, zona horaria, inicio de semana, criterio de tarjetas,
@@ -1232,15 +1235,15 @@ paths:
 
         2. Verifica con `GET /workspaces/{workspaceId}` que cambió solo eso'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: workspaceId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bd9d5732-74f6-5c96-9789-51d088fa0444
-          description: Id del espacio (lo obtienes de `GET /workspaces`).
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
       requestBody:
         required: true
         content:
@@ -1270,26 +1273,26 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       x-required-role: OWNER
       x-screens:
-        - Ajustes
-        - Configuración inicial
+      - Ajustes
+      - Configuración inicial
       x-error-codes:
-        - ROLE_INSUFFICIENT
+      - ROLE_INSUFFICIENT
   /workspaces/{workspaceId}/members:
     get:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: listMembers
       summary: Miembros y roles
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: workspaceId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bd9d5732-74f6-5c96-9789-51d088fa0444
-          description: Id del espacio (lo obtienes de `GET /workspaces`).
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
       responses:
         '200':
           description: Miembros del espacio.
@@ -1324,31 +1327,31 @@ paths:
 
         1. Ejecútalo con tu espacio: debes aparecer como OWNER'
       x-screens:
-        - Ajustes
+      - Ajustes
   /workspaces/{workspaceId}/members/{userId}/role:
     put:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: updateMemberRole
       summary: Cambiar rol de un miembro
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: workspaceId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bd9d5732-74f6-5c96-9789-51d088fa0444
-          description: Id del espacio (lo obtienes de `GET /workspaces`).
-        - name: userId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: efbc7cfe-7639-508f-9136-4dc8018dfd06
-          description: Id del usuario miembro (de `GET /workspaces/{workspaceId}/members`).
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: efbc7cfe-7639-508f-9136-4dc8018dfd06
+        description: Id del usuario miembro (de `GET /workspaces/{workspaceId}/members`).
       requestBody:
         required: true
         content:
@@ -1413,34 +1416,34 @@ paths:
 
         2. Cambia su rol a VIEWER y verifica con `GET /workspaces/{workspaceId}/members`'
       x-screens:
-        - Ajustes
+      - Ajustes
       x-error-codes:
-        - CANNOT_CHANGE_OWNER
-        - MEMBER_NOT_FOUND
+      - CANNOT_CHANGE_OWNER
+      - MEMBER_NOT_FOUND
   /workspaces/{workspaceId}/members/{userId}:
     delete:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: removeMember
       summary: Quitar a un miembro
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: workspaceId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bd9d5732-74f6-5c96-9789-51d088fa0444
-          description: Id del espacio (lo obtienes de `GET /workspaces`).
-        - name: userId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: efbc7cfe-7639-508f-9136-4dc8018dfd06
-          description: Id del usuario miembro (de `GET /workspaces/{workspaceId}/members`).
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: efbc7cfe-7639-508f-9136-4dc8018dfd06
+        description: Id del usuario miembro (de `GET /workspaces/{workspaceId}/members`).
       responses:
         '204':
           description: Miembro quitado.
@@ -1492,26 +1495,26 @@ paths:
 
         1. Quita al miembro invitado y comprueba que ya no aparece en la lista'
       x-screens:
-        - Ajustes
+      - Ajustes
       x-error-codes:
-        - CANNOT_REMOVE_OWNER
-        - MEMBER_NOT_FOUND
+      - CANNOT_REMOVE_OWNER
+      - MEMBER_NOT_FOUND
   /workspaces/{workspaceId}/invitations:
     get:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: listInvitations
       summary: Invitaciones pendientes
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: workspaceId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bd9d5732-74f6-5c96-9789-51d088fa0444
-          description: Id del espacio (lo obtienes de `GET /workspaces`).
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
       responses:
         '200':
           description: Invitaciones pendientes.
@@ -1551,10 +1554,10 @@ paths:
 
         1. Crea una invitación y vuelve a listar'
       x-screens:
-        - Ajustes
+      - Ajustes
     post:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: createInvitation
       summary: Invitar a alguien (devuelve el enlace para correo, WhatsApp o copiar)
       description: 'Invita a alguien al espacio con un rol. Devuelve el enlace para compartirlo por correo, WhatsApp
@@ -1605,15 +1608,15 @@ paths:
 
         3. Pruébalo en `POST /invitations/preview`'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: workspaceId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bd9d5732-74f6-5c96-9789-51d088fa0444
-          description: Id del espacio (lo obtienes de `GET /workspaces`).
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
       requestBody:
         required: true
         content:
@@ -1642,35 +1645,35 @@ paths:
           $ref: '#/components/responses/Unprocessable'
       x-required-role: OWNER
       x-screens:
-        - Invitar miembro
+      - Invitar miembro
       x-error-codes:
-        - ALREADY_MEMBER
-        - INVITATION_PENDING
-        - ROLE_INSUFFICIENT
+      - ALREADY_MEMBER
+      - INVITATION_PENDING
+      - ROLE_INSUFFICIENT
   /workspaces/{workspaceId}/invitations/{invitationId}:
     delete:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: revokeInvitation
       summary: Revocar una invitación
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: workspaceId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bd9d5732-74f6-5c96-9789-51d088fa0444
-          description: Id del espacio (lo obtienes de `GET /workspaces`).
-        - name: invitationId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 2a3b653d-1720-5c04-8e5b-76bde9747e7f
-          description: Id de la invitación (de `GET /workspaces/{workspaceId}/invitations`).
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
+      - name: invitationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 2a3b653d-1720-5c04-8e5b-76bde9747e7f
+        description: Id de la invitación (de `GET /workspaces/{workspaceId}/invitations`).
       responses:
         '204':
           description: Invitación revocada.
@@ -1708,11 +1711,11 @@ paths:
 
         1. Revoca y prueba `POST /invitations/preview` con ese token: debe dar 404'
       x-screens:
-        - Ajustes
+      - Ajustes
   /me/invitations:
     get:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: myInvitations
       summary: Invitaciones pendientes para mi correo
       responses:
@@ -1731,7 +1734,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       description: 'Lista las invitaciones pendientes dirigidas al correo de tu cuenta.
 
 
@@ -1753,24 +1756,24 @@ paths:
 
         1. Invita a tu correo desde otro usuario y ejecútalo'
       x-screens:
-        - Cambiar de espacio
+      - Cambiar de espacio
   /accounts:
     get:
       tags:
-        - Accounts
+      - Accounts
       operationId: listAccounts
       summary: Listar cuentas
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: includeArchived
-          in: query
-          required: false
-          description: Si es `true`, incluye también las cuentas archivadas. Por defecto `false`.
-          schema:
-            type: boolean
-            default: false
-            example: false
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: includeArchived
+        in: query
+        required: false
+        description: Si es `true`, incluye también las cuentas archivadas. Por defecto `false`.
+        schema:
+          type: boolean
+          default: false
+          example: false
       responses:
         '200':
           description: Cuentas del espacio.
@@ -1816,18 +1819,18 @@ paths:
 
         2. Prueba `includeArchived=true`'
       x-screens:
-        - Cuentas
-        - Nuevo movimiento
-        - Registro rápido
-        - Nueva compra en cuotas
+      - Cuentas
+      - Nuevo movimiento
+      - Registro rápido
+      - Nueva compra en cuotas
     post:
       tags:
-        - Accounts
+      - Accounts
       operationId: createAccount
       summary: Crear cuenta (nombre libre)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -1901,20 +1904,20 @@ paths:
 
         3. Crea una tarjeta con `closingDay` 20 y `dueDay` 15'
       x-screens:
-        - Nueva cuenta
-        - Configuración inicial
+      - Nueva cuenta
+      - Configuración inicial
       x-error-codes:
-        - ACCOUNT_NAME_TAKEN
-        - CARD_FIELDS_NOT_ALLOWED
+      - ACCOUNT_NAME_TAKEN
+      - CARD_FIELDS_NOT_ALLOWED
   /accounts/balances:
     get:
       tags:
-        - Accounts
+      - Accounts
       operationId: accountBalances
       summary: Saldo de cada cuenta y total en moneda base
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Saldos por cuenta.
@@ -1962,25 +1965,25 @@ paths:
 
         2. El saldo debe pasar a 1264'
       x-screens:
-        - Resumen
-        - Cuentas
+      - Resumen
+      - Cuentas
   /accounts/{accountId}:
     get:
       tags:
-        - Accounts
+      - Accounts
       operationId: getAccount
       summary: Detalle
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: accountId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: de0049b3-3d73-588d-90c5-77100784a0ad
-          description: Id de la cuenta (de `GET /accounts`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la cuenta (de `GET /accounts`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Cuenta.
@@ -2017,23 +2020,23 @@ paths:
 
         1. Usa un `id` de `GET /accounts`'
       x-screens:
-        - Cuentas
+      - Cuentas
     put:
       tags:
-        - Accounts
+      - Accounts
       operationId: updateAccount
       summary: Editar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: accountId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: de0049b3-3d73-588d-90c5-77100784a0ad
-          description: Id de la cuenta (de `GET /accounts`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la cuenta (de `GET /accounts`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2101,26 +2104,26 @@ paths:
 
         1. Cambia el nombre y verifica con `GET /accounts/{accountId}`'
       x-screens:
-        - Cuentas
+      - Cuentas
       x-error-codes:
-        - ACCOUNT_NAME_TAKEN
-        - ACCOUNT_HAS_TRANSACTIONS
+      - ACCOUNT_NAME_TAKEN
+      - ACCOUNT_HAS_TRANSACTIONS
     delete:
       tags:
-        - Accounts
+      - Accounts
       operationId: deleteAccount
       summary: Archivar o borrar (borrado lógico)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: accountId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: de0049b3-3d73-588d-90c5-77100784a0ad
-          description: Id de la cuenta (de `GET /accounts`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la cuenta (de `GET /accounts`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Cuenta eliminada.
@@ -2174,26 +2177,26 @@ paths:
 
         1. Crea una cuenta sin uso y bórrala: 204; ya no aparece en el listado'
       x-screens:
-        - Cuentas
+      - Cuentas
       x-error-codes:
-        - ACCOUNT_IN_USE
+      - ACCOUNT_IN_USE
   /accounts/{accountId}/statements:
     get:
       tags:
-        - Accounts
+      - Accounts
       operationId: listStatements
       summary: Estados de cuenta de una tarjeta
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: accountId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: de0049b3-3d73-588d-90c5-77100784a0ad
-          description: Id de la cuenta (de `GET /accounts`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la cuenta (de `GET /accounts`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Estados de cuenta de la tarjeta.
@@ -2242,34 +2245,34 @@ paths:
 
         1. Usa el `id` de una tarjeta'
       x-screens:
-        - Estado de cuenta de tarjeta
-        - Cuentas
+      - Estado de cuenta de tarjeta
+      - Cuentas
       x-error-codes:
-        - NOT_A_CREDIT_CARD
+      - NOT_A_CREDIT_CARD
   /accounts/{accountId}/statements/{period}:
     put:
       tags:
-        - Accounts
+      - Accounts
       operationId: upsertStatement
       summary: Fechas reales de corte y pago de un mes
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: accountId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: de0049b3-3d73-588d-90c5-77100784a0ad
-          description: Id de la cuenta (de `GET /accounts`).
-        - name: period
-          in: path
-          required: true
-          schema:
-            type: string
-            example: 2026-12
-          description: Mes del estado de cuenta en formato YYYY-MM, por ejemplo `2026-12`.
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la cuenta (de `GET /accounts`).
+      - name: period
+        in: path
+        required: true
+        schema:
+          type: string
+          example: 2026-12
+        description: Mes del estado de cuenta en formato YYYY-MM, por ejemplo `2026-12`.
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2339,28 +2342,28 @@ paths:
 
         2. Repite con otras fechas y verifica que se reemplazan'
       x-screens:
-        - Estado de cuenta de tarjeta
+      - Estado de cuenta de tarjeta
       x-error-codes:
-        - NOT_A_CREDIT_CARD
+      - NOT_A_CREDIT_CARD
   /categories:
     get:
       tags:
-        - Categories
+      - Categories
       operationId: listCategories
       summary: Listar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: kind
-          in: query
-          required: false
-          description: 'Filtra por tipo de categoría: `INCOME` o `EXPENSE`. Sin filtro devuelve ambas.'
-          schema:
-            type: string
-            enum:
-              - INCOME
-              - EXPENSE
-            example: EXPENSE
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: kind
+        in: query
+        required: false
+        description: 'Filtra por tipo de categoría: `INCOME` o `EXPENSE`. Sin filtro devuelve ambas.'
+        schema:
+          type: string
+          enum:
+          - INCOME
+          - EXPENSE
+          example: EXPENSE
       responses:
         '200':
           description: Categorías.
@@ -2404,17 +2407,17 @@ paths:
 
         1. Ejecútalo sin filtro y con `kind=EXPENSE`'
       x-screens:
-        - Nuevo movimiento
-        - Registro rápido
-        - Reportes
+      - Nuevo movimiento
+      - Registro rápido
+      - Reportes
     post:
       tags:
-        - Categories
+      - Categories
       operationId: createCategory
       summary: Crear
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2481,27 +2484,27 @@ paths:
 
         2. Crea «Mercado» con `parentId` de «Comida»'
       x-screens:
-        - Ajustes
+      - Ajustes
       x-error-codes:
-        - CATEGORY_NAME_TAKEN
-        - CATEGORY_KIND_MISMATCH
+      - CATEGORY_NAME_TAKEN
+      - CATEGORY_KIND_MISMATCH
   /categories/{categoryId}:
     put:
       tags:
-        - Categories
+      - Categories
       operationId: updateCategory
       summary: Editar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: categoryId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
-          description: Id de la categoría (de `GET /categories`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
+        description: Id de la categoría (de `GET /categories`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -2564,25 +2567,25 @@ paths:
 
         1. Cambia el nombre y verifica con el listado'
       x-screens:
-        - Ajustes
+      - Ajustes
       x-error-codes:
-        - CATEGORY_NAME_TAKEN
+      - CATEGORY_NAME_TAKEN
     delete:
       tags:
-        - Categories
+      - Categories
       operationId: deleteCategory
       summary: Borrar (lógico)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: categoryId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
-          description: Id de la categoría (de `GET /categories`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
+        description: Id de la categoría (de `GET /categories`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Categoría eliminada.
@@ -2624,94 +2627,94 @@ paths:
 
         1. Borra una categoría sin uso: deja de aparecer'
       x-screens:
-        - Ajustes
+      - Ajustes
   /transactions:
     get:
       tags:
-        - Transactions
+      - Transactions
       operationId: listTransactions
       summary: Listar con filtros y paginación por cursor
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: from
-          in: query
-          required: false
-          description: Fecha inicial, incluida (YYYY-MM-DD).
-          schema:
-            type: string
-            format: date
-            example: '2026-12-01'
-        - name: to
-          in: query
-          required: false
-          description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
-          schema:
-            type: string
-            format: date
-            example: '2026-12-31'
-        - name: accountId
-          in: query
-          required: false
-          description: Filtra por cuenta (en transferencias coincide con el origen o el destino).
-          schema:
-            type: string
-            format: uuid
-            example: de0049b3-3d73-588d-90c5-77100784a0ad
-        - name: categoryId
-          in: query
-          required: false
-          description: Filtra por categoría.
-          schema:
-            type: string
-            format: uuid
-            example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
-        - name: projectId
-          in: query
-          required: false
-          description: Filtra por proyecto.
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-        - name: type
-          in: query
-          required: false
-          description: 'Filtra por tipo de movimiento: `INCOME`, `EXPENSE` o `TRANSFER`.'
-          schema:
-            type: string
-            enum:
-              - INCOME
-              - EXPENSE
-              - TRANSFER
-            example: EXPENSE
-        - name: status
-          in: query
-          required: false
-          description: Filtra por estado (`POSTED`, `PLANNED`).
-          schema:
-            type: string
-            enum:
-              - POSTED
-              - PLANNED
-        - name: cursor
-          in: query
-          required: false
-          description: 'Cursor opaco de la página anterior: copia el `nextCursor` de la respuesta anterior, tal cual.
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Fecha inicial, incluida (YYYY-MM-DD).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-01'
+      - name: to
+        in: query
+        required: false
+        description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
+        schema:
+          type: string
+          format: date
+          example: '2026-12-31'
+      - name: accountId
+        in: query
+        required: false
+        description: Filtra por cuenta (en transferencias coincide con el origen o el destino).
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+      - name: categoryId
+        in: query
+        required: false
+        description: Filtra por categoría.
+        schema:
+          type: string
+          format: uuid
+          example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
+      - name: projectId
+        in: query
+        required: false
+        description: Filtra por proyecto.
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+      - name: type
+        in: query
+        required: false
+        description: 'Filtra por tipo de movimiento: `INCOME`, `EXPENSE` o `TRANSFER`.'
+        schema:
+          type: string
+          enum:
+          - INCOME
+          - EXPENSE
+          - TRANSFER
+          example: EXPENSE
+      - name: status
+        in: query
+        required: false
+        description: Filtra por estado (`POSTED`, `PLANNED`).
+        schema:
+          type: string
+          enum:
+          - POSTED
+          - PLANNED
+      - name: cursor
+        in: query
+        required: false
+        description: 'Cursor opaco de la página anterior: copia el `nextCursor` de la respuesta anterior, tal cual.
           Omítelo para pedir la primera página.'
-          schema:
-            type: string
-            example: eyJkIjoiMjAyNi0xMi0wNSIsImkiOiI5YTFjIn0
-        - name: limit
-          in: query
-          required: false
-          description: Cantidad máxima de elementos por página. Por defecto 50, máximo 200.
-          schema:
-            type: integer
-            default: 50
-            minimum: 1
-            maximum: 200
-            example: 50
+        schema:
+          type: string
+          example: eyJkIjoiMjAyNi0xMi0wNSIsImkiOiI5YTFjIn0
+      - name: limit
+        in: query
+        required: false
+        description: Cantidad máxima de elementos por página. Por defecto 50, máximo 200.
+        schema:
+          type: integer
+          default: 50
+          minimum: 1
+          maximum: 200
+          example: 50
       responses:
         '200':
           description: Página de movimientos.
@@ -2778,22 +2781,22 @@ paths:
 
         4. Prueba `type=EXPENSE` y un rango `from`/`to`'
       x-screens:
-        - Semana
-        - Resumen
-        - Cuentas
-        - Proyectos
-        - Reportes
+      - Semana
+      - Resumen
+      - Cuentas
+      - Proyectos
+      - Reportes
       x-error-codes:
-        - INVALID_RANGE
+      - INVALID_RANGE
     post:
       tags:
-        - Transactions
+      - Transactions
       operationId: createTransaction
       summary: Registrar movimiento
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -2884,32 +2887,32 @@ paths:
 
         3. Repite la misma petición con el mismo `Idempotency-Key`: devuelve el mismo movimiento sin duplicar'
       x-screens:
-        - Nuevo movimiento
-        - Registro rápido
+      - Nuevo movimiento
+      - Registro rápido
       x-error-codes:
-        - CATEGORY_KIND_MISMATCH
-        - TRANSFER_SAME_ACCOUNT
-        - TO_AMOUNT_REQUIRED
-        - EXCHANGE_RATE_REQUIRED
-        - AMOUNT_MUST_BE_POSITIVE
-        - IDEMPOTENCY_KEY_REUSED
+      - CATEGORY_KIND_MISMATCH
+      - TRANSFER_SAME_ACCOUNT
+      - TO_AMOUNT_REQUIRED
+      - EXCHANGE_RATE_REQUIRED
+      - AMOUNT_MUST_BE_POSITIVE
+      - IDEMPOTENCY_KEY_REUSED
   /transactions/{transactionId}:
     get:
       tags:
-        - Transactions
+      - Transactions
       operationId: getTransaction
       summary: Detalle
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: transactionId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
-          description: Id del movimiento (de `GET /transactions`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
+        description: Id del movimiento (de `GET /transactions`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Movimiento.
@@ -2946,23 +2949,23 @@ paths:
 
         1. Usa un `id` del listado'
       x-screens:
-        - Editar movimiento
+      - Editar movimiento
     put:
       tags:
-        - Transactions
+      - Transactions
       operationId: updateTransaction
       summary: Editar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: transactionId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
-          description: Id del movimiento (de `GET /transactions`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
+        description: Id del movimiento (de `GET /transactions`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -3028,25 +3031,25 @@ paths:
 
         1. Cambia el monto de un egreso y verifica el saldo'
       x-screens:
-        - Editar movimiento
+      - Editar movimiento
       x-error-codes:
-        - CATEGORY_KIND_MISMATCH
+      - CATEGORY_KIND_MISMATCH
     delete:
       tags:
-        - Transactions
+      - Transactions
       operationId: deleteTransaction
       summary: Eliminar (va a la papelera)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: transactionId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
-          description: Id del movimiento (de `GET /transactions`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
+        description: Id del movimiento (de `GET /transactions`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Movimiento eliminado.
@@ -3090,24 +3093,24 @@ paths:
 
         1. Bórralo y verifica que el saldo vuelve a su valor anterior'
       x-screens:
-        - Editar movimiento
+      - Editar movimiento
   /transactions/{transactionId}/confirm:
     post:
       tags:
-        - Transactions
+      - Transactions
       operationId: confirmTransaction
       summary: Confirmar un movimiento pendiente (PLANNED a POSTED)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: transactionId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
-          description: Id del movimiento (de `GET /transactions`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
+        description: Id del movimiento (de `GET /transactions`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Movimiento confirmado.
@@ -3167,34 +3170,34 @@ paths:
 
         2. Confírmalo y verifica que el saldo cambia'
       x-screens:
-        - Resumen
+      - Resumen
       x-error-codes:
-        - TRANSACTION_NOT_PLANNED
+      - TRANSACTION_NOT_PLANNED
   /exchange-rates:
     get:
       tags:
-        - ExchangeRates
+      - ExchangeRates
       operationId: listRates
       summary: Tipos de cambio usados
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: from
-          in: query
-          required: false
-          description: Moneda de origen (ISO 4217).
-          schema:
-            type: string
-            pattern: ^[A-Z]{3}$
-            example: USD
-        - name: to
-          in: query
-          required: false
-          description: Moneda de destino (ISO 4217).
-          schema:
-            type: string
-            pattern: ^[A-Z]{3}$
-            example: PEN
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Moneda de origen (ISO 4217).
+        schema:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: USD
+      - name: to
+        in: query
+        required: false
+        description: Moneda de destino (ISO 4217).
+        schema:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: PEN
       responses:
         '200':
           description: Tipos de cambio.
@@ -3236,15 +3239,15 @@ paths:
 
         1. Guarda un tipo de cambio y filtra con `from=USD&to=PEN`'
       x-screens:
-        - Nuevo movimiento
+      - Nuevo movimiento
     post:
       tags:
-        - ExchangeRates
+      - ExchangeRates
       operationId: createRate
       summary: Guardar un tipo de cambio
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -3311,18 +3314,18 @@ paths:
 
         2. Registra un gasto en una cuenta USD sin enviar `exchangeRate`: usa 3.74'
       x-screens:
-        - Nuevo movimiento
+      - Nuevo movimiento
       x-error-codes:
-        - RATE_ALREADY_EXISTS
+      - RATE_ALREADY_EXISTS
   /recurring-rules:
     get:
       tags:
-        - Recurring
+      - Recurring
       operationId: listRules
       summary: Listar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Reglas recurrentes.
@@ -3359,15 +3362,15 @@ paths:
 
         1. Crea una regla y ejecútalo'
       x-screens:
-        - Resumen
+      - Resumen
     post:
       tags:
-        - Recurring
+      - Recurring
       operationId: createRule
       summary: Crear
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -3438,26 +3441,26 @@ paths:
 
         3. Tras el job, aparece el movimiento del mes en `GET /transactions`'
       x-screens:
-        - Resumen
+      - Resumen
       x-error-codes:
-        - VALIDATION_ERROR
+      - VALIDATION_ERROR
   /recurring-rules/{ruleId}:
     put:
       tags:
-        - Recurring
+      - Recurring
       operationId: updateRule
       summary: Editar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: ruleId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: e1fd536e-5ec0-5e5c-bc8c-dfcb5df53528
-          description: Id de la regla recurrente (de `GET /recurring-rules`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: e1fd536e-5ec0-5e5c-bc8c-dfcb5df53528
+        description: Id de la regla recurrente (de `GET /recurring-rules`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -3512,23 +3515,23 @@ paths:
 
         1. Pausa la regla con `active=false`'
       x-screens:
-        - Resumen
+      - Resumen
     delete:
       tags:
-        - Recurring
+      - Recurring
       operationId: deleteRule
       summary: Borrar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: ruleId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: e1fd536e-5ec0-5e5c-bc8c-dfcb5df53528
-          description: Id de la regla recurrente (de `GET /recurring-rules`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: e1fd536e-5ec0-5e5c-bc8c-dfcb5df53528
+        description: Id de la regla recurrente (de `GET /recurring-rules`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Regla eliminada.
@@ -3570,16 +3573,16 @@ paths:
 
         1. Bórrala y confirma que desaparece del listado'
       x-screens:
-        - Resumen
+      - Resumen
   /installment-plans:
     get:
       tags:
-        - Installments
+      - Installments
       operationId: listPlans
       summary: Listar planes
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Planes de cuotas.
@@ -3616,15 +3619,15 @@ paths:
 
         1. Crea un plan y ejecútalo'
       x-screens:
-        - Cuotas
+      - Cuotas
     post:
       tags:
-        - Installments
+      - Installments
       operationId: createPlan
       summary: Crear plan (genera el cronograma estimado)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -3702,27 +3705,27 @@ paths:
 
         3. Suma = 3,400.00'
       x-screens:
-        - Nueva compra en cuotas
+      - Nueva compra en cuotas
       x-error-codes:
-        - NOT_A_CREDIT_CARD
-        - VALIDATION_ERROR
+      - NOT_A_CREDIT_CARD
+      - VALIDATION_ERROR
   /installment-plans/{planId}:
     get:
       tags:
-        - Installments
+      - Installments
       operationId: getPlan
       summary: Detalle con cronograma
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: planId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 39fba1e0-7874-5189-b964-0072854bf2bc
-          description: Id del plan de cuotas (de `GET /installment-plans`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 39fba1e0-7874-5189-b964-0072854bf2bc
+        description: Id del plan de cuotas (de `GET /installment-plans`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Plan con cuotas.
@@ -3759,23 +3762,23 @@ paths:
 
         1. Usa un `id` de `GET /installment-plans`'
       x-screens:
-        - Cuotas
+      - Cuotas
     delete:
       tags:
-        - Installments
+      - Installments
       operationId: deletePlan
       summary: Borrar plan
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: planId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 39fba1e0-7874-5189-b964-0072854bf2bc
-          description: Id del plan de cuotas (de `GET /installment-plans`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 39fba1e0-7874-5189-b964-0072854bf2bc
+        description: Id del plan de cuotas (de `GET /installment-plans`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Plan eliminado.
@@ -3827,33 +3830,33 @@ paths:
 
         1. Borra un plan recién creado: 204'
       x-screens:
-        - Cuotas
+      - Cuotas
       x-error-codes:
-        - PLAN_HAS_PAYMENTS
+      - PLAN_HAS_PAYMENTS
   /installment-plans/{planId}/installments/{number}/pay:
     post:
       tags:
-        - Installments
+      - Installments
       operationId: payInstallment
       summary: Pagar una cuota con el monto real
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: planId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 39fba1e0-7874-5189-b964-0072854bf2bc
-          description: Id del plan de cuotas (de `GET /installment-plans`).
-        - name: number
-          in: path
-          required: true
-          schema:
-            type: integer
-            example: 1
-          description: Número de la cuota dentro del plan (1 a n).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 39fba1e0-7874-5189-b964-0072854bf2bc
+        description: Id del plan de cuotas (de `GET /installment-plans`).
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+        description: Número de la cuota dentro del plan (1 a n).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -3929,30 +3932,30 @@ paths:
 
         3. Repite el pago: 409'
       x-screens:
-        - Cuotas
+      - Cuotas
       x-error-codes:
-        - INSTALLMENT_ALREADY_PAID
+      - INSTALLMENT_ALREADY_PAID
   /projects:
     get:
       tags:
-        - Projects
+      - Projects
       operationId: listProjects
       summary: Listar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: status
-          in: query
-          required: false
-          description: Filtra por estado (`IDEA`, `PLANNED`, `IN_PROGRESS`, `DONE`, `CANCELLED`).
-          schema:
-            type: string
-            enum:
-              - IDEA
-              - PLANNED
-              - IN_PROGRESS
-              - DONE
-              - CANCELLED
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: status
+        in: query
+        required: false
+        description: Filtra por estado (`IDEA`, `PLANNED`, `IN_PROGRESS`, `DONE`, `CANCELLED`).
+        schema:
+          type: string
+          enum:
+          - IDEA
+          - PLANNED
+          - IN_PROGRESS
+          - DONE
+          - CANCELLED
       responses:
         '200':
           description: Proyectos.
@@ -3989,16 +3992,16 @@ paths:
 
         1. Crea un proyecto y filtra por `status=IDEA`'
       x-screens:
-        - Proyectos
-        - Estados vacíos
+      - Proyectos
+      - Estados vacíos
     post:
       tags:
-        - Projects
+      - Projects
       operationId: createProject
       summary: Crear (solo el nombre es obligatorio)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -4056,24 +4059,24 @@ paths:
 
         2. Revisa que quedó en IDEA'
       x-screens:
-        - Crear proyecto o meta
+      - Crear proyecto o meta
   /projects/{projectId}:
     get:
       tags:
-        - Projects
+      - Projects
       operationId: getProject
       summary: Detalle
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Proyecto.
@@ -4110,23 +4113,23 @@ paths:
 
         1. Usa un `id` del listado'
       x-screens:
-        - Proyectos
+      - Proyectos
     put:
       tags:
-        - Projects
+      - Projects
       operationId: updateProject
       summary: Editar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -4181,23 +4184,23 @@ paths:
 
         1. Pasa el proyecto a IN_PROGRESS'
       x-screens:
-        - Proyectos
+      - Proyectos
     delete:
       tags:
-        - Projects
+      - Projects
       operationId: deleteProject
       summary: Borrar (lógico)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Proyecto eliminado.
@@ -4249,26 +4252,26 @@ paths:
 
         1. Borra uno sin pagos: 204'
       x-screens:
-        - Proyectos
+      - Proyectos
       x-error-codes:
-        - PROJECT_HAS_PAYMENTS
+      - PROJECT_HAS_PAYMENTS
   /projects/{projectId}/summary:
     get:
       tags:
-        - Projects
+      - Projects
       operationId: projectSummary
       summary: Presupuesto, pagado, estados por trabajo y pagos programados
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Resumen del proyecto.
@@ -4322,24 +4325,24 @@ paths:
 
         3. Paga 1,000 más: pasa a PAID'
       x-screens:
-        - Proyectos
+      - Proyectos
   /projects/{projectId}/areas:
     post:
       tags:
-        - Projects
+      - Projects
       operationId: createArea
       summary: Agregar área
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -4392,32 +4395,32 @@ paths:
 
         1. Crea el área «Cocina»'
       x-screens:
-        - Proyectos
+      - Proyectos
   /projects/{projectId}/areas/{areaId}:
     put:
       tags:
-        - Projects
+      - Projects
       operationId: updateArea
       summary: Editar área
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - name: areaId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 1afbcb6d-b05b-5b7f-8e96-4f8311b43fa4
-          description: Id del área (de `GET /projects/{projectId}/summary`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 1afbcb6d-b05b-5b7f-8e96-4f8311b43fa4
+        description: Id del área (de `GET /projects/{projectId}/summary`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -4465,31 +4468,31 @@ paths:
 
         1. Cambia el nombre'
       x-screens:
-        - Proyectos
+      - Proyectos
     delete:
       tags:
-        - Projects
+      - Projects
       operationId: deleteArea
       summary: Borrar área
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - name: areaId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 1afbcb6d-b05b-5b7f-8e96-4f8311b43fa4
-          description: Id del área (de `GET /projects/{projectId}/summary`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - name: areaId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 1afbcb6d-b05b-5b7f-8e96-4f8311b43fa4
+        description: Id del área (de `GET /projects/{projectId}/summary`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Área eliminada.
@@ -4541,26 +4544,26 @@ paths:
 
         1. Borra un área vacía: 204'
       x-screens:
-        - Proyectos
+      - Proyectos
       x-error-codes:
-        - AREA_NOT_EMPTY
+      - AREA_NOT_EMPTY
   /projects/{projectId}/items:
     post:
       tags:
-        - Projects
+      - Projects
       operationId: createItem
       summary: Agregar trabajo
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -4627,34 +4630,34 @@ paths:
 
         2. Consulta `GET /projects/{projectId}/summary`'
       x-screens:
-        - Proyectos
+      - Proyectos
       x-error-codes:
-        - ITEM_NOT_IN_PROJECT
+      - ITEM_NOT_IN_PROJECT
   /projects/{projectId}/items/{itemId}:
     put:
       tags:
-        - Projects
+      - Projects
       operationId: updateItem
       summary: Editar trabajo
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - name: itemId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 53e0599a-d106-54dc-bd72-c59785834b8c
-          description: Id del trabajo o rubro.
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 53e0599a-d106-54dc-bd72-c59785834b8c
+        description: Id del trabajo o rubro.
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -4702,31 +4705,31 @@ paths:
 
         1. Cambia el presupuesto y revisa el resumen'
       x-screens:
-        - Proyectos
+      - Proyectos
     delete:
       tags:
-        - Projects
+      - Projects
       operationId: deleteItem
       summary: Borrar trabajo
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - name: itemId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 53e0599a-d106-54dc-bd72-c59785834b8c
-          description: Id del trabajo o rubro.
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 53e0599a-d106-54dc-bd72-c59785834b8c
+        description: Id del trabajo o rubro.
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Trabajo eliminado.
@@ -4778,27 +4781,27 @@ paths:
 
         1. Borra un trabajo sin pagos: 204'
       x-screens:
-        - Proyectos
+      - Proyectos
       x-error-codes:
-        - ITEM_HAS_PAYMENTS
+      - ITEM_HAS_PAYMENTS
   /projects/{projectId}/payments:
     post:
       tags:
-        - Projects
+      - Projects
       operationId: createPayment
       summary: Registrar un pago (crea el movimiento con el vínculo al proyecto y al trabajo)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - $ref: '#/components/parameters/Workspace'
-        - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4875,29 +4878,29 @@ paths:
 
         3. Consulta el resumen: el trabajo pasó a PARTIAL'
       x-screens:
-        - Nuevo pago de proyecto
-        - Semana
-        - Resumen
+      - Nuevo pago de proyecto
+      - Semana
+      - Resumen
       x-error-codes:
-        - ITEM_NOT_IN_PROJECT
-        - AMOUNT_MUST_BE_POSITIVE
+      - ITEM_NOT_IN_PROJECT
+      - AMOUNT_MUST_BE_POSITIVE
   /projects/{projectId}/payment-plan:
     post:
       tags:
-        - Projects
+      - Projects
       operationId: createPaymentPlan
       summary: Programar pagos acordados (movimientos PLANNED)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: projectId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
-          description: Id del proyecto (de `GET /projects`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: projectId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bf4a8396-71d8-570e-b59d-79aa14c6fe1e
+        description: Id del proyecto (de `GET /projects`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -4958,28 +4961,28 @@ paths:
 
         2. Revisa `plannedPayments` en el resumen'
       x-screens:
-        - Proyectos
+      - Proyectos
   /savings/goals:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: listGoals
       summary: Listar metas
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: status
-          in: query
-          required: false
-          description: Filtra por estado (`IDEA`, `ACTIVE`, `PAUSED`, `ACHIEVED`, `CANCELLED`).
-          schema:
-            type: string
-            enum:
-              - IDEA
-              - ACTIVE
-              - PAUSED
-              - ACHIEVED
-              - CANCELLED
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: status
+        in: query
+        required: false
+        description: Filtra por estado (`IDEA`, `ACTIVE`, `PAUSED`, `ACHIEVED`, `CANCELLED`).
+        schema:
+          type: string
+          enum:
+          - IDEA
+          - ACTIVE
+          - PAUSED
+          - ACHIEVED
+          - CANCELLED
       responses:
         '200':
           description: Metas.
@@ -5016,16 +5019,16 @@ paths:
 
         1. Crea una meta y filtra por `status=IDEA`'
       x-screens:
-        - Metas
-        - Estados vacíos
+      - Metas
+      - Estados vacíos
     post:
       tags:
-        - Savings
+      - Savings
       operationId: createGoal
       summary: Crear meta (solo el nombre es obligatorio)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -5082,24 +5085,24 @@ paths:
 
         1. Crea `{"name":"Viaje a Cusco","targetAmount":3000,"targetDate":"2027-07-01","datePrecision":"MONTH"}`'
       x-screens:
-        - Crear proyecto o meta
+      - Crear proyecto o meta
   /savings/goals/{goalId}:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: getGoal
       summary: Detalle
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Meta.
@@ -5136,24 +5139,24 @@ paths:
 
         1. Usa un `id` del listado'
       x-screens:
-        - Metas
-        - Ficha de meta
+      - Metas
+      - Ficha de meta
     put:
       tags:
-        - Savings
+      - Savings
       operationId: updateGoal
       summary: Editar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -5202,23 +5205,23 @@ paths:
 
         1. Cambia el monto y consulta `GET /savings/goals/{goalId}/progress`'
       x-screens:
-        - Metas
+      - Metas
     delete:
       tags:
-        - Savings
+      - Savings
       operationId: deleteGoal
       summary: Borrar (lógico)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Meta eliminada.
@@ -5260,24 +5263,24 @@ paths:
 
         1. Borra una meta de prueba: 204'
       x-screens:
-        - Metas
+      - Metas
   /savings/goals/{goalId}/profile:
     put:
       tags:
-        - Savings
+      - Savings
       operationId: updateGoalProfile
       summary: 'Ficha: destino, duración, frase y notas'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -5331,25 +5334,25 @@ paths:
 
         1. Envía destino «Cusco, Perú» y una frase'
       x-screens:
-        - Editar ficha
-        - Ficha de meta
+      - Editar ficha
+      - Ficha de meta
   /savings/goals/{goalId}/cover:
     post:
       tags:
-        - Savings
+      - Savings
       operationId: uploadGoalCover
       summary: Subir la foto de la meta
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -5424,27 +5427,27 @@ paths:
 
         2. Verifica `coverUrl` en la respuesta'
       x-screens:
-        - Editar ficha
+      - Editar ficha
       x-error-codes:
-        - FILE_TYPE_NOT_ALLOWED
-        - FILE_TOO_LARGE
+      - FILE_TYPE_NOT_ALLOWED
+      - FILE_TOO_LARGE
   /savings/goals/{goalId}/places:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: listPlaces
       summary: Lugares por visitar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Lugares.
@@ -5483,23 +5486,23 @@ paths:
 
         1. Crea un lugar y ejecútalo'
       x-screens:
-        - Ficha de meta
+      - Ficha de meta
     post:
       tags:
-        - Savings
+      - Savings
       operationId: createPlace
       summary: Agregar lugar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -5552,32 +5555,32 @@ paths:
 
         1. Crea «Machu Picchu» con costo 250'
       x-screens:
-        - Editar ficha
+      - Editar ficha
   /savings/goals/{goalId}/places/{placeId}:
     put:
       tags:
-        - Savings
+      - Savings
       operationId: updatePlace
       summary: Editar lugar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - name: placeId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: f3ec97de-ff2c-5eaf-b8b9-4d2fd2ee00ff
-          description: Id del lugar de la meta.
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - name: placeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: f3ec97de-ff2c-5eaf-b8b9-4d2fd2ee00ff
+        description: Id del lugar de la meta.
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -5625,31 +5628,31 @@ paths:
 
         1. Marca `visited=true`'
       x-screens:
-        - Ficha de meta
+      - Ficha de meta
     delete:
       tags:
-        - Savings
+      - Savings
       operationId: deletePlace
       summary: Borrar lugar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - name: placeId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: f3ec97de-ff2c-5eaf-b8b9-4d2fd2ee00ff
-          description: Id del lugar de la meta.
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - name: placeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: f3ec97de-ff2c-5eaf-b8b9-4d2fd2ee00ff
+        description: Id del lugar de la meta.
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Lugar eliminado.
@@ -5686,24 +5689,24 @@ paths:
 
         1. Bórralo y verifica el listado'
       x-screens:
-        - Editar ficha
+      - Editar ficha
   /savings/goals/{goalId}/items:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: listGoalItems
       summary: Presupuesto por rubros
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Rubros.
@@ -5742,23 +5745,23 @@ paths:
 
         1. Crea un rubro y ejecútalo'
       x-screens:
-        - Ficha de meta
+      - Ficha de meta
     post:
       tags:
-        - Savings
+      - Savings
       operationId: createGoalItem
       summary: Agregar rubro (si hay rubros, el monto objetivo se calcula con ellos)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -5813,32 +5816,32 @@ paths:
 
         2. Consulta la meta: `targetAmount` = 1,700'
       x-screens:
-        - Editar ficha
+      - Editar ficha
   /savings/goals/{goalId}/items/{itemId}:
     put:
       tags:
-        - Savings
+      - Savings
       operationId: updateGoalItem
       summary: Editar rubro
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - name: itemId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 53e0599a-d106-54dc-bd72-c59785834b8c
-          description: Id del trabajo o rubro.
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 53e0599a-d106-54dc-bd72-c59785834b8c
+        description: Id del trabajo o rubro.
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -5886,31 +5889,31 @@ paths:
 
         1. Cambia el monto y verifica el monto objetivo de la meta'
       x-screens:
-        - Editar ficha
+      - Editar ficha
     delete:
       tags:
-        - Savings
+      - Savings
       operationId: deleteGoalItem
       summary: Borrar rubro
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - name: itemId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 53e0599a-d106-54dc-bd72-c59785834b8c
-          description: Id del trabajo o rubro.
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 53e0599a-d106-54dc-bd72-c59785834b8c
+        description: Id del trabajo o rubro.
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Rubro eliminado.
@@ -5947,24 +5950,24 @@ paths:
 
         1. Bórralo y verifica que el monto objetivo se recalcula'
       x-screens:
-        - Editar ficha
+      - Editar ficha
   /savings/goals/{goalId}/progress:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: goalProgress
       summary: Avance, promedio real y fecha estimada
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Avance de la meta.
@@ -6016,34 +6019,34 @@ paths:
 
         3. Consulta el progreso y compara con tu cálculo'
       x-screens:
-        - Metas
-        - Ficha de meta
+      - Metas
+      - Ficha de meta
   /savings/goals/{goalId}/projection:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: goalProjection
       summary: 'Simulador: cuánto tardas con un aporte mensual'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
-        - name: monthly
-          in: query
-          required: true
-          description: Aporte mensual a simular (mayor que cero).
-          schema:
-            type: number
-            description: Monto decimal con 2 decimales (BigDecimal en el servidor)
-            example: 1500
-            minimum: 0.01
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
+      - name: monthly
+        in: query
+        required: true
+        description: Aporte mensual a simular (mayor que cero).
+        schema:
+          type: number
+          description: Monto decimal con 2 decimales (BigDecimal en el servidor)
+          example: 1500
+          minimum: 0.01
       responses:
         '200':
           description: Resultado de la simulación.
@@ -6099,34 +6102,34 @@ paths:
 
         2. Prueba otros aportes y compara'
       x-screens:
-        - Metas
+      - Metas
       x-error-codes:
-        - GOAL_NO_TARGET
+      - GOAL_NO_TARGET
   /savings/goals/{goalId}/term-options:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: goalTermOptions
       summary: Opciones por plazo (1, 2, 3, 5, 7, 10, 15 años) y plazo libre
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
-        - name: years
-          in: query
-          required: false
-          description: 'Plazo libre en años (por ejemplo 6.5). Opcional: agrega la opción `custom` a la respuesta.'
-          schema:
-            type: number
-            minimum: 0.1
-            example: 6.5
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
+      - name: years
+        in: query
+        required: false
+        description: 'Plazo libre en años (por ejemplo 6.5). Opcional: agrega la opción `custom` a la respuesta.'
+        schema:
+          type: number
+          minimum: 0.1
+          example: 6.5
       responses:
         '200':
           description: Opciones por plazo.
@@ -6185,26 +6188,26 @@ paths:
 
         2. Prueba `years=6.5`'
       x-screens:
-        - Metas
+      - Metas
       x-error-codes:
-        - GOAL_NO_TARGET
+      - GOAL_NO_TARGET
   /savings/goals/{goalId}/contributions:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: listContributions
       summary: Aportes
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Aportes.
@@ -6243,24 +6246,24 @@ paths:
 
         1. Registra aportes y ejecútalo'
       x-screens:
-        - Ficha de meta
+      - Ficha de meta
     post:
       tags:
-        - Savings
+      - Savings
       operationId: addContribution
       summary: Agregar aporte (seguimiento o transferencia real)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: goalId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 6714a46e-9bc5-52fe-8057-f0264e937b44
-          description: Id de la meta (de `GET /savings/goals`).
-        - $ref: '#/components/parameters/Workspace'
-        - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -6335,19 +6338,19 @@ paths:
 
         2. Aporta con `fromAccountId` y `toAccountId` y revisa `GET /accounts/balances`'
       x-screens:
-        - Agregar aporte
+      - Agregar aporte
       x-error-codes:
-        - AMOUNT_MUST_BE_POSITIVE
-        - TRANSFER_SAME_ACCOUNT
+      - AMOUNT_MUST_BE_POSITIVE
+      - TRANSFER_SAME_ACCOUNT
   /savings/summary:
     get:
       tags:
-        - Savings
+      - Savings
       operationId: savingsSummary
       summary: Resumen de ahorro de todo el espacio
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Resumen de ahorro.
@@ -6382,24 +6385,24 @@ paths:
 
         1. Con varias metas, compara el total con la suma de sus `saved`'
       x-screens:
-        - Metas
+      - Metas
   /budgets:
     get:
       tags:
-        - Budgets
+      - Budgets
       operationId: listBudgets
       summary: Listar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: month
-          in: query
-          required: false
-          description: Mes a consultar en formato YYYY-MM. Opcional.
-          schema:
-            type: string
-            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-            example: 2026-12
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: month
+        in: query
+        required: false
+        description: Mes a consultar en formato YYYY-MM. Opcional.
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          example: 2026-12
       responses:
         '200':
           description: Presupuestos.
@@ -6436,15 +6439,15 @@ paths:
 
         1. Crea un presupuesto y ejecútalo con `month=2026-12`'
       x-screens:
-        - Reportes
+      - Reportes
     post:
       tags:
-        - Budgets
+      - Budgets
       operationId: upsertBudget
       summary: Crear o actualizar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -6497,24 +6500,24 @@ paths:
 
         1. Envía el mismo `categoryId` y `month` dos veces: la segunda actualiza'
       x-screens:
-        - Reportes
+      - Reportes
   /budgets/{budgetId}:
     delete:
       tags:
-        - Budgets
+      - Budgets
       operationId: deleteBudget
       summary: Borrar
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: budgetId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: ed712e29-1ef8-5a9b-b028-7ab16eb39e6b
-          description: Id del presupuesto (de `GET /budgets`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: budgetId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: ed712e29-1ef8-5a9b-b028-7ab16eb39e6b
+        description: Id del presupuesto (de `GET /budgets`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Presupuesto eliminado.
@@ -6551,24 +6554,24 @@ paths:
 
         1. Bórralo y verifica el listado'
       x-screens:
-        - Reportes
+      - Reportes
   /reports/weekly:
     get:
       tags:
-        - Reports
+      - Reports
       operationId: weeklyReport
       summary: Vista semanal
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: month
-          in: query
-          required: true
-          description: Mes a consultar en formato YYYY-MM. Obligatorio.
-          schema:
-            type: string
-            pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
-            example: 2026-12
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: month
+        in: query
+        required: true
+        description: Mes a consultar en formato YYYY-MM. Obligatorio.
+        schema:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          example: 2026-12
       responses:
         '200':
           description: Reporte semanal del mes.
@@ -6618,41 +6621,41 @@ paths:
 
         2. Consulta `month=2026-12` y compara totales de cada semana'
       x-screens:
-        - Semana
-        - Resumen
+      - Semana
+      - Resumen
   /reports/monthly:
     get:
       tags:
-        - Reports
+      - Reports
       operationId: monthlyReport
       summary: Ingresos vs egresos por mes
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: from
-          in: query
-          required: false
-          description: Fecha inicial, incluida (YYYY-MM-DD).
-          schema:
-            type: string
-            format: date
-            example: '2026-12-01'
-        - name: to
-          in: query
-          required: false
-          description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
-          schema:
-            type: string
-            format: date
-            example: '2026-12-31'
-        - name: accountId
-          in: query
-          required: false
-          description: Filtra por cuenta (en transferencias coincide con el origen o el destino).
-          schema:
-            type: string
-            format: uuid
-            example: de0049b3-3d73-588d-90c5-77100784a0ad
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Fecha inicial, incluida (YYYY-MM-DD).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-01'
+      - name: to
+        in: query
+        required: false
+        description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
+        schema:
+          type: string
+          format: date
+          example: '2026-12-31'
+      - name: accountId
+        in: query
+        required: false
+        description: Filtra por cuenta (en transferencias coincide con el origen o el destino).
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
       responses:
         '200':
           description: Reporte mensual.
@@ -6708,44 +6711,44 @@ paths:
 
         2. Verifica neto = ingresos − egresos'
       x-screens:
-        - Reportes
+      - Reportes
       x-error-codes:
-        - INVALID_RANGE
+      - INVALID_RANGE
   /reports/by-category:
     get:
       tags:
-        - Reports
+      - Reports
       operationId: byCategoryReport
       summary: Categorías, con comparación contra el promedio
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: from
-          in: query
-          required: false
-          description: Fecha inicial, incluida (YYYY-MM-DD).
-          schema:
-            type: string
-            format: date
-            example: '2026-12-01'
-        - name: to
-          in: query
-          required: false
-          description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
-          schema:
-            type: string
-            format: date
-            example: '2026-12-31'
-        - name: compare
-          in: query
-          required: false
-          description: Con `avg6m`, cada categoría trae su promedio mensual de los 6 meses anteriores y la variación
-            porcentual contra él.
-          schema:
-            type: string
-            enum:
-              - avg6m
-            example: avg6m
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Fecha inicial, incluida (YYYY-MM-DD).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-01'
+      - name: to
+        in: query
+        required: false
+        description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
+        schema:
+          type: string
+          format: date
+          example: '2026-12-31'
+      - name: compare
+        in: query
+        required: false
+        description: Con `avg6m`, cada categoría trae su promedio mensual de los 6 meses anteriores y la variación
+          porcentual contra él.
+        schema:
+          type: string
+          enum:
+          - avg6m
+          example: avg6m
       responses:
         '200':
           description: Reporte por categoría.
@@ -6792,26 +6795,26 @@ paths:
 
         2. Revisa que «Comida» 1,500 contra promedio 1,480 da +1.35 %'
       x-screens:
-        - Reportes
+      - Reportes
   /reports/net-savings:
     get:
       tags:
-        - Reports
+      - Reports
       operationId: netSavingsReport
       summary: Ahorro neto por mes
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: months
-          in: query
-          required: false
-          description: Cantidad de meses. Por defecto 6, máximo 24.
-          schema:
-            type: integer
-            default: 6
-            minimum: 1
-            maximum: 24
-            example: 6
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: months
+        in: query
+        required: false
+        description: Cantidad de meses. Por defecto 6, máximo 24.
+        schema:
+          type: integer
+          default: 6
+          minimum: 1
+          maximum: 24
+          example: 6
       responses:
         '200':
           description: Ahorro neto por mes.
@@ -6851,26 +6854,26 @@ paths:
 
         1. Pide `months=6`'
       x-screens:
-        - Reportes
+      - Reportes
   /reports/commitments:
     get:
       tags:
-        - Reports
+      - Reports
       operationId: commitmentsReport
       summary: 'Compromisos próximos: cuotas, pagos programados y recurrentes'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: months
-          in: query
-          required: false
-          description: Cantidad de meses. Por defecto 3, máximo 12.
-          schema:
-            type: integer
-            default: 3
-            minimum: 1
-            maximum: 12
-            example: 3
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: months
+        in: query
+        required: false
+        description: Cantidad de meses. Por defecto 3, máximo 12.
+        schema:
+          type: integer
+          default: 3
+          minimum: 1
+          maximum: 12
+          example: 3
       responses:
         '200':
           description: Compromisos por mes.
@@ -6915,32 +6918,32 @@ paths:
 
         1. Con un plan de cuotas y una regla recurrente, consulta `months=3`'
       x-screens:
-        - Reportes
+      - Reportes
   /reports/card-purchases-by-category:
     get:
       tags:
-        - Reports
+      - Reports
       operationId: cardPurchasesByCategory
       summary: Compras con tarjeta por categoría (para el criterio al pagar)
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: from
-          in: query
-          required: false
-          description: Fecha inicial, incluida (YYYY-MM-DD).
-          schema:
-            type: string
-            format: date
-            example: '2026-12-01'
-        - name: to
-          in: query
-          required: false
-          description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
-          schema:
-            type: string
-            format: date
-            example: '2026-12-31'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Fecha inicial, incluida (YYYY-MM-DD).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-01'
+      - name: to
+        in: query
+        required: false
+        description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
+        schema:
+          type: string
+          format: date
+          example: '2026-12-31'
       responses:
         '200':
           description: Compras con tarjeta por categoría.
@@ -6980,32 +6983,32 @@ paths:
 
         1. Registra gastos con una tarjeta y consúltalo'
       x-screens:
-        - Reportes
+      - Reportes
   /reports/export.csv:
     get:
       tags:
-        - Reports
+      - Reports
       operationId: exportCsv
       summary: Exportar movimientos del rango en CSV
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: from
-          in: query
-          required: false
-          description: Fecha inicial, incluida (YYYY-MM-DD).
-          schema:
-            type: string
-            format: date
-            example: '2026-12-01'
-        - name: to
-          in: query
-          required: false
-          description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
-          schema:
-            type: string
-            format: date
-            example: '2026-12-31'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: from
+        in: query
+        required: false
+        description: Fecha inicial, incluida (YYYY-MM-DD).
+        schema:
+          type: string
+          format: date
+          example: '2026-12-01'
+      - name: to
+        in: query
+        required: false
+        description: Fecha final, incluida (YYYY-MM-DD). No puede ser anterior a `from`.
+        schema:
+          type: string
+          format: date
+          example: '2026-12-31'
       responses:
         '200':
           description: Archivo CSV.
@@ -7050,16 +7053,16 @@ paths:
 
         1. Con Try it out pulsa **Download file** y ábrelo en una hoja de cálculo'
       x-screens:
-        - Reportes
+      - Reportes
   /imports:
     post:
       tags:
-        - Imports
+      - Imports
       operationId: uploadImport
       summary: Subir archivo
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
       requestBody:
         required: true
         content:
@@ -7132,27 +7135,27 @@ paths:
 
         2. Guarda el `id` del lote'
       x-screens:
-        - Reportes
+      - Reportes
       x-error-codes:
-        - FILE_TYPE_NOT_ALLOWED
-        - FILE_TOO_LARGE
+      - FILE_TYPE_NOT_ALLOWED
+      - FILE_TOO_LARGE
   /imports/{batchId}:
     get:
       tags:
-        - Imports
+      - Imports
       operationId: previewImport
       summary: 'Previsualizar: columnas, duplicados y errores'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: batchId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 3144216c-0f54-530b-b9ef-fe2cd0001d3e
-          description: Id del lote de importación (de `POST /imports`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 3144216c-0f54-530b-b9ef-fe2cd0001d3e
+        description: Id del lote de importación (de `POST /imports`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Previsualización.
@@ -7194,23 +7197,23 @@ paths:
 
         1. Usa el `id` del lote y revisa los contadores y las filas'
       x-screens:
-        - Reportes
+      - Reportes
     delete:
       tags:
-        - Imports
+      - Imports
       operationId: undoImport
       summary: Deshacer el lote
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: batchId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 3144216c-0f54-530b-b9ef-fe2cd0001d3e
-          description: Id del lote de importación (de `POST /imports`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 3144216c-0f54-530b-b9ef-fe2cd0001d3e
+        description: Id del lote de importación (de `POST /imports`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '204':
           description: Lote deshecho.
@@ -7247,24 +7250,24 @@ paths:
 
         1. Deshaz y verifica que los movimientos ya no están'
       x-screens:
-        - Reportes
+      - Reportes
   /imports/{batchId}/confirm:
     post:
       tags:
-        - Imports
+      - Imports
       operationId: confirmImport
       summary: Confirmar la importación
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - name: batchId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-            example: 3144216c-0f54-530b-b9ef-fe2cd0001d3e
-          description: Id del lote de importación (de `POST /imports`).
-        - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/RequestId'
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 3144216c-0f54-530b-b9ef-fe2cd0001d3e
+        description: Id del lote de importación (de `POST /imports`).
+      - $ref: '#/components/parameters/Workspace'
       responses:
         '200':
           description: Lote confirmado.
@@ -7322,43 +7325,43 @@ paths:
 
         1. Confirma y revisa los movimientos en `GET /transactions`'
       x-screens:
-        - Reportes
+      - Reportes
       x-error-codes:
-        - IMPORT_INVALID_STATE
+      - IMPORT_INVALID_STATE
   /audit-log:
     get:
       tags:
-        - Audit
+      - Audit
       operationId: listAudit
       summary: Historial del espacio
       parameters:
-        - $ref: '#/components/parameters/RequestId'
-        - $ref: '#/components/parameters/Workspace'
-        - name: entity
-          in: query
-          required: false
-          description: Filtra por tipo de entidad cambiada (`transaction`, `account`, `project`…).
-          schema:
-            type: string
-            example: transaction
-        - name: cursor
-          in: query
-          required: false
-          description: 'Cursor opaco de la página anterior: copia el `nextCursor` de la respuesta anterior, tal cual.
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      - name: entity
+        in: query
+        required: false
+        description: Filtra por tipo de entidad cambiada (`transaction`, `account`, `project`…).
+        schema:
+          type: string
+          example: transaction
+      - name: cursor
+        in: query
+        required: false
+        description: 'Cursor opaco de la página anterior: copia el `nextCursor` de la respuesta anterior, tal cual.
           Omítelo para pedir la primera página.'
-          schema:
-            type: string
-            example: eyJkIjoiMjAyNi0xMi0wNSIsImkiOiI5YTFjIn0
-        - name: limit
-          in: query
-          required: false
-          description: Cantidad máxima de elementos por página. Por defecto 50, máximo 200.
-          schema:
-            type: integer
-            default: 50
-            minimum: 1
-            maximum: 200
-            example: 50
+        schema:
+          type: string
+          example: eyJkIjoiMjAyNi0xMi0wNSIsImkiOiI5YTFjIn0
+      - name: limit
+        in: query
+        required: false
+        description: Cantidad máxima de elementos por página. Por defecto 50, máximo 200.
+        schema:
+          type: integer
+          default: 50
+          minimum: 1
+          maximum: 200
+          example: 50
       responses:
         '200':
           description: Historial.
@@ -7406,11 +7409,11 @@ paths:
 
         2. Copia su `requestId` y búscalo en los logs del servidor'
       x-screens:
-        - Ajustes
+      - Ajustes
   /invitations/preview:
     post:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: previewInvitation
       summary: Ver una invitación con su token (para mostrarla antes de iniciar sesión)
       description: 'Muestra el resumen de una invitación (espacio, quién invita, rol, correo) para mostrarla antes
@@ -7472,16 +7475,16 @@ paths:
           $ref: '#/components/responses/NotFound'
       security: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       x-screens:
-        - Aceptar invitación
-        - Invitación sin cuenta
+      - Aceptar invitación
+      - Invitación sin cuenta
       x-error-codes:
-        - TOKEN_INVALID_OR_EXPIRED
+      - TOKEN_INVALID_OR_EXPIRED
   /invitations/accept:
     post:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: acceptInvitation
       summary: Aceptar una invitación (requiere sesión; si no hay cuenta se crea primero)
       description: 'Acepta la invitación: te convierte en miembro del espacio con el rol indicado.
@@ -7552,17 +7555,17 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       x-screens:
-        - Aceptar invitación
+      - Aceptar invitación
       x-error-codes:
-        - INVITATION_EMAIL_MISMATCH
-        - TOKEN_INVALID_OR_EXPIRED
-        - ALREADY_MEMBER
+      - INVITATION_EMAIL_MISMATCH
+      - TOKEN_INVALID_OR_EXPIRED
+      - ALREADY_MEMBER
   /invitations/decline:
     post:
       tags:
-        - Workspaces
+      - Workspaces
       operationId: declineInvitation
       summary: Rechazar una invitación
       description: 'Rechaza una invitación.
@@ -7611,11 +7614,11 @@ paths:
           $ref: '#/components/responses/NotFound'
       security: []
       parameters:
-        - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/RequestId'
       x-screens:
-        - Aceptar invitación
+      - Aceptar invitación
       x-error-codes:
-        - TOKEN_INVALID_OR_EXPIRED
+      - TOKEN_INVALID_OR_EXPIRED
 components:
   securitySchemes:
     bearerAuth:
@@ -7670,8 +7673,8 @@ components:
             code: VALIDATION_ERROR
             requestId: 7f3b2c10-1234-4567-8901-abcdef123456
             errors:
-              - field: name
-                message: no debe estar vacío
+            - field: name
+              message: no debe estar vacío
       headers:
         X-Request-Id: *id001
     Unauthorized:
@@ -7753,131 +7756,131 @@ components:
     Role:
       type: string
       enum:
-        - OWNER
-        - EDITOR
-        - VIEWER
+      - OWNER
+      - EDITOR
+      - VIEWER
       description: 'Rol de una persona en un espacio. `OWNER` (dueño): todo, incluida la gestión de miembros y los
         ajustes. `EDITOR`: registra y edita movimientos, proyectos y metas. `VIEWER` (visualizador): solo consulta.'
     InviteRole:
       type: string
       enum:
-        - EDITOR
-        - VIEWER
+      - EDITOR
+      - VIEWER
       description: 'Rol que se puede asignar al invitar o cambiar un miembro. `EDITOR`: registra y edita. `VIEWER`:
         solo consulta. (El dueño no se asigna: es quien creó el espacio.)'
     AccountType:
       type: string
       enum:
-        - CASH
-        - BANK
-        - SAVINGS
-        - CREDIT_CARD
+      - CASH
+      - BANK
+      - SAVINGS
+      - CREDIT_CARD
       description: 'Tipo de cuenta, solo una etiqueta que activa comportamiento. `CASH`: efectivo. `BANK`: cuenta
         bancaria. `SAVINGS`: cuenta de ahorro. `CREDIT_CARD`: tarjeta de crédito (habilita límite, día de corte,
         día de pago y estados de cuenta).'
     TxType:
       type: string
       enum:
-        - INCOME
-        - EXPENSE
-        - TRANSFER
+      - INCOME
+      - EXPENSE
+      - TRANSFER
       description: 'Tipo de movimiento. `INCOME`: ingreso. `EXPENSE`: egreso. `TRANSFER`: mover dinero propio entre
         cuentas propias (a una tarjeta, a ahorro); no es ingreso ni egreso, salvo el criterio ON_PAYMENT de tarjetas
         en los reportes.'
     TxStatus:
       type: string
       enum:
-        - POSTED
-        - PLANNED
+      - POSTED
+      - PLANNED
       description: 'Estado de un movimiento. `POSTED`: real, ya ocurrió y afecta saldos. `PLANNED`: pendiente o
         programado; no afecta saldos hasta confirmarlo (`POST /transactions/{id}/confirm`).'
     ProjectStatus:
       type: string
       enum:
-        - IDEA
-        - PLANNED
-        - IN_PROGRESS
-        - DONE
-        - CANCELLED
+      - IDEA
+      - PLANNED
+      - IN_PROGRESS
+      - DONE
+      - CANCELLED
       description: 'Estado de un proyecto. `IDEA`: solo una idea (sin detalle). `PLANNED`: planificado. `IN_PROGRESS`:
         en curso. `DONE`: terminado. `CANCELLED`: cancelado.'
     GoalStatus:
       type: string
       enum:
-        - IDEA
-        - ACTIVE
-        - PAUSED
-        - ACHIEVED
-        - CANCELLED
+      - IDEA
+      - ACTIVE
+      - PAUSED
+      - ACHIEVED
+      - CANCELLED
       description: 'Estado de una meta de ahorro. `IDEA`: idea sin monto. `ACTIVE`: en marcha. `PAUSED`: en pausa.
         `ACHIEVED`: lograda. `CANCELLED`: cancelada.'
     DatePrecision:
       type: string
       enum:
-        - MONTH
-        - DAY
+      - MONTH
+      - DAY
       description: 'Precisión de la fecha objetivo de una meta. `MONTH`: solo mes y año (ej. «julio 2027»). `DAY`:
         día exacto.'
     CardAccountingMode:
       type: string
       enum:
-        - ON_PAYMENT
-        - ON_PURCHASE
+      - ON_PAYMENT
+      - ON_PURCHASE
       description: 'Cuándo cuenta una compra con tarjeta en el balance y los reportes. `ON_PAYMENT` (por defecto):
         al pagar la tarjeta (la compra se ve en Semana, pero suma cuando pagas). `ON_PURCHASE`: el día de la compra
         (y el pago de la tarjeta no suma).'
     WeekStart:
       type: string
       enum:
-        - MONDAY
-        - SUNDAY
+      - MONDAY
+      - SUNDAY
       description: 'Día en que empieza la semana en el espacio: `MONDAY` o `SUNDAY`.'
     InterestType:
       type: string
       enum:
-        - NONE
-        - RATE
+      - NONE
+      - RATE
       description: 'Tipo de interés de un plan de cuotas. `NONE`: sin interés. `RATE`: con interés (requiere `annualRate`).'
     InstallmentStatus:
       type: string
       enum:
-        - PENDING
-        - PAID
-        - SKIPPED
+      - PENDING
+      - PAID
+      - SKIPPED
       description: 'Estado de una cuota. `PENDING`: por pagar. `PAID`: pagada. `SKIPPED`: omitida.'
     ModuleName:
       type: string
       enum:
-        - INSTALLMENTS
-        - SAVINGS
-        - PROJECTS
-        - REPORTS
+      - INSTALLMENTS
+      - SAVINGS
+      - PROJECTS
+      - REPORTS
       description: 'Módulos activables por espacio. `INSTALLMENTS`: cuotas. `SAVINGS`: metas de ahorro. `PROJECTS`:
         proyectos. `REPORTS`: reportes. (Resumen, Semana y Cuentas siempre están activos.)'
     ItemStatus:
       type: string
       enum:
-        - PENDING
-        - PARTIAL
-        - PAID
-        - OVER_BUDGET
+      - PENDING
+      - PARTIAL
+      - PAID
+      - OVER_BUDGET
       description: 'Estado calculado de un trabajo de proyecto según lo pagado. `PENDING`: nada pagado. `PARTIAL`:
         pagado menos que el presupuesto (adelanto). `PAID`: pagado el presupuesto completo. `OVER_BUDGET`: se pagó
         más que el presupuesto.'
     CategoryKind:
       type: string
       enum:
-        - INCOME
-        - EXPENSE
+      - INCOME
+      - EXPENSE
       description: Si la categoría clasifica ingresos (`INCOME`) o egresos (`EXPENSE`).
     ImportStatus:
       type: string
       enum:
-        - UPLOADED
-        - PREVIEWED
-        - CONFIRMED
-        - UNDONE
-        - FAILED
+      - UPLOADED
+      - PREVIEWED
+      - CONFIRMED
+      - UNDONE
+      - FAILED
       description: 'Estado de un lote de importación. `UPLOADED`: archivo recibido. `PREVIEWED`: previsualizado.
         `CONFIRMED`: movimientos creados. `UNDONE`: deshecho. `FAILED`: falló.'
     Problem:
@@ -7910,8 +7913,8 @@ components:
             additionalProperties: true
           description: 'Errores por campo (solo en 400): lista de objetos `{field, message}`.'
           example:
-            - field: name
-              message: no debe estar vacío
+          - field: name
+            message: no debe estar vacío
         requestId:
           type: string
           format: uuid
@@ -7968,8 +7971,9 @@ components:
         password:
           type: string
           minLength: 8
-          description: Contraseña (mínimo 8 caracteres).
+          description: Contraseña de 8 a 72 caracteres (72 es el límite del algoritmo de hash).
           example: MiClave2026
+          maxLength: 72
         timezone:
           type: string
           description: Zona horaria IANA (ej. America/Lima). Define «hoy» y los límites de día, semana y mes del
@@ -7981,9 +7985,9 @@ components:
           example: PEN
           description: Moneda base del espacio (ISO 4217). Los totales y reportes se expresan en ella.
       required:
-        - name
-        - email
-        - password
+      - name
+      - email
+      - password
       description: Datos para crear una cuenta de usuario. Pantalla «Crear cuenta». Al registrarse se crea también
         el espacio propio del usuario.
     LoginRequest:
@@ -7996,11 +8000,11 @@ components:
           example: ana@correo.com
         password:
           type: string
-          description: Contraseña (mínimo 8 caracteres).
+          description: Contraseña de 8 a 72 caracteres (72 es el límite del algoritmo de hash).
           example: MiClave2026
       required:
-        - email
-        - password
+      - email
+      - password
       description: Credenciales para iniciar sesión. Pantalla «Login».
     RefreshRequest:
       type: object
@@ -8011,7 +8015,7 @@ components:
             anterior.'
           example: rt_8f2c1a9e7b...
       required:
-        - refreshToken
+      - refreshToken
       description: Refresh token con el que se obtiene un par de tokens nuevo (o con el que se cierra la sesión).
     TokenResponse:
       type: object
@@ -8033,11 +8037,11 @@ components:
         user:
           description: Datos de la persona autenticada.
           allOf:
-            - $ref: '#/components/schemas/User'
+          - $ref: '#/components/schemas/User'
       required:
-        - accessToken
-        - refreshToken
-        - expiresIn
+      - accessToken
+      - refreshToken
+      - expiresIn
       description: 'Par de tokens de la sesión más los datos del usuario. Guarda el `refreshToken` de forma segura
         y usa el `accessToken` en `Authorization: Bearer`.'
     ForgotPasswordRequest:
@@ -8049,7 +8053,7 @@ components:
           description: Correo electrónico. Único por usuario, sin distinguir mayúsculas.
           example: ana@correo.com
       required:
-        - email
+      - email
       description: Correo al que se enviará el enlace de recuperación. Pantalla «Recuperar contraseña».
     ResetPasswordRequest:
       type: object
@@ -8062,11 +8066,12 @@ components:
         newPassword:
           type: string
           minLength: 8
-          description: Contraseña nueva (mínimo 8 caracteres).
+          description: Contraseña nueva de 8 a 72 caracteres (72 es el límite del algoritmo de hash).
           example: OtraClave2026
+          maxLength: 72
       required:
-        - token
-        - newPassword
+      - token
+      - newPassword
       description: Token recibido por correo y contraseña nueva. Pantalla «Nueva contraseña».
     ChangePasswordRequest:
       type: object
@@ -8078,11 +8083,12 @@ components:
         newPassword:
           type: string
           minLength: 8
-          description: Contraseña nueva (mínimo 8 caracteres).
+          description: Contraseña nueva de 8 a 72 caracteres (72 es el límite del algoritmo de hash).
           example: OtraClave2026
+          maxLength: 72
       required:
-        - currentPassword
-        - newPassword
+      - currentPassword
+      - newPassword
       description: Contraseña actual y nueva. Pantalla «Cambiar contraseña» (Ajustes).
     Workspace:
       type: object
@@ -8109,12 +8115,12 @@ components:
         weekStartsOn:
           description: Día en que empieza la semana (MONDAY o SUNDAY).
           allOf:
-            - $ref: '#/components/schemas/WeekStart'
+          - $ref: '#/components/schemas/WeekStart'
         cardAccountingMode:
           description: 'Cuándo cuenta una compra con tarjeta en el balance: ON_PAYMENT (al pagar la tarjeta, por
             defecto) u ON_PURCHASE (al comprar). Solo cambia los reportes; los datos son los mismos.'
           allOf:
-            - $ref: '#/components/schemas/CardAccountingMode'
+          - $ref: '#/components/schemas/CardAccountingMode'
         enabledModules:
           type: array
           items:
@@ -8122,14 +8128,14 @@ components:
           description: Módulos activos del espacio; el menú solo muestra estos. Resumen, Semana y Cuentas siempre
             están.
           example: &id003
-            - INSTALLMENTS
-            - SAVINGS
-            - PROJECTS
-            - REPORTS
+          - INSTALLMENTS
+          - SAVINGS
+          - PROJECTS
+          - REPORTS
         role:
           description: Rol en el espacio.
           allOf:
-            - $ref: '#/components/schemas/Role'
+          - $ref: '#/components/schemas/Role'
       description: 'Un espacio: conjunto independiente de datos, moneda y miembros, con la configuración y tu rol
         en él. Pantallas «Cambiar de espacio» y «Ajustes».'
     WorkspaceCreate:
@@ -8152,12 +8158,12 @@ components:
         weekStartsOn:
           description: Día en que empieza la semana (MONDAY o SUNDAY).
           allOf:
-            - $ref: '#/components/schemas/WeekStart'
+          - $ref: '#/components/schemas/WeekStart'
         cardAccountingMode:
           description: 'Cuándo cuenta una compra con tarjeta en el balance: ON_PAYMENT (al pagar la tarjeta, por
             defecto) u ON_PURCHASE (al comprar). Solo cambia los reportes; los datos son los mismos.'
           allOf:
-            - $ref: '#/components/schemas/CardAccountingMode'
+          - $ref: '#/components/schemas/CardAccountingMode'
         enabledModules:
           type: array
           items:
@@ -8166,9 +8172,9 @@ components:
             están.
           example: *id003
       required:
-        - name
-        - baseCurrency
-        - timezone
+      - name
+      - baseCurrency
+      - timezone
       description: Datos para crear un espacio nuevo (quien lo crea queda como dueño). Pantallas «Configuración
         inicial» y «Cambiar de espacio».
     WorkspaceSettings:
@@ -8191,12 +8197,12 @@ components:
         weekStartsOn:
           description: Día en que empieza la semana (MONDAY o SUNDAY).
           allOf:
-            - $ref: '#/components/schemas/WeekStart'
+          - $ref: '#/components/schemas/WeekStart'
         cardAccountingMode:
           description: 'Cuándo cuenta una compra con tarjeta en el balance: ON_PAYMENT (al pagar la tarjeta, por
             defecto) u ON_PURCHASE (al comprar). Solo cambia los reportes; los datos son los mismos.'
           allOf:
-            - $ref: '#/components/schemas/CardAccountingMode'
+          - $ref: '#/components/schemas/CardAccountingMode'
         enabledModules:
           type: array
           items:
@@ -8226,7 +8232,7 @@ components:
         role:
           description: Rol en el espacio.
           allOf:
-            - $ref: '#/components/schemas/Role'
+          - $ref: '#/components/schemas/Role'
       description: Persona que pertenece a un espacio, con su rol. Pantalla «Ajustes» (Miembros y roles).
     RoleUpdate:
       type: object
@@ -8234,9 +8240,9 @@ components:
         role:
           description: Rol en el espacio.
           allOf:
-            - $ref: '#/components/schemas/InviteRole'
+          - $ref: '#/components/schemas/InviteRole'
       required:
-        - role
+      - role
       description: Nuevo rol de un miembro.
     InvitationCreate:
       type: object
@@ -8249,10 +8255,10 @@ components:
         role:
           description: Rol en el espacio.
           allOf:
-            - $ref: '#/components/schemas/InviteRole'
+          - $ref: '#/components/schemas/InviteRole'
       required:
-        - email
-        - role
+      - email
+      - role
       description: Datos para invitar a alguien a un espacio. Pantalla «Invitar miembro».
     Invitation:
       type: object
@@ -8270,7 +8276,7 @@ components:
         role:
           description: Rol en el espacio.
           allOf:
-            - $ref: '#/components/schemas/InviteRole'
+          - $ref: '#/components/schemas/InviteRole'
         expiresAt:
           type: string
           format: date-time
@@ -8305,7 +8311,7 @@ components:
         role:
           description: Rol en el espacio.
           allOf:
-            - $ref: '#/components/schemas/InviteRole'
+          - $ref: '#/components/schemas/InviteRole'
         email:
           type: string
           format: email
@@ -8338,7 +8344,7 @@ components:
         type:
           description: Tipo de cuenta.
           allOf:
-            - $ref: '#/components/schemas/AccountType'
+          - $ref: '#/components/schemas/AccountType'
         currency:
           type: string
           pattern: ^[A-Z]{3}$
@@ -8381,7 +8387,7 @@ components:
         type:
           description: Tipo de cuenta. Solo `CREDIT_CARD` admite los campos de tarjeta.
           allOf:
-            - $ref: '#/components/schemas/AccountType'
+          - $ref: '#/components/schemas/AccountType'
         currency:
           type: string
           pattern: ^[A-Z]{3}$
@@ -8409,9 +8415,9 @@ components:
           description: Límite de crédito de la tarjeta. Solo tarjetas.
           example: 3000
       required:
-        - name
-        - type
-        - currency
+      - name
+      - type
+      - currency
       description: Datos para crear o editar una cuenta. Pantalla «Nueva cuenta». Los campos de tarjeta solo se
         aceptan si `type` es `CREDIT_CARD`.
     AccountBalance:
@@ -8429,7 +8435,7 @@ components:
         type:
           description: Tipo de cuenta.
           allOf:
-            - $ref: '#/components/schemas/AccountType'
+          - $ref: '#/components/schemas/AccountType'
         currency:
           type: string
           pattern: ^[A-Z]{3}$
@@ -8504,8 +8510,8 @@ components:
           description: Pago mínimo del estado de cuenta (opcional).
           example: 120
       required:
-        - closingDate
-        - dueDate
+      - closingDate
+      - dueDate
       description: Fechas y montos del estado de cuenta de un mes.
     Category:
       type: object
@@ -8527,7 +8533,7 @@ components:
         kind:
           description: Si la categoría es de ingresos (INCOME) o de egresos (EXPENSE).
           allOf:
-            - $ref: '#/components/schemas/CategoryKind'
+          - $ref: '#/components/schemas/CategoryKind'
         archived:
           type: boolean
           description: 'Si está archivada: no aparece en los selectores, pero conserva su historial.'
@@ -8543,15 +8549,15 @@ components:
         kind:
           description: Si la categoría es de ingresos (INCOME) o de egresos (EXPENSE).
           allOf:
-            - $ref: '#/components/schemas/CategoryKind'
+          - $ref: '#/components/schemas/CategoryKind'
         parentId:
           type: string
           format: uuid
           description: Categoría padre (para subcategorías); debe ser del mismo tipo.
           example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
       required:
-        - name
-        - kind
+      - name
+      - kind
       description: Datos para crear o editar una categoría.
     Transaction:
       type: object
@@ -8569,11 +8575,11 @@ components:
         type:
           description: INCOME, EXPENSE o TRANSFER.
           allOf:
-            - $ref: '#/components/schemas/TxType'
+          - $ref: '#/components/schemas/TxType'
         status:
           description: POSTED (real) o PLANNED (pendiente).
           allOf:
-            - $ref: '#/components/schemas/TxStatus'
+          - $ref: '#/components/schemas/TxStatus'
         amount:
           type: number
           description: Monto del movimiento en la moneda de su cuenta (siempre positivo; el signo lo da el tipo).
@@ -8657,7 +8663,7 @@ components:
         type:
           description: INCOME (ingreso), EXPENSE (egreso) o TRANSFER (entre cuentas propias).
           allOf:
-            - $ref: '#/components/schemas/TxType'
+          - $ref: '#/components/schemas/TxType'
         amount:
           type: number
           description: Monto positivo en la moneda de la cuenta de origen. Mayor que cero.
@@ -8670,7 +8676,7 @@ components:
         status:
           description: POSTED (real, por defecto) o PLANNED (pendiente o programado).
           allOf:
-            - $ref: '#/components/schemas/TxStatus'
+          - $ref: '#/components/schemas/TxStatus'
         toAccountId:
           type: string
           format: uuid
@@ -8708,10 +8714,10 @@ components:
           description: Trabajo del proyecto al que pertenece (opcional). Si se envía, debe pertenecer a `projectId`.
           example: 53e0599a-d106-54dc-bd72-c59785834b8c
       required:
-        - date
-        - type
-        - amount
-        - accountId
+      - date
+      - type
+      - amount
+      - accountId
       description: Datos para registrar o editar un movimiento. Pantallas «Nuevo movimiento» (web), «Registro rápido»
         (móvil) y «Editar movimiento».
     TransactionPage:
@@ -8758,8 +8764,8 @@ components:
         source:
           type: string
           enum:
-            - MANUAL
-            - API
+          - MANUAL
+          - API
           description: 'Origen del tipo de cambio: MANUAL (lo escribió el usuario) o API (automático, futuro).'
           example: MANUAL
       description: Tipo de cambio guardado para sugerirlo al registrar movimientos en otra moneda.
@@ -8786,10 +8792,10 @@ components:
           description: 'Tipo de cambio: unidades de `toCurrency` por 1 unidad de `fromCurrency`.'
           example: 3.74
       required:
-        - fromCurrency
-        - toCurrency
-        - date
-        - rate
+      - fromCurrency
+      - toCurrency
+      - date
+      - rate
       description: Tipo de cambio a guardar (origen manual).
     RecurringRule:
       type: object
@@ -8806,8 +8812,8 @@ components:
         type:
           type: string
           enum:
-            - INCOME
-            - EXPENSE
+          - INCOME
+          - EXPENSE
           description: INCOME (ingreso) o EXPENSE (egreso) de cada ocurrencia.
           example: EXPENSE
         amount:
@@ -8864,8 +8870,8 @@ components:
         type:
           type: string
           enum:
-            - INCOME
-            - EXPENSE
+          - INCOME
+          - EXPENSE
           description: INCOME (ingreso) o EXPENSE (egreso) de cada ocurrencia.
           example: EXPENSE
         amount:
@@ -8907,13 +8913,13 @@ components:
           description: Si la regla está activa. Una regla inactiva no genera movimientos.
           example: true
       required:
-        - name
-        - type
-        - amount
-        - accountId
-        - categoryId
-        - dayOfMonth
-        - startDate
+      - name
+      - type
+      - amount
+      - accountId
+      - categoryId
+      - dayOfMonth
+      - startDate
       description: Datos para crear o editar una regla recurrente.
     Installment:
       type: object
@@ -8940,7 +8946,7 @@ components:
         status:
           description: Estado de la cuota.
           allOf:
-            - $ref: '#/components/schemas/InstallmentStatus'
+          - $ref: '#/components/schemas/InstallmentStatus'
         paymentTransactionId:
           type: string
           format: uuid
@@ -8975,7 +8981,7 @@ components:
         interestType:
           description: Si el plan es sin interés (NONE) o con interés (RATE).
           allOf:
-            - $ref: '#/components/schemas/InterestType'
+          - $ref: '#/components/schemas/InterestType'
         annualRate:
           type: number
           description: Tasa efectiva anual, como decimal (0.24 = 24 %). Obligatoria si `interestType` es RATE.
@@ -8988,8 +8994,8 @@ components:
         status:
           type: string
           enum:
-            - ACTIVE
-            - DONE
+          - ACTIVE
+          - DONE
           description: ACTIVE mientras haya cuotas pendientes; DONE al pagar todas.
           example: ACTIVE
         pendingPrincipal:
@@ -9030,7 +9036,7 @@ components:
         interestType:
           description: Si el plan es sin interés (NONE) o con interés (RATE).
           allOf:
-            - $ref: '#/components/schemas/InterestType'
+          - $ref: '#/components/schemas/InterestType'
         annualRate:
           type: number
           description: Tasa efectiva anual, como decimal (0.24 = 24 %). Obligatoria si `interestType` es RATE.
@@ -9051,11 +9057,11 @@ components:
           description: Fecha de la compra, para el movimiento de compra cuando `registerPurchase` es true.
           example: '2026-12-07'
       required:
-        - cardAccountId
-        - description
-        - principalAmount
-        - installmentsCount
-        - firstDueDate
+      - cardAccountId
+      - description
+      - principalAmount
+      - installmentsCount
+      - firstDueDate
       description: Datos para crear un plan de cuotas. Pantalla «Nueva compra en cuotas».
     PayInstallmentRequest:
       type: object
@@ -9080,8 +9086,8 @@ components:
           description: Nota libre.
           example: Pack royale
       required:
-        - fromAccountId
-        - actualAmount
+      - fromAccountId
+      - actualAmount
       description: Datos del pago real de una cuota.
     Project:
       type: object
@@ -9098,7 +9104,7 @@ components:
         status:
           description: Estado del proyecto.
           allOf:
-            - $ref: '#/components/schemas/ProjectStatus'
+          - $ref: '#/components/schemas/ProjectStatus'
         budgetTotal:
           type: number
           description: Presupuesto global manual (estimado). Si el proyecto tiene trabajos, manda la suma de ellos.
@@ -9137,7 +9143,7 @@ components:
         status:
           description: Estado del proyecto. Por defecto IDEA.
           allOf:
-            - $ref: '#/components/schemas/ProjectStatus'
+          - $ref: '#/components/schemas/ProjectStatus'
         budgetTotal:
           type: number
           description: Presupuesto global manual (estimado). Si el proyecto tiene trabajos, manda la suma de ellos.
@@ -9165,7 +9171,7 @@ components:
           description: Nota libre.
           example: Pack royale
       required:
-        - name
+      - name
       description: Datos para crear o editar un proyecto. Solo `name` es obligatorio. Pantallas «Crear proyecto
         o meta» y «Editar ficha».
     ProjectArea:
@@ -9197,7 +9203,7 @@ components:
           description: Posición al mostrar la lista (menor = primero).
           example: 0
       required:
-        - name
+      - name
       description: Datos del área.
     ProjectItem:
       type: object
@@ -9266,7 +9272,7 @@ components:
           description: Posición al mostrar la lista (menor = primero).
           example: 0
       required:
-        - name
+      - name
       description: Datos del trabajo.
     ProjectPaymentInput:
       type: object
@@ -9297,10 +9303,10 @@ components:
         status:
           description: POSTED (pago real, por defecto) o PLANNED (pago programado).
           allOf:
-            - $ref: '#/components/schemas/TxStatus'
+          - $ref: '#/components/schemas/TxStatus'
       required:
-        - amount
-        - accountId
+      - amount
+      - accountId
       description: Datos de un pago de proyecto. Crea un movimiento vinculado al proyecto (y al trabajo). Pantalla
         «Nuevo pago de proyecto».
     PaymentPlanEntry:
@@ -9316,8 +9322,8 @@ components:
           description: Fecha esperada de este pago.
           example: '2026-12-23'
       required:
-        - amount
-        - date
+      - amount
+      - date
       description: 'Un pago acordado: monto y fecha esperada.'
     PaymentPlanInput:
       type: object
@@ -9338,8 +9344,8 @@ components:
           description: Trabajo del proyecto al que pertenece (opcional). Si se envía, debe pertenecer a `projectId`.
           example: 53e0599a-d106-54dc-bd72-c59785834b8c
       required:
-        - accountId
-        - payments
+      - accountId
+      - payments
       description: Pagos acordados a futuro (por ejemplo, 4 pagos de 500).
     ProjectItemSummary:
       type: object
@@ -9347,7 +9353,7 @@ components:
         item:
           description: El trabajo.
           allOf:
-            - $ref: '#/components/schemas/ProjectItem'
+          - $ref: '#/components/schemas/ProjectItem'
         paid:
           type: number
           description: 'Monto pagado: suma de los movimientos POSTED vinculados.'
@@ -9360,7 +9366,8 @@ components:
           description: 'Estado calculado del trabajo según lo pagado: PENDING (nada), PARTIAL (adelanto), PAID (completo)
             u OVER_BUDGET (se pagó más).'
           allOf:
-            - $ref: '#/components/schemas/ItemStatus'
+          - $ref: '#/components/schemas/ItemStatus'
+          example: PARTIAL
       description: Un trabajo con lo pagado, lo que falta y su estado calculado.
     ProjectAreaSummary:
       type: object
@@ -9368,7 +9375,7 @@ components:
         area:
           description: El área del proyecto.
           allOf:
-            - $ref: '#/components/schemas/ProjectArea'
+          - $ref: '#/components/schemas/ProjectArea'
         budget:
           type: number
           description: 'Presupuesto: la suma de los presupuestos de los trabajos; si no hay trabajos, el presupuesto
@@ -9390,7 +9397,7 @@ components:
         project:
           description: Ficha del proyecto (los datos que se editan con `PUT /projects/{projectId}`).
           allOf:
-            - $ref: '#/components/schemas/Project'
+          - $ref: '#/components/schemas/Project'
         budget:
           type: number
           description: 'Presupuesto: la suma de los presupuestos de los trabajos; si no hay trabajos, el presupuesto
@@ -9441,7 +9448,7 @@ components:
         status:
           description: Estado de la meta.
           allOf:
-            - $ref: '#/components/schemas/GoalStatus'
+          - $ref: '#/components/schemas/GoalStatus'
         targetAmount:
           type: number
           description: Monto que quieres juntar. Si la meta tiene rubros, es la suma de ellos. Sin monto, la meta
@@ -9460,7 +9467,7 @@ components:
         datePrecision:
           description: Si la fecha objetivo es solo de mes (MONTH, ej. «julio 2027») o de un día exacto (DAY).
           allOf:
-            - $ref: '#/components/schemas/DatePrecision'
+          - $ref: '#/components/schemas/DatePrecision'
         plannedMonthly:
           type: number
           description: Aporte mensual que piensas hacer (opcional).
@@ -9525,7 +9532,7 @@ components:
         status:
           description: Estado de la meta. Por defecto IDEA.
           allOf:
-            - $ref: '#/components/schemas/GoalStatus'
+          - $ref: '#/components/schemas/GoalStatus'
         targetAmount:
           type: number
           description: Monto que quieres juntar. Si la meta tiene rubros, es la suma de ellos. Sin monto, la meta
@@ -9544,7 +9551,7 @@ components:
         datePrecision:
           description: Si la fecha objetivo es solo de mes (MONTH, ej. «julio 2027») o de un día exacto (DAY).
           allOf:
-            - $ref: '#/components/schemas/DatePrecision'
+          - $ref: '#/components/schemas/DatePrecision'
         plannedMonthly:
           type: number
           description: Aporte mensual que piensas hacer (opcional).
@@ -9563,7 +9570,7 @@ components:
           description: 'Orden de importancia: menor número, más importante.'
           example: 1
       required:
-        - name
+      - name
       description: Datos para crear o editar una meta. Solo `name` es obligatorio. Pantallas «Crear proyecto o meta».
     GoalProfile:
       type: object
@@ -9637,7 +9644,7 @@ components:
           description: Posición al mostrar la lista (menor = primero).
           example: 0
       required:
-        - name
+      - name
       description: Datos del lugar.
     GoalItem:
       type: object
@@ -9676,8 +9683,8 @@ components:
           description: Posición al mostrar la lista (menor = primero).
           example: 0
       required:
-        - name
-        - amount
+      - name
+      - amount
       description: Datos del rubro.
     ContributionInput:
       type: object
@@ -9708,7 +9715,7 @@ components:
             crea una transferencia real.
           example: 3121ad71-2af5-5308-8e57-23ac2c0dc99b
       required:
-        - amount
+      - amount
       description: Datos de un aporte a una meta. Con `fromAccountId` y `toAccountId` se crea una transferencia
         real; sin ellos es solo seguimiento. Pantalla «Agregar aporte».
     Contribution:
@@ -9834,7 +9841,7 @@ components:
         custom:
           description: Opción calculada para el plazo libre pedido en `years`. Vacío si no enviaste `years`.
           allOf:
-            - $ref: '#/components/schemas/TermOption'
+          - $ref: '#/components/schemas/TermOption'
       description: Opciones por plazo (1, 2, 3, 5, 7, 10 y 15 años) más el plazo libre que pidas.
     SavingsSummary:
       type: object
@@ -10069,9 +10076,9 @@ components:
           description: Límite de gasto mensual para la categoría.
           example: 800
       required:
-        - categoryId
-        - month
-        - limitAmount
+      - categoryId
+      - month
+      - limitAmount
       description: Datos de un presupuesto.
     ImportBatch:
       type: object
@@ -10084,7 +10091,7 @@ components:
         status:
           description: Estado del lote.
           allOf:
-            - $ref: '#/components/schemas/ImportStatus'
+          - $ref: '#/components/schemas/ImportStatus'
         fileName:
           type: string
           description: Nombre del archivo importado.
@@ -10112,7 +10119,7 @@ components:
         batch:
           description: Lote de importación al que pertenece.
           allOf:
-            - $ref: '#/components/schemas/ImportBatch'
+          - $ref: '#/components/schemas/ImportBatch'
         rows:
           type: array
           items:
@@ -10186,7 +10193,7 @@ components:
     InvitationTokenRequest:
       type: object
       required:
-        - token
+      - token
       properties:
         token:
           type: string
@@ -10201,4 +10208,4 @@ components:
         type: string
         format: uuid
 security:
-  - bearerAuth: []
+- bearerAuth: []

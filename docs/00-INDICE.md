@@ -24,10 +24,10 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 | Diseño visual (canvas, 41 pantallas) | Hecho: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y |
 | Base de datos | Migraciones V1 a V8 hechas y probadas en PostgreSQL 16 |
 | Contrato del API | Hecho: 71 rutas, 101 operaciones, validado; sin controladores todavía |
-| Backend | Cascarón con módulos hexagonales, `Money`, reglas ArchUnit; **build de Gradle sin verificar** |
+| Backend | Paso 0 (fundación) en el repositorio; paso 1 (autenticación con JWT) entregado y pendiente de verificar en tu entorno |
 | Frontend | Solo diseño; sin código |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
-| Siguiente | Fase 1 (ver `03-BACK.md`, sección 16) |
+| Siguiente | Paso 2: espacios, roles e invitaciones (ver `03-BACK.md`, sección G10) |
 
 ## 4. Repositorios
 

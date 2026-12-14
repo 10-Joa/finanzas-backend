@@ -3,25 +3,1190 @@
 > Documento de la capa **BACK** del proyecto Finanzas Personales · versión 1.0 · estado: cierre de la fase 0.
 > Es autosuficiente: trae las reglas de negocio y la arquitectura que esta capa necesita, el estado actual y lo pendiente. Índice general: `00-INDICE.md`.
 
-## 1. Estado actual
+# PARTE I · Guía para empezar
 
-- **Hecho (fase 0):** proyecto `finanzas-api` con Java 21, Spring Boot 4.1.3, Gradle (wrapper 9.1.0), springdoc 3.0.2, WebFlux + R2DBC + Flyway (JDBC solo para migrar) + Mail + Actuator + Validation. Módulos vacíos `identity`, `ledger`, `recurring`, `installments`, `projects`, `savings`, `reports`, `imports`, cada uno con las capas `api`, `domain`, `application/{port/in, port/out, service}`, `adapter/{in/web, out/persistence}` y un `package-info.java` que explica qué va ahí.
-- **Código real hasta hoy:** `shared.domain` (`Money`, `WorkspaceId`, `DomainException`, `NotFoundException`, `BusinessRuleException`), `shared.web.GlobalExceptionHandler` (ProblemDetail), `bootstrap.ClockConfig`, `FinanzasApplication`. Pruebas: `MoneyTest` y `ArchitectureTest` (ArchUnit). `Dockerfile` multi-etapa. Configuración por variables de entorno en `application.yml`. ADR 0001 a 0003 en `docs/adr/`.
-- **Verificado:** `Money` compila y se probó (3,400 en 6 cuotas = 566.67 × 5 + 566.65); migraciones y contrato validados (ver `01-BD.md` y `02-API.md`).
-- **No verificado:** el build de Gradle y el arranque de Spring no se ejecutaron (el entorno de preparación no tenía acceso a Maven Central). Posible ajuste menor de dependencias, en particular `spring-boot-starter-flyway` (nombre de Spring Boot 4) y la versión de springdoc.
-- **Pendiente:** todo lo funcional (fase 1 en adelante), seguridad JWT, adaptadores de correo, almacenamiento de archivos, jobs de recurrentes.
+## G1. Estado actual y cómo usar esta guía
 
-## 2. Cómo correr
+**Decisión de esta etapa:** el cascarón del backend lo creas tú con Spring Initializr y le agregas la estructura de carpetas de la sección G4. Esta guía tiene tres partes: cómo montarlo (G2), el concepto de arquitectura hexagonal explicado desde cero (G3) y la estructura completa con un ejemplo guiado (G4 a G7). Después de la guía viene el material de referencia (arquitectura, seguridad, reglas de dominio, buenas prácticas, fases).
+
+Lo que ya existe:
+
+| Pieza | Archivo | Estado |
+|---|---|---|
+| Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 26 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
+| Contrato del API | `openapi.yaml` (71 rutas, 101 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 46 códigos de error | Validado como OpenAPI 3.0.3 |
+| Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
+| Repositorio | https://github.com/10-Joa/finanzas-api | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
+| Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
+
+Los controladores, casos de uso y repositorios no existen todavía: se implementan por fases (sección 15).
+
+## G2. Montar el proyecto, paso a paso
+
+**1. Levantar PostgreSQL** (con Docker Desktop abierto):
 
 ```bash
-# base de datos (ver 01-BD.md, sección 2)
 docker run -d --name finanzas-postgres -e POSTGRES_DB=finanzas -e POSTGRES_USER=finanzas -e POSTGRES_PASSWORD=finanzas -p 5432:5432 -v finanzas_pgdata:/var/lib/postgresql/data postgres:17
-cd finanzas-api
-./gradlew bootRun        # Windows: gradlew.bat bootRun
-./gradlew test
 ```
 
-Swagger UI: `http://localhost:8080/swagger-ui.html` · salud: `/actuator/health`. Variables: `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, `MAIL_FROM`, `FRONTEND_URL`.
+**2. Crear todas las tablas** (en la carpeta donde descargaste el script):
+
+```bash
+docker cp finanzas-schema.sql finanzas-postgres:/tmp/finanzas-schema.sql
+docker exec finanzas-postgres psql -U finanzas -d finanzas -v ON_ERROR_STOP=1 -f /tmp/finanzas-schema.sql
+docker exec finanzas-postgres psql -U finanzas -d finanzas -c "\dt"
+```
+
+**Qué hace:** no crea otra base de datos ni otro esquema. Crea las 26 tablas (más una función) dentro de la base `finanzas` que ya tienes, en su esquema `public` (el esquema por defecto de PostgreSQL). Al final `\dt` debe listar 26 tablas.
+
+El script es todo-o-nada (corre dentro de una transacción). También puedes abrir el `.sql` en DBeaver o pgAdmin y ejecutarlo como script.
+
+**Qué hace `finanzas-reset.sql`:** solo se usa si quieres empezar de cero. **No borra la base `finanzas` ni el contenedor**: borra el esquema `public` completo (todas las tablas y todos sus datos) y lo vuelve a crear vacío. Después ejecutas otra vez `finanzas-schema.sql`. La primera vez no lo necesitas.
+
+**3. Crear el proyecto en [start.spring.io](https://start.spring.io):**
+
+| Campo | Valor |
+|---|---|
+| Project | Gradle - Kotlin (o Groovy, si lo prefieres) |
+| Language | Java |
+| Spring Boot | **4.2.0**, la última estable (no elijas SNAPSHOT, M ni RC) |
+| Group | `com.finanzas` |
+| Artifact / Name | `finanzas-api` |
+| Package name | **`com.finanzas`** (Initializr lo cambia solo según el Artifact; edítalo para que quede exactamente así) |
+| Packaging | Jar |
+| Java | **25** (necesitas un JDK 25 instalado; ver la nota de versiones) |
+| Dependencies | Spring Reactive Web · Validation · Spring Boot Actuator · Spring Data R2DBC · PostgreSQL Driver · Java Mail Sender |
+
+No agregues todavía Lombok (usamos `record`), Spring Security (entra en la fase 1) ni Flyway (ver el paso 6). Si tu `build.gradle` no incluye `org.postgresql:r2dbc-postgresql` después de elegir R2DBC y el driver de PostgreSQL, agrégalo como `runtimeOnly`.
+
+**Sobre las versiones (Spring Boot 4.2.0 y Java 25).** Sí puedes usar Java 25 con Spring Boot 4.2.0; es la combinación recomendada. Reglas para elegir:
+
+- Elige la versión estable más nueva y evita las que digan SNAPSHOT, M o RC (en el selector aparecen SNAPSHOT como 4.0.10; no las uses).
+- **Java 25 exige un JDK 25 instalado** (por ejemplo Temurin 25) y seleccionado como Project SDK en IntelliJ (usa una versión reciente, 2025.2 o posterior). Initializr configura en Gradle un `toolchain` con Java 25 y el build falla si no encuentra ese JDK.
+- Gradle: el wrapper que trae Initializr sirve; Boot pide Gradle 8.14 o posterior, o 9.x.
+- Librerías: springdoc **3.2.1** (la línea que acompaña a Boot 4.2) y ArchUnit **1.4.2** (soporta Java 25 y 26). Si cambias de versión de Boot, busca la versión de springdoc que declare compatibilidad con ella.
+- Con Java 25 puedes ver líneas `WARNING:` en consola al arrancar: son restricciones nuevas de Java 25 y no son errores.
+- Si más adelante dockerizas el API, usa imágenes `eclipse-temurin:25-jdk` (compilar) y `25-jre` (ejecutar).
+
+**4. Completar `build.gradle.kts`.** Abre el archivo que generó Initializr, **no borres nada de lo que trae** y deja el bloque `dependencies` así (las líneas de "Agrega tú" son las únicas que debes sumar; los nombres de las generadas pueden variar un poco según la versión de Boot):
+
+```kotlin
+dependencies {
+    // --- Las trae Spring Initializr (déjalas) ---
+    implementation("org.springframework.boot:spring-boot-starter-webflux")
+    implementation("org.springframework.boot:spring-boot-starter-validation")
+    implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
+    implementation("org.springframework.boot:spring-boot-starter-mail")
+    runtimeOnly("org.postgresql:postgresql")
+    runtimeOnly("org.postgresql:r2dbc-postgresql")   // si Initializr no la puso, agrégala
+    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("io.projectreactor:reactor-test")
+
+    // --- Agrega tú ---
+    implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1")   // Swagger UI (línea para Boot 4.2)
+    implementation("io.micrometer:context-propagation")                          // propaga X-Request-Id a los logs
+    testImplementation("com.tngtech.archunit:archunit-junit5:1.4.2")             // reglas de arquitectura (soporta Java 25)
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")                // solo si Gradle lo pide
+}
+```
+
+Si elegiste Groovy (`build.gradle`):
+
+```groovy
+dependencies {
+    // --- Las trae Spring Initializr (déjalas) ---
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
+    implementation 'org.springframework.boot:spring-boot-starter-mail'
+    runtimeOnly 'org.postgresql:postgresql'
+    runtimeOnly 'org.postgresql:r2dbc-postgresql'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'io.projectreactor:reactor-test'
+
+    // --- Agrega tú ---
+    implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1'
+    implementation 'io.micrometer:context-propagation'
+    testImplementation 'com.tngtech.archunit:archunit-junit5:1.4.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+```
+
+Después de guardar, en IntelliJ pulsa "Load Gradle Changes" (el elefante) o ejecuta `./gradlew build`. El resto del archivo (plugins, `java`, `repositories`, `tasks`) déjalo como lo generó Initializr.
+
+**5. Copiar el contrato:** pon `openapi.yaml` en `src/main/resources/static/openapi.yaml`.
+
+**6. Configurar `src/main/resources/application.yml`** (renombra el `application.properties` que genera Initializr):
+
+```yaml
+spring:
+  application:
+    name: finanzas-api
+  r2dbc:
+    url: r2dbc:postgresql://localhost:5432/finanzas
+    username: finanzas
+    password: finanzas
+
+springdoc:
+  swagger-ui:
+    url: /openapi.yaml        # muestra el contrato escrito a mano
+    path: /swagger-ui.html
+```
+
+Sobre las migraciones: como ya creaste las tablas con el script, **por ahora no uses Flyway**. Cuando quieras que Flyway las gestione, agrega el starter de Flyway, copia las migraciones `V1` a `V8` a `src/main/resources/db/migration` y configura `spring.flyway.url` (JDBC), `user`, `password`, `baseline-on-migrate: true` y `baseline-version: 8`. Así Flyway toma tu base como ya migrada hasta la V8 y aplica solo lo nuevo (`V9` en adelante).
+
+**7. Crear la estructura de carpetas.** Ejecuta el script en la **raíz del proyecto**: la carpeta donde están `build.gradle.kts`, `gradlew` y `src` (no dentro de `src`). El script crea solo `src/main/java/...` por su cuenta y se detiene con un mensaje si no encuentra `build.gradle(.kts)`.
+
+1. Copia `crear-estructura.sh` y `crear-estructura.ps1` a esa carpeta raíz.
+2. Abre una terminal en esa carpeta (en IntelliJ: pestaña Terminal; en Windows: clic derecho en la carpeta y "Abrir en Terminal").
+3. Ejecuta:
+
+```bash
+./crear-estructura.sh                       # Linux, macOS o Git Bash
+./crear-estructura.sh com.otro.paquete      # si tu paquete base no es com.finanzas
+```
+
+```powershell
+.\crear-estructura.ps1                      # Windows PowerShell
+.\crear-estructura.ps1 -Pkg com.otro.paquete
+# si PowerShell bloquea scripts:
+powershell -ExecutionPolicy Bypass -File .\crear-estructura.ps1
+```
+
+El paquete debe ser **el mismo en el que Initializr puso tu clase `FinanzasApiApplication`** (míralo en `src/main/java`). Crea los 109 paquetes de la sección G4, cada uno con un `package-info.java` que explica qué va ahí (así queda documentado en el código y git conserva las carpetas vacías). Puedes ejecutarlo más de una vez sin problema.
+
+**8. Arrancar:** `./gradlew bootRun` (Windows: `gradlew.bat bootRun`) y abre `http://localhost:8080/swagger-ui.html`. Verás los 101 endpoints. "Try it out" responderá 404 hasta que implementes cada uno.
+
+## G3. Arquitectura hexagonal explicada desde cero
+
+### G3.1 El problema que resuelve
+
+En la arquitectura típica por capas (controlador, servicio, repositorio) el servicio suele terminar mezclado con detalles técnicos: entidades con anotaciones de base de datos, reglas dentro del controlador, consultas SQL dentro del servicio. Con el tiempo, cambiar la base de datos, el framework o la forma de entrada (HTTP, un job, un mensaje) obliga a tocar el negocio, y probar el negocio exige levantar Spring y una base de datos.
+
+### G3.2 La idea en una frase
+
+**El negocio vive en el centro y no sabe nada del mundo exterior. Todo lo de afuera (HTTP, base de datos, correo, archivos) se conecta a través de puertos, y cada tecnología concreta es un adaptador intercambiable.**
+
+### G3.3 Una analogía
+
+Piensa en una laptop. La laptop define **puertos** (USB, HDMI, audio): son agujeros con una forma estándar. El mouse, el teclado, el pendrive o el monitor son **adaptadores**: dispositivos que encajan en esos puertos. Puedes cambiar de mouse sin abrir la laptop, y la laptop funciona igual si nadie conectó nada. En nuestro sistema, la laptop es el negocio (cuentas, movimientos, proyectos, metas); el puerto es una interfaz Java; el adaptador es la clase que usa HTTP, R2DBC o SMTP.
+
+### G3.4 Los cinco conceptos
+
+| Concepto | Qué es | Ejemplo en este proyecto |
+|---|---|---|
+| **Dominio** | Las entidades, los valores y las reglas del negocio. Java puro | `Money`, `Account`, `Transaction`, el cálculo del estado de un trabajo |
+| **Caso de uso** | Una cosa que la aplicación sabe hacer, de principio a fin | "Crear cuenta", "Registrar movimiento", "Pagar cuota" |
+| **Puerto de entrada** (`port.in`) | La interfaz que describe un caso de uso. Quien quiera usarlo (un controlador, un job) llama a esa interfaz | `CreateAccountUseCase` |
+| **Puerto de salida** (`port.out`) | La interfaz de lo que el negocio necesita del exterior, escrita con palabras del negocio | `AccountRepository`, `SendEmailPort` |
+| **Adaptador** | La clase que conecta un puerto con una tecnología real | `AccountController` (HTTP), `R2dbcAccountRepository` (base de datos), `SmtpEmailAdapter` (correo) |
+
+Los adaptadores de entrada **llaman** a la aplicación (los llaman desde fuera, por eso se llaman "driving"). Los adaptadores de salida son **llamados por** la aplicación (por eso "driven").
+
+### G3.5 El hexágono
+
+```
+   Mundo exterior                                                     Mundo exterior
+ ┌──────────────┐        ┌────────────────────────────┐          ┌──────────────────┐
+ │ Navegador /  │  HTTP  │  ADAPTADOR DE ENTRADA      │          │  ADAPTADOR DE    │
+ │ app / job    │ ─────► │  AccountController         │          │  SALIDA          │
+ └──────────────┘        └─────────────┬──────────────┘          │  R2dbcAccount    │
+                                       │ llama                    │  Repository      │
+                         ┌─────────────▼──────────────┐          └────────▲─────────┘
+                         │ PUERTO DE ENTRADA          │                   │ implementa
+                         │ CreateAccountUseCase       │          ┌────────┴─────────┐
+                         ├────────────────────────────┤          │ PUERTO DE SALIDA │
+                         │ CASO DE USO (service)      │ ───────► │ AccountRepository│
+                         │ CreateAccountService       │  usa     └──────────────────┘
+                         ├────────────────────────────┤
+                         │ DOMINIO                    │
+                         │ Account, Money, reglas     │
+                         └────────────────────────────┘
+```
+
+Los dos lados son simétricos: a la izquierda entra la petición; a la derecha el negocio pide lo que necesita (guardar, enviar un correo). El dominio y el caso de uso quedan en el medio sin saber quién los llama ni dónde guardan.
+
+### G3.6 La regla de dependencia (la única regla que importa)
+
+**Las dependencias de código apuntan siempre hacia adentro.** El dominio no importa nada de afuera; la aplicación solo importa dominio; los adaptadores importan aplicación y dominio, nunca al revés.
+
+| Capa | Puede importar | No puede importar |
+|---|---|---|
+| `domain` | Solo Java estándar y `shared.domain` | Spring, Reactor, `application`, `adapter` |
+| `application.port.in` y `port.out` | `domain`, `shared` | `adapter` |
+| `application.service` | `domain`, ambos puertos, `shared`; Reactor sí (`Mono`, `Flux`) | `adapter` |
+| `adapter.in.*` | `port.in`, `domain` (para tipos), `shared.web` | `adapter.out`, `application.service` |
+| `adapter.out.*` | `port.out`, `domain`, Spring, R2DBC, JavaMail | `adapter.in`, `application.service` |
+| `bootstrap` | Todo (es donde se cablea) | — |
+
+Esta regla se verifica con pruebas automáticas (ArchUnit): si alguien la rompe, el build falla.
+
+### G3.7 Por qué los puertos son interfaces: inversión de dependencias
+
+El servicio necesita guardar una cuenta. Si llamara directo a `R2dbcAccountRepository`, el negocio dependería de R2DBC. En cambio el servicio depende de `AccountRepository` (una interfaz que vive del lado del negocio) y **Spring inyecta en tiempo de ejecución** la implementación `R2dbcAccountRepository`. La flecha de código apunta hacia el negocio aunque en tiempo de ejecución el negocio termine usando la base de datos. Ese giro es la "inversión de dependencias" (la D de SOLID).
+
+Beneficio práctico: en las pruebas reemplazas `R2dbcAccountRepository` por una lista en memoria y pruebas todo el caso de uso en milisegundos, sin base de datos ni Spring.
+
+### G3.8 Los cuatro modelos y por qué no es duplicación
+
+Un mismo concepto aparece en cuatro formas, cada una pegada a su capa:
+
+| Forma | Vive en | Para qué |
+|---|---|---|
+| `AccountRequest` / `AccountResponse` (DTO) | `adapter.in.web.dto` | Lo que viaja en el JSON; lleva validaciones y puede cambiar sin tocar el negocio |
+| `CreateAccountCommand` | `port.in` | Lo que el caso de uso necesita para trabajar, sin detalles de HTTP |
+| `Account` (dominio) | `domain` | El concepto con sus reglas |
+| `AccountRow` | `adapter.out.persistence.row` | La forma de la fila en la tabla |
+
+Se convierten entre sí con mappers. Parece repetitivo al inicio, pero aísla los cambios: cambiar una columna toca solo `Row` y el mapper; cambiar el JSON toca solo el DTO. Regla práctica: si dos formas son idénticas y simples, puedes reutilizar una (por ejemplo, un `record` de dominio sin anotaciones como respuesta), y separarlas cuando empiecen a diferir.
+
+### G3.9 ¿Dónde va cada cosa?
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿Dónde valido que el campo no venga vacío? | En el DTO (Bean Validation) para el formato; en el **dominio** para las reglas de negocio ("el nombre no puede repetirse", "el monto debe ser mayor que cero") |
+| ¿Dónde calculo el saldo o el estado de un trabajo? | En el dominio, como funciones puras |
+| ¿Dónde va el SQL? | Solo en `adapter.out.persistence` |
+| ¿Dónde abro la transacción de base de datos? | En la capa de aplicación (un caso de uso = una transacción), con `TransactionalOperator` |
+| ¿Dónde compruebo el rol o el espacio del usuario? | En el borde (filtro que resuelve `X-Workspace-Id`) y de nuevo en el caso de uso si la regla es de negocio |
+| ¿Dónde convierto fechas con la zona horaria del espacio? | En el dominio o el caso de uso, con el `Clock` inyectado |
+| ¿Puede el dominio usar `@Entity` o anotaciones de Spring? | No. El dominio no tiene anotaciones de framework |
+| ¿Puede la capa `application` usar `@Service`? | Sí, es un detalle ligero y práctico; lo que no hace es importar clases de `adapter` |
+
+### G3.10 Errores comunes
+
+1. **Lógica de negocio en el controlador.** El controlador solo traduce HTTP a un `Command`, llama al caso de uso y traduce la respuesta.
+2. **Servicios anémicos:** el dominio solo tiene getters y toda la lógica está en el servicio. Mejor que las reglas vivan en el dominio (`Account.create` valida su propio nombre).
+3. **Un puerto por cada método CRUD "por si acaso".** Crea un puerto cuando un caso de uso lo necesita.
+4. **Adaptadores que se llaman entre sí** (un controlador usando un repositorio). Siempre pasan por el caso de uso.
+5. **Importar el `domain` de otro módulo.** Los módulos se hablan por su paquete `api` o por eventos.
+6. **Entidades con anotaciones de R2DBC en el dominio.** Para eso existe `Row`.
+
+### G3.11 Cuándo relajar la regla
+
+No todo necesita el ritual completo. El módulo `reports` es de solo lectura: no tiene dominio rico; su puerto de salida (`ReportQueryPort`) devuelve directamente los objetos de lectura armados con SQL. Los CRUD muy simples pueden tener un dominio mínimo. La disciplina que sí se mantiene siempre es la regla de dependencia y que el dominio no use Spring.
+
+### G3.12 Monolito modular + hexagonal
+
+Son dos ideas distintas que se combinan. El **monolito modular** divide el sistema en módulos (`identity`, `ledger`, `projects`...) que se despliegan juntos. La **hexagonal** organiza el interior de cada módulo. Cada módulo es su propio hexágono, y solo se tocan por su paquete `api` (o por eventos). Si un día un módulo crece, se puede extraer a un servicio porque ya tiene sus puertos definidos.
+
+## G4. Estructura completa de carpetas
+
+Todo cuelga de `src/main/java/com/finanzas/` (si tu paquete base es otro, el árbol es igual). El script `crear-estructura` crea los paquetes de las capas; las clases (`.java` del árbol) son los **nombres sugeridos**, que irás creando por fases.
+
+### G4.1 Árbol completo
+
+```
+src/main/java/com/finanzas/
+├── FinanzasApiApplication.java      clase main; vive en la raíz para que Spring encuentre todo
+├── bootstrap/                                  Cableado y configuración transversal: la única zona que conoce todo el sistema.
+│   ├── ClockConfig.java
+│   ├── SpringDomainEventPublisher.java
+│   ├── SecurityConfig.java
+│   ├── WebConfig.java
+│   └── OpenApiConfig.java
+├── shared/                                   
+│   ├── domain/                                 Dinero, ids y errores base (sin Spring)
+│   │   ├── Money.java
+│   │   ├── WorkspaceId.java
+│   │   ├── UserId.java
+│   │   ├── DateRange.java
+│   │   ├── DomainException.java
+│   │   ├── NotFoundException.java
+│   │   └── BusinessRuleException.java
+│   ├── application/                            Puertos compartidos
+│   │   ├── DomainEventPublisher.java
+│   │   └── CurrentUserPort.java
+│   └── web/                                    Errores, X-Request-Id, X-Workspace-Id
+│       ├── GlobalExceptionHandler.java
+│       ├── RequestIdContext.java
+│       ├── RequestIdFilter.java
+│       ├── AccessLogFilter.java
+│       ├── WorkspaceResolverFilter.java
+│       └── IdempotencyKeyResolver.java
+├── identity/                                   Usuarios, sesión, espacios (workspaces), roles, invitaciones y recuperación de contraseña
+│   ├── api/                                    Puerta pública del módulo
+│   │   ├── IdentityFacade.java
+│   │   └── WorkspaceAccess.java
+│   ├── domain/                                 Reglas de negocio (Java puro)
+│   │   ├── User.java
+│   │   ├── Workspace.java
+│   │   ├── Membership.java
+│   │   ├── Role.java
+│   │   ├── Invitation.java
+│   │   ├── PasswordResetToken.java
+│   │   ├── CardAccountingMode.java
+│   │   ├── WeekStart.java
+│   │   └── ModuleName.java
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   ├── RegisterUserUseCase.java
+│   │   │   │   ├── LoginUseCase.java
+│   │   │   │   ├── RefreshSessionUseCase.java
+│   │   │   │   ├── ForgotPasswordUseCase.java
+│   │   │   │   ├── ResetPasswordUseCase.java
+│   │   │   │   ├── ChangePasswordUseCase.java
+│   │   │   │   ├── CreateWorkspaceUseCase.java
+│   │   │   │   ├── UpdateWorkspaceSettingsUseCase.java
+│   │   │   │   ├── InviteMemberUseCase.java
+│   │   │   │   ├── AcceptInvitationUseCase.java
+│   │   │   │   └── ChangeMemberRoleUseCase.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       ├── UserRepository.java
+│   │   │       ├── WorkspaceRepository.java
+│   │   │       ├── MembershipRepository.java
+│   │   │       ├── InvitationRepository.java
+│   │   │       ├── RefreshTokenRepository.java
+│   │   │       ├── PasswordHasher.java
+│   │   │       ├── TokenIssuer.java
+│   │   │       └── SendEmailPort.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       ├── RegisterUserService.java
+│   │       ├── LoginService.java
+│   │       ├── CreateWorkspaceService.java
+│   │       ├── InviteMemberService.java
+│   │       └── AcceptInvitationService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   └── web/                            Controladores HTTP
+│       │       ├── AuthController.java
+│       │       ├── WorkspaceController.java
+│       │       ├── InvitationController.java
+│       │       ├── dto/                        Peticiones y respuestas JSON
+│       │       │   ├── RegisterRequest.java
+│       │       │   ├── LoginRequest.java
+│       │       │   ├── TokenResponse.java
+│       │       │   └── WorkspaceResponse.java
+│       │       └── mapper/                     DTO a Command, dominio a respuesta
+│       └── out/                              
+│           ├── persistence/                    Repositorios R2DBC
+│           │   ├── R2dbcUserRepository.java
+│           │   ├── R2dbcWorkspaceRepository.java
+│           │   ├── R2dbcMembershipRepository.java
+│           │   ├── row/                        Filas de tablas
+│           │   └── mapper/                     Fila a dominio y dominio a fila
+│           ├── mail/                           Envío de correo
+│           │   ├── SmtpEmailAdapter.java
+│           │   └── LoggingEmailAdapter.java
+│           └── security/                       Hash de contraseñas y JWT
+│               ├── Argon2PasswordHasher.java
+│               └── JwtTokenIssuer.java
+├── ledger/                                     Núcleo del dinero: cuentas, categorías, movimientos, tipos de cambio y estados de cuenta de tarjeta
+│   ├── api/                                    Puerta pública del módulo
+│   │   ├── LedgerFacade.java
+│   │   └── TransactionPostedEvent.java
+│   ├── domain/                                 Reglas de negocio (Java puro)
+│   │   ├── Account.java
+│   │   ├── AccountType.java
+│   │   ├── Category.java
+│   │   ├── CategoryKind.java
+│   │   ├── Transaction.java
+│   │   ├── TransactionType.java
+│   │   ├── TransactionStatus.java
+│   │   ├── ExchangeRate.java
+│   │   └── CardStatement.java
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   ├── CreateAccountUseCase.java
+│   │   │   │   ├── RegisterTransactionUseCase.java
+│   │   │   │   ├── ConfirmTransactionUseCase.java
+│   │   │   │   ├── UpdateTransactionUseCase.java
+│   │   │   │   ├── DeleteTransactionUseCase.java
+│   │   │   │   ├── ManageCategoriesUseCase.java
+│   │   │   │   ├── UpsertCardStatementUseCase.java
+│   │   │   │   └── GetAccountBalancesQuery.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       ├── AccountRepository.java
+│   │   │       ├── CategoryRepository.java
+│   │   │       ├── TransactionRepository.java
+│   │   │       ├── ExchangeRateRepository.java
+│   │   │       ├── CardStatementRepository.java
+│   │   │       └── BalanceQueryPort.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       ├── CreateAccountService.java
+│   │       ├── RegisterTransactionService.java
+│   │       ├── ConfirmTransactionService.java
+│   │       └── GetAccountBalancesService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   └── web/                            Controladores HTTP
+│       │       ├── AccountController.java
+│       │       ├── CategoryController.java
+│       │       ├── TransactionController.java
+│       │       ├── ExchangeRateController.java
+│       │       ├── dto/                        Peticiones y respuestas JSON
+│       │       │   ├── AccountRequest.java
+│       │       │   ├── AccountResponse.java
+│       │       │   ├── TransactionRequest.java
+│       │       │   ├── TransactionResponse.java
+│       │       │   └── TransactionPageResponse.java
+│       │       └── mapper/                     DTO a Command, dominio a respuesta
+│       └── out/                              
+│           └── persistence/                    Repositorios R2DBC
+│               ├── R2dbcAccountRepository.java
+│               ├── R2dbcTransactionRepository.java
+│               ├── R2dbcBalanceQuery.java
+│               ├── row/                        Filas de tablas
+│               └── mapper/                     Fila a dominio y dominio a fila
+├── recurring/                                  Gastos e ingresos recurrentes que se generan solos
+│   ├── api/                                    Puerta pública del módulo
+│   ├── domain/                                 Reglas de negocio (Java puro)
+│   │   ├── RecurringRule.java
+│   │   └── NextRunCalculator.java
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   ├── CreateRecurringRuleUseCase.java
+│   │   │   │   └── GenerateDueTransactionsUseCase.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       └── RecurringRuleRepository.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       └── GenerateDueTransactionsService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   ├── web/                            Controladores HTTP
+│       │   │   ├── RecurringRuleController.java
+│       │   │   ├── dto/                        Peticiones y respuestas JSON
+│       │   │   └── mapper/                     DTO a Command, dominio a respuesta
+│       │   └── job/                            Tareas programadas
+│       │       └── RecurringTransactionsJob.java
+│       └── out/                              
+│           └── persistence/                    Repositorios R2DBC
+│               ├── R2dbcRecurringRuleRepository.java
+│               ├── row/                        Filas de tablas
+│               └── mapper/                     Fila a dominio y dominio a fila
+├── installments/                               Compras en cuotas sobre tarjetas: cronograma estimado y pagos reales
+│   ├── api/                                    Puerta pública del módulo
+│   ├── domain/                                 Reglas de negocio (Java puro)
+│   │   ├── InstallmentPlan.java
+│   │   ├── Installment.java
+│   │   ├── ScheduleGenerator.java
+│   │   ├── InterestStrategy.java
+│   │   ├── NoInterest.java
+│   │   └── FixedRateInterest.java
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   ├── CreateInstallmentPlanUseCase.java
+│   │   │   │   └── PayInstallmentUseCase.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       └── InstallmentPlanRepository.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       ├── CreateInstallmentPlanService.java
+│   │       └── PayInstallmentService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   └── web/                            Controladores HTTP
+│       │       ├── InstallmentPlanController.java
+│       │       ├── dto/                        Peticiones y respuestas JSON
+│       │       └── mapper/                     DTO a Command, dominio a respuesta
+│       └── out/                              
+│           └── persistence/                    Repositorios R2DBC
+│               ├── R2dbcInstallmentPlanRepository.java
+│               ├── row/                        Filas de tablas
+│               └── mapper/                     Fila a dominio y dominio a fila
+├── projects/                                   Proyectos con áreas, trabajos, fechas y pagos (todo opcional salvo el nombre)
+│   ├── api/                                    Puerta pública del módulo
+│   ├── domain/                                 Reglas de negocio (Java puro)
+│   │   ├── Project.java
+│   │   ├── ProjectArea.java
+│   │   ├── ProjectItem.java
+│   │   ├── ProjectStatus.java
+│   │   ├── ItemStatus.java
+│   │   └── ProjectProgressCalculator.java
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   ├── CreateProjectUseCase.java
+│   │   │   │   ├── ManageAreasAndItemsUseCase.java
+│   │   │   │   ├── RegisterProjectPaymentUseCase.java
+│   │   │   │   ├── SchedulePaymentsUseCase.java
+│   │   │   │   └── GetProjectSummaryQuery.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       ├── ProjectRepository.java
+│   │   │       └── ProjectSummaryQueryPort.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       ├── CreateProjectService.java
+│   │       ├── RegisterProjectPaymentService.java
+│   │       └── GetProjectSummaryService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   └── web/                            Controladores HTTP
+│       │       ├── ProjectController.java
+│       │       ├── dto/                        Peticiones y respuestas JSON
+│       │       └── mapper/                     DTO a Command, dominio a respuesta
+│       └── out/                              
+│           └── persistence/                    Repositorios R2DBC
+│               ├── R2dbcProjectRepository.java
+│               ├── R2dbcProjectSummaryQuery.java
+│               ├── row/                        Filas de tablas
+│               └── mapper/                     Fila a dominio y dominio a fila
+├── savings/                                    Metas de ahorro: ficha, lugares, rubros, aportes, proyecciones y opciones por plazo
+│   ├── api/                                    Puerta pública del módulo
+│   ├── domain/                                 Reglas de negocio (Java puro)
+│   │   ├── SavingsGoal.java
+│   │   ├── GoalPlace.java
+│   │   ├── GoalItem.java
+│   │   ├── Contribution.java
+│   │   ├── GoalStatus.java
+│   │   ├── ProjectionStrategy.java
+│   │   ├── SimpleProjection.java
+│   │   ├── CompoundProjection.java
+│   │   └── TermOptionsCalculator.java
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   ├── CreateGoalUseCase.java
+│   │   │   │   ├── AddContributionUseCase.java
+│   │   │   │   ├── UpdateGoalProfileUseCase.java
+│   │   │   │   ├── UploadGoalCoverUseCase.java
+│   │   │   │   ├── GetGoalProgressQuery.java
+│   │   │   │   ├── ProjectGoalQuery.java
+│   │   │   │   └── GetTermOptionsQuery.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       ├── GoalRepository.java
+│   │   │       └── FileStoragePort.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       ├── CreateGoalService.java
+│   │       ├── AddContributionService.java
+│   │       └── GetGoalProgressService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   └── web/                            Controladores HTTP
+│       │       ├── SavingsController.java
+│       │       ├── dto/                        Peticiones y respuestas JSON
+│       │       └── mapper/                     DTO a Command, dominio a respuesta
+│       └── out/                              
+│           ├── persistence/                    Repositorios R2DBC
+│           │   ├── R2dbcGoalRepository.java
+│           │   ├── row/                        Filas de tablas
+│           │   └── mapper/                     Fila a dominio y dominio a fila
+│           └── storage/                        Archivos (fotos)
+│               ├── LocalFileStorage.java
+│               └── S3FileStorage.java
+├── reports/                                    Reportes de solo lectura (CQRS ligero: SQL directo, sin dominio rico)
+│   ├── api/                                    Puerta pública del módulo
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   ├── GetWeeklyReportQuery.java
+│   │   │   │   ├── GetMonthlyReportQuery.java
+│   │   │   │   ├── GetByCategoryQuery.java
+│   │   │   │   ├── GetNetSavingsQuery.java
+│   │   │   │   ├── GetCommitmentsQuery.java
+│   │   │   │   └── ExportCsvQuery.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       └── ReportQueryPort.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       ├── WeeklyReportService.java
+│   │       ├── MonthlyReportService.java
+│   │       └── CommitmentsReportService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   └── web/                            Controladores HTTP
+│       │       ├── ReportController.java
+│       │       ├── dto/                        Peticiones y respuestas JSON
+│       │       │   ├── WeeklyReportResponse.java
+│       │       │   ├── MonthlyReportResponse.java
+│       │       │   └── CategoryReportResponse.java
+│       │       └── mapper/                     DTO a Command, dominio a respuesta
+│       └── out/                              
+│           └── persistence/                    Repositorios R2DBC
+│               └── R2dbcReportQuery.java
+├── imports/                                    Importación de movimientos desde CSV o Excel (fase 7)
+│   ├── api/                                    Puerta pública del módulo
+│   ├── domain/                                 Reglas de negocio (Java puro)
+│   │   ├── ImportBatch.java
+│   │   ├── ImportRow.java
+│   │   ├── ImportStatus.java
+│   │   └── DuplicateDetector.java
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   ├── UploadImportUseCase.java
+│   │   │   │   ├── PreviewImportUseCase.java
+│   │   │   │   ├── ConfirmImportUseCase.java
+│   │   │   │   └── UndoImportUseCase.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       ├── ImportBatchRepository.java
+│   │   │       └── ImportParser.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       ├── PreviewImportService.java
+│   │       └── ConfirmImportService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   └── web/                            Controladores HTTP
+│       │       ├── ImportController.java
+│       │       ├── dto/                        Peticiones y respuestas JSON
+│       │       └── mapper/                     DTO a Command, dominio a respuesta
+│       └── out/                              
+│           ├── persistence/                    Repositorios R2DBC
+│           │   ├── R2dbcImportBatchRepository.java
+│           │   ├── row/                        Filas de tablas
+│           │   └── mapper/                     Fila a dominio y dominio a fila
+│           └── parser/                         Lectura de CSV
+│               └── CsvImportParser.java
+├── budgets/                                    Presupuestos por categoría (fase 7)
+│   ├── domain/                                 Reglas de negocio (Java puro)
+│   │   └── Budget.java
+│   ├── application/                          
+│   │   ├── port/                             
+│   │   │   ├── in/                             Casos de uso (interfaces)
+│   │   │   │   └── UpsertBudgetUseCase.java
+│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+│   │   │       └── BudgetRepository.java
+│   │   └── service/                            Implementa los casos de uso
+│   │       └── UpsertBudgetService.java
+│   └── adapter/                              
+│       ├── in/                               
+│       │   └── web/                            Controladores HTTP
+│       │       ├── BudgetController.java
+│       │       └── dto/                        Peticiones y respuestas JSON
+│       └── out/                              
+│           └── persistence/                    Repositorios R2DBC
+│               ├── R2dbcBudgetRepository.java
+│               └── row/                        Filas de tablas
+└── audit/                                      Historial de cambios del espacio (se alimenta de los eventos de los demás módulos)
+    ├── application/                          
+    │   ├── port/                             
+    │   │   ├── in/                             Casos de uso (interfaces)
+    │   │   │   ├── RecordAuditEntryUseCase.java
+    │   │   │   └── ListAuditQuery.java
+    │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
+    │   │       └── AuditRepository.java
+    │   └── service/                            Implementa los casos de uso
+    │       └── RecordAuditEntryService.java
+    └── adapter/                              
+        ├── in/                               
+        │   └── web/                            Controladores HTTP
+        │       ├── AuditController.java
+        │       └── dto/                        Peticiones y respuestas JSON
+        └── out/                              
+            └── persistence/                    Repositorios R2DBC
+                ├── R2dbcAuditRepository.java
+                └── row/                        Filas de tablas
+```
+
+### G4.2 Qué es cada carpeta
+
+| Carpeta (dentro de cada módulo) | Para qué sirve |
+|---|---|
+| `api` | Puerta pública del módulo: interfaces y eventos que **otros módulos** pueden usar. Todo lo demás es privado |
+| `domain` | El negocio: entidades, objetos de valor y reglas. Java puro, sin Spring, sin Reactor, sin base de datos |
+| `application/port/in` | Puertos de entrada: un interface por caso de uso. Los llaman los adaptadores de entrada |
+| `application/port/out` | Puertos de salida: lo que el negocio necesita del exterior (guardar, leer, enviar correo). Los implementan los adaptadores de salida |
+| `application/service` | Implementa los casos de uso: orquesta dominio y puertos de salida. No conoce HTTP ni SQL |
+| `adapter/in/web` | Controladores WebFlux que implementan el contrato `openapi.yaml` y llaman a un caso de uso |
+| `adapter/in/web/dto` | Peticiones y respuestas JSON, con validaciones |
+| `adapter/in/web/mapper` | DTO a `Command` y dominio a respuesta |
+| `adapter/in/job` | Tareas programadas (por ejemplo, generar los gastos recurrentes de cada día) |
+| `adapter/out/persistence` | Repositorios R2DBC que implementan los puertos de salida (aquí vive todo el SQL) |
+| `adapter/out/persistence/row` | Clases que reflejan filas de tablas. No son el dominio |
+| `adapter/out/persistence/mapper` | Fila a dominio y dominio a fila |
+| `adapter/out/mail` | Envío de correo: SMTP, o solo log en desarrollo |
+| `adapter/out/security` | Hash de contraseñas y emisión de JWT |
+| `adapter/out/storage` | Guardado de fotos (disco local o tipo S3) |
+| `adapter/out/parser` | Lectura de archivos de importación (CSV) |
+
+| Carpeta global | Para qué sirve |
+|---|---|
+| `shared/domain` | Kernel mínimo y sin Spring: `Money`, `WorkspaceId`, `DateRange`, errores base |
+| `shared/application` | Puertos que usan varios módulos (publicar eventos, conocer al usuario actual) |
+| `shared/web` | Manejo de errores (`ProblemDetail`), filtro de `X-Workspace-Id`, resolución de `Idempotency-Key` |
+| `bootstrap` | Cableado y configuración transversal: seguridad, CORS, reloj. Es la única zona que conoce todo el sistema |
+
+Más allá de `java/`:
+
+```
+src/main/resources/
+├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
+├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
+└── db/migration/                   migraciones Flyway V1..V8 (cuando uses Flyway)
+src/test/java/com/finanzas/
+├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
+├── shared/domain/                  pruebas de Money y del kernel
+└── <módulo>/…                      pruebas espejo de cada módulo (domain, service, adapters)
+```
+
+### G4.3 Módulos y qué resuelve cada uno
+
+| Módulo | Responsabilidad | Fase |
+|---|---|---|
+| `identity` | Usuarios, sesión, espacios, roles, invitaciones, contraseñas | 1 y 8 |
+| `ledger` | Cuentas, categorías, movimientos, tipos de cambio, estados de tarjeta. **Núcleo: no depende de ningún otro módulo** | 1 |
+| `recurring` | Gastos e ingresos recurrentes | 2 |
+| `installments` | Compras en cuotas | 3 |
+| `projects` | Proyectos, áreas, trabajos y pagos | 4 |
+| `savings` | Metas, ficha, aportes, proyecciones | 5 |
+| `reports` | Reportes de solo lectura | 1 y 6 |
+| `imports` | Importación CSV | 7 |
+| `budgets` | Presupuestos por categoría | 7 |
+| `audit` | Historial de cambios | 8 |
+
+Nota: `budgets` y `audit` son módulos nuevos respecto a la primera versión del diseño; cuando crees `ArchitectureTest`, inclúyelos en la lista de módulos.
+
+### G4.4 Cómo se hablan los módulos
+
+- **Llamada directa por el `api`:** el módulo A inyecta una interfaz del paquete `api` del módulo B (por ejemplo `projects` usa `LedgerFacade` para crear el movimiento de un pago). Es lo más simple.
+- **Eventos:** `ledger.api` publica `TransactionPostedEvent` mediante `DomainEventPublisher`; `audit` y otros módulos reaccionan sin que `ledger` los conozca.
+- **Nunca** se importa el `domain`, `application` ni `adapter` de otro módulo, y `ledger` no depende de ningún otro módulo.
+- En la base de datos, `transactions` tiene `project_id` con clave foránea (integridad), pero en el código `ledger` solo conoce un identificador `ProjectRef`.
+
+### G4.5 Nombres
+
+| Pieza | Convención | Ejemplo |
+|---|---|---|
+| Caso de uso (interfaz) | verbo + `UseCase`; consultas `...Query` | `CreateAccountUseCase`, `GetAccountBalancesQuery` |
+| Entrada del caso de uso | `...Command` (dentro de la interfaz) | `CreateAccountCommand` |
+| Implementación | nombre + `Service` | `CreateAccountService` |
+| Puerto de salida | sustantivo del negocio, `...Repository` o `...Port` | `AccountRepository`, `SendEmailPort` |
+| Adaptador de salida | tecnología + puerto | `R2dbcAccountRepository`, `SmtpEmailAdapter` |
+| Controlador | recurso + `Controller` | `AccountController` |
+| DTO | `...Request` / `...Response` | `AccountRequest` |
+| Fila | `...Row` | `AccountRow` |
+
+### G4.6 Tags del API y módulos: por qué no coinciden uno a uno
+
+El contrato tiene **14 tags** y el código tiene **10 módulos** de negocio (más `shared` y `bootstrap`, que son las 12 carpetas que ves). No coinciden uno a uno y está bien, porque responden a preguntas distintas:
+
+| | Pregunta que responde | Quién lo usa |
+|---|---|---|
+| **Tag** (OpenAPI) | ¿Qué recurso busco en la documentación? | Quien consume la API (frontend) |
+| **Módulo** (carpeta) | ¿Dónde viven las reglas de negocio de esto? | Quien mantiene el código |
+
+La relación es de **muchos tags a un módulo, nunca al revés**:
+
+| Módulo | Tags que reúne |
+|---|---|
+| `identity` | Auth, Workspaces (espacios, miembros e invitaciones) |
+| `ledger` | Accounts, Categories, Transactions, ExchangeRates |
+| `recurring` | Recurring |
+| `installments` | Installments |
+| `projects` | Projects |
+| `savings` | Savings |
+| `budgets` | Budgets |
+| `reports` | Reports |
+| `imports` | Imports |
+| `audit` | Audit |
+
+Reglas para mantenerlo ordenado:
+
+1. **Un tag pertenece a un solo módulo.** Ningún tag reparte sus endpoints entre dos carpetas. Cada tag declara su módulo en el contrato (`x-module`) y lo muestra en su descripción dentro de Swagger.
+2. **Varios tags pueden vivir en un módulo** cuando son recursos del mismo contexto: `Auth` y `Workspaces` son parte de identidad; cuentas, categorías, movimientos y tipos de cambio son el libro mayor (`ledger`).
+3. **Un controlador por recurso** dentro de `adapter/in/web` de su módulo (por ejemplo `AccountController` y `TransactionController` conviven en `ledger`).
+4. **Los endpoints que tocan dinero pertenecen al módulo dueño del recurso**, no a `ledger`: pagar un proyecto (`/projects/{id}/payments`), aportar a una meta (`/savings/goals/{id}/contributions`) o pagar una cuota viven en `projects`, `savings` e `installments`, y crean el movimiento llamando al `api` de `ledger`.
+5. **Al agregar un endpoint nuevo:** elige el tag por el recurso (qué buscaría el frontend) y el módulo por la regla de negocio (quién la mantiene).
+6. No conviene unir tags para igualar las carpetas (un tag "Ledger" tendría más de 30 operaciones y Swagger sería difícil de recorrer), ni partir módulos para igualar los tags (se perdería la cohesión del dominio).
+
+## G5. Recorrido de una petición y ejemplo guiado: "Crear cuenta"
+
+Es la forma más rápida de ver cómo encajan las piezas. Seguimos `POST /api/v1/accounts` de punta a punta. El código es **didáctico**: está pensado para entender el patrón, y puede necesitar ajustes menores al compilarlo.
+
+**El camino:** HTTP → `AccountController` (adapter.in.web) → `CreateAccountUseCase` (port.in) → `CreateAccountService` (service) → `Account` (domain) → `AccountRepository` (port.out) → `R2dbcAccountRepository` (adapter.out.persistence) → tabla `accounts`.
+
+**1. Dominio** (`ledger/domain/AccountType.java` y `Account.java`): las reglas del negocio, sin framework.
+
+```java
+public enum AccountType { CASH, BANK, SAVINGS, CREDIT_CARD }
+
+public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType type, Money openingBalance) {
+
+    public Account {
+        if (name == null || name.isBlank())
+            throw new BusinessRuleException("ACCOUNT_NAME_REQUIRED", "La cuenta necesita un nombre");
+        name = name.strip();
+        if (name.length() > 80)
+            throw new BusinessRuleException("ACCOUNT_NAME_TOO_LONG", "El nombre admite hasta 80 caracteres");
+    }
+
+    public static Account create(WorkspaceId workspaceId, String name, AccountType type, Money openingBalance) {
+        return new Account(UUID.randomUUID(), workspaceId, name, type, openingBalance);
+    }
+}
+```
+
+**2. Puerto de entrada** (`ledger/application/port/in/CreateAccountUseCase.java`): lo que la aplicación sabe hacer.
+
+```java
+public interface CreateAccountUseCase {
+    Mono<Account> create(CreateAccountCommand command);
+
+    record CreateAccountCommand(WorkspaceId workspaceId, String name, AccountType type,
+                                String currency, BigDecimal openingBalance) {}
+}
+```
+
+**3. Puerto de salida** (`ledger/application/port/out/AccountRepository.java`): lo que el negocio necesita, dicho con palabras del negocio.
+
+```java
+public interface AccountRepository {
+    Mono<Boolean> existsByName(WorkspaceId workspaceId, String name);
+    Mono<Account> save(Account account);
+}
+```
+
+**4. Caso de uso** (`ledger/application/service/CreateAccountService.java`): orquesta, no tiene SQL ni HTTP.
+
+```java
+@Service
+class CreateAccountService implements CreateAccountUseCase {
+
+    private final AccountRepository accounts;
+
+    CreateAccountService(AccountRepository accounts) { this.accounts = accounts; }
+
+    @Override
+    public Mono<Account> create(CreateAccountCommand c) {
+        return Mono.fromSupplier(() -> Account.create(c.workspaceId(), c.name(), c.type(),
+                        new Money(c.openingBalance() == null ? BigDecimal.ZERO : c.openingBalance(),
+                                  Currency.getInstance(c.currency()))))
+                .flatMap(account -> accounts.existsByName(account.workspaceId(), account.name())
+                        .flatMap(taken -> taken
+                                ? Mono.<Account>error(new BusinessRuleException("ACCOUNT_NAME_TAKEN",
+                                        "Ya existe una cuenta con ese nombre"))
+                                : accounts.save(account)));
+    }
+}
+```
+
+**5. Adaptador de entrada** (`ledger/adapter/in/web/AccountController.java` y `dto/`): traduce HTTP a `Command` y vuelta.
+
+```java
+@RestController
+@RequestMapping("/api/v1/accounts")
+class AccountController {
+
+    private final CreateAccountUseCase createAccount;
+
+    AccountController(CreateAccountUseCase createAccount) { this.createAccount = createAccount; }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    Mono<AccountResponse> create(@RequestHeader("X-Workspace-Id") UUID workspaceId,
+                                 @Valid @RequestBody AccountRequest body) {
+        return createAccount.create(new CreateAccountCommand(new WorkspaceId(workspaceId),
+                        body.name(), body.type(), body.currency(), body.openingBalance()))
+                .map(AccountResponse::from);
+    }
+}
+
+record AccountRequest(@NotBlank String name, @NotNull AccountType type,
+                      @NotBlank String currency, BigDecimal openingBalance) {}
+
+record AccountResponse(UUID id, String name, AccountType type, String currency, BigDecimal openingBalance) {
+    static AccountResponse from(Account a) {
+        return new AccountResponse(a.id(), a.name(), a.type(),
+                a.openingBalance().currency().getCurrencyCode(), a.openingBalance().amount());
+    }
+}
+```
+
+**6. Adaptador de salida** (`ledger/adapter/out/persistence/R2dbcAccountRepository.java`): aquí, y solo aquí, vive el SQL.
+
+```java
+@Repository
+class R2dbcAccountRepository implements AccountRepository {
+
+    private final DatabaseClient db;
+
+    R2dbcAccountRepository(DatabaseClient db) { this.db = db; }
+
+    @Override
+    public Mono<Boolean> existsByName(WorkspaceId ws, String name) {
+        return db.sql("SELECT 1 FROM accounts WHERE workspace_id = :ws AND lower(name) = lower(:name) AND deleted_at IS NULL")
+                .bind("ws", ws.value()).bind("name", name)
+                .fetch().first().hasElement();
+    }
+
+    @Override
+    public Mono<Account> save(Account a) {
+        return db.sql("INSERT INTO accounts (id, workspace_id, name, type, currency, opening_balance) "
+                        + "VALUES (:id, :ws, :name, :type, :cur, :ob)")
+                .bind("id", a.id()).bind("ws", a.workspaceId().value()).bind("name", a.name())
+                .bind("type", a.type().name()).bind("cur", a.openingBalance().currency().getCurrencyCode())
+                .bind("ob", a.openingBalance().amount())
+                .fetch().rowsUpdated().thenReturn(a);
+    }
+}
+```
+
+Fíjate en lo que **no** pasó: el dominio no importó Spring; el servicio no vio una sola línea de SQL; el controlador no tomó ninguna decisión de negocio. Si mañana la cuenta se crea también desde un job o desde una importación, reutilizas `CreateAccountUseCase` sin copiar nada.
+
+**Ejercicio sugerido:** implementa el siguiente caso de uso por tu cuenta, `RegisterTransactionUseCase`, siguiendo el mismo recorrido: primero las reglas en `Transaction` (monto mayor que cero, transferencia a otra cuenta, categoría obligatoria en ingresos y egresos), luego `Command`, puertos, servicio, controlador y repositorio.
+
+## G6. Cómo se prueba cada capa
+
+| Capa | Cómo | Necesita Spring o BD |
+|---|---|---|
+| `domain` | Pruebas unitarias directas | No |
+| `application.service` | El servicio con repositorios **en memoria** (fakes) y `StepVerifier` | No |
+| `adapter.out.persistence` | Contra PostgreSQL real (Testcontainers) | Sí |
+| `adapter.in.web` | `WebTestClient` con el caso de uso simulado | Parcial |
+| Arquitectura | ArchUnit | No |
+
+```java
+// domain: sin Spring ni base de datos
+class AccountTest {
+    @Test
+    void rechaza_nombre_vacio() {
+        assertThatThrownBy(() -> Account.create(new WorkspaceId(UUID.randomUUID()), "  ",
+                AccountType.CASH, Money.zero(Currency.getInstance("PEN"))))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+}
+
+// servicio con un repositorio en memoria
+class InMemoryAccountRepository implements AccountRepository {
+    private final List<Account> saved = new ArrayList<>();
+    public Mono<Boolean> existsByName(WorkspaceId ws, String name) {
+        return Mono.just(saved.stream().anyMatch(a -> a.workspaceId().equals(ws) && a.name().equalsIgnoreCase(name)));
+    }
+    public Mono<Account> save(Account a) { saved.add(a); return Mono.just(a); }
+}
+
+class CreateAccountServiceTest {
+    private final CreateAccountService service = new CreateAccountService(new InMemoryAccountRepository());
+    private final WorkspaceId ws = new WorkspaceId(UUID.randomUUID());
+
+    @Test
+    void no_permite_dos_cuentas_con_el_mismo_nombre() {
+        var cmd = new CreateAccountCommand(ws, "Mi efectivo", AccountType.CASH, "PEN", BigDecimal.ZERO);
+        StepVerifier.create(service.create(cmd).then(service.create(cmd)))
+                .expectError(BusinessRuleException.class).verify();
+    }
+}
+```
+
+Las reglas de arquitectura (el dominio no usa Spring, la aplicación no conoce adaptadores, un módulo solo usa el `api` de otro) están en la sección 11.8. Agrega `src/test/resources/archunit.properties` con `archRule.failOnEmptyShould=false` mientras haya módulos vacíos.
+
+## G7. Preguntas frecuentes
+
+**¿Es demasiado para una app personal?** Es más estructura de la necesaria al inicio, y es una decisión consciente: el objetivo incluye aprender y que el sistema crezca sin volverse inmanejable. Relaja donde sobra (módulo `reports`, CRUD triviales), pero conserva la regla de dependencia.
+
+**¿Dónde pongo las anotaciones `@Transactional` o el `TransactionalOperator`?** En la capa de aplicación (el servicio): un caso de uso, una transacción.
+
+**¿El caso de uso devuelve el dominio o un DTO?** Devuelve dominio (o un objeto de lectura para consultas). El controlador lo convierte a DTO. Así el mismo caso de uso sirve a HTTP, a un job o a otro módulo.
+
+**¿Y las consultas de lectura complejas (reportes)?** Usan un puerto de consulta (`ReportQueryPort`) cuyo adaptador ejecuta SQL directo y devuelve objetos de lectura; no pasan por el dominio rico.
+
+**¿Qué pasa con la seguridad (JWT, roles)?** El filtro y la configuración viven en `bootstrap` y `shared.web`; el hash de contraseñas y la emisión de tokens son adaptadores de salida de `identity`; la regla "solo el dueño puede invitar" es una regla de negocio del caso de uso.
+
+**¿Cuándo agrego un puerto nuevo?** Cuando el caso de uso necesita algo del exterior que aún no tiene (otra tabla, un servicio externo). Primero escribe el puerto con el lenguaje del negocio; después el adaptador.
+
+## G8. Trazabilidad: `X-Request-Id`, logs y auditoría
+
+**Objetivo:** que cualquier error se pueda reconstruir de punta a punta. Cada petición lleva un identificador (UUID) que aparece en **todo** lo que ocurre por ella: la cabecera de la respuesta, el cuerpo de los errores, cada línea de log (trace, debug, info, warn o error) y el registro de auditoría. Con ese UUID buscas y ves la historia completa.
+
+Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
+
+### G8.1 Reglas
+
+| Regla | Detalle |
+|---|---|
+| Entrada | El cliente envía `X-Request-Id` (UUID). El frontend genera uno por petición (`crypto.randomUUID()`) |
+| Si falta o es inválido | El servidor genera uno. Solo se acepta un UUID válido: así nadie puede inyectar texto raro en los logs |
+| Salida | **Siempre** se devuelve en la cabecera `X-Request-Id` de la respuesta, también en errores 401, 403, 404 y 500 |
+| Errores | El `ProblemDetail` incluye `requestId`; el frontend lo muestra como "código de soporte" |
+| Logs | Todas las líneas de esa petición llevan el id (vía MDC) |
+| Auditoría | `audit_log.request_id` (columna agregada a la base) une cada cambio con sus logs |
+| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 101 endpoints y como cabecera en todas las respuestas |
+
+### G8.2 Piezas (carpeta `shared/web` y `bootstrap`)
+
+| Clase | Qué hace |
+|---|---|
+| `RequestIdFilter` (`WebFilter`, orden más alto) | Lee o genera el id, lo guarda en el `exchange`, lo pone en la cabecera de respuesta y lo escribe en el contexto de Reactor. Corre antes que la seguridad para que incluso un 401 lleve el id |
+| `RequestIdContext` (`shared/web`) | Constantes del id y `installMdcPropagation()`: registra el id en el MDC y activa la propagación automática de contexto de Reactor (el MDC es por hilo y WebFlux cambia de hilo). Se llama desde `main` antes de arrancar Spring |
+| `AccessLogFilter` | Una línea INFO por petición al terminar: método, ruta sin query, estado, duración, usuario y espacio |
+| `GlobalExceptionHandler` | Agrega `requestId` a cada `ProblemDetail`; los errores inesperados responden 500 genérico (sin trazas) con el id |
+
+```java
+@Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
+class RequestIdFilter implements WebFilter {
+
+    static final String HEADER = "X-Request-Id";
+    static final String KEY = "requestId";
+
+    @Override
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        String incoming = exchange.getRequest().getHeaders().getFirst(HEADER);
+        String requestId = isUuid(incoming) ? incoming : UUID.randomUUID().toString();
+        exchange.getAttributes().put(KEY, requestId);
+        exchange.getResponse().getHeaders().set(HEADER, requestId);
+        return chain.filter(exchange).contextWrite(ctx -> ctx.put(KEY, requestId));
+    }
+
+    private static boolean isUuid(String v) {
+        if (v == null || v.length() != 36) return false;
+        try { UUID.fromString(v); return true; } catch (IllegalArgumentException e) { return false; }
+    }
+}
+```
+
+```java
+// En FinanzasApiApplication.main, antes de SpringApplication.run(...):
+ContextRegistry.getInstance().registerThreadLocalAccessor("requestId",
+        () -> MDC.get("requestId"), v -> MDC.put("requestId", v), () -> MDC.remove("requestId"));
+Hooks.enableAutomaticContextPropagation();
+```
+
+Requiere la dependencia `io.micrometer:context-propagation` (ya está en el bloque de Gradle de la sección G2). El código es didáctico: verifica en el primer arranque que el id aparece en los logs de los servicios y repositorios, no solo en el filtro.
+
+### G8.3 Formato de log
+
+En `application.yml`:
+
+```yaml
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-sin-id}]"
+```
+
+Resultado:
+
+```
+2026-12-06T10:15:00.123Z  INFO [7f3b2c10-1234-4567-8901-abcdef123456] 4821 --- [ctor-http-nio-3] c.f.l.a.service.RegisterTransactionService : Movimiento registrado id=9a1c... tipo=EXPENSE workspace=5d02...
+2026-12-06T10:15:00.131Z  INFO [7f3b2c10-1234-4567-8901-abcdef123456] 4821 --- [ctor-http-nio-3] c.f.shared.web.AccessLogFilter            : POST /api/v1/transactions -> 201 en 38 ms user=3e77... ws=5d02...
+```
+
+Depurar un error es: copiar el `requestId` del mensaje de error del frontend y buscarlo, por ejemplo `grep 7f3b2c10-1234-4567-8901-abcdef123456 app.log`. Más adelante, con logs en JSON y un agregador (Loki, ELK), el mismo campo es un filtro.
+
+### G8.4 Qué registrar y qué nunca
+
+| Nivel | Qué | Ejemplo |
+|---|---|---|
+| `ERROR` | Fallos inesperados (5xx) con la excepción completa y el `requestId` | Error al guardar en la base |
+| `WARN` | Reglas de negocio incumplidas repetidas, intentos sospechosos, 401 y 403 | Login fallido, espacio ajeno |
+| `INFO` | La línea de acceso y los hechos de negocio importantes | Movimiento registrado, invitación enviada, login correcto |
+| `DEBUG` | Detalle para depurar: parámetros ya resumidos, decisiones del caso de uso, SQL | Apagado por defecto |
+| `TRACE` | Muy detallado y puntual | Casi nunca |
+
+Datos útiles en cada línea de negocio: `requestId`, `userId`, `workspaceId`, nombre del caso de uso, identificadores de lo creado y resultado.
+
+**Nunca registrar:** contraseñas, tokens (JWT, refresh, invitación, recuperación), la cabecera `Authorization`, cuerpos completos de peticiones, ni correos completos (enmascararlos). El `requestId` es seguro de mostrar al usuario; los datos de arriba no.
+
+**Más adelante:** si el sistema llegara a distribuirse, se puede sumar el estándar W3C `traceparent` (Micrometer Tracing y OpenTelemetry); `X-Request-Id` se mantiene como código de soporte para el usuario.
+
+### G8.5 JWT global
+
+La autenticación es **global por defecto**: la configuración de seguridad exige un JWT válido en todas las rutas y solo declara públicas las necesarias. Ese es el comportamiento seguro: si olvidas protegerlas, quedan protegidas.
+
+```java
+http.authorizeExchange(ex -> ex
+        .pathMatchers(HttpMethod.POST,
+                "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
+                "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
+                "/api/v1/invitations/preview", "/api/v1/invitations/decline").permitAll()
+        .pathMatchers("/actuator/health", "/swagger-ui.html", "/swagger-ui/**",
+                "/openapi.yaml", "/v3/api-docs/**", "/webjars/**").permitAll()
+        .anyExchange().authenticated());
+```
+
+Se agrega en la fase 1 junto con `spring-boot-starter-security` y la validación del JWT. Después del JWT, el filtro de espacio resuelve `X-Workspace-Id` contra las membresías y cada caso de uso valida el rol.
+
+## G9. Tokens de invitación y de recuperación: siempre en el cuerpo
+
+**Decisión:** los tokens nunca viajan en la ruta ni en la query. `POST /invitations/preview`, `/invitations/accept` y `/invitations/decline` reciben `{ "token": "..." }` en el cuerpo; `/auth/reset-password` ya lo hacía.
+
+**Por qué:** las URL quedan en los logs de acceso, en proxies, en el historial del navegador y en la cabecera `Referer`; el cuerpo no. Es la misma razón por la que el `Authorization` va en cabecera.
+
+**El enlace del correo (o de WhatsApp)** lleva el token en el **fragmento**: `https://app/invitations#token=XYZ`. El navegador no envía el fragmento al servidor, así que tampoco aparece en logs. El frontend lo lee, lo manda en el cuerpo de la petición y limpia la URL con `history.replaceState`. Además se sirve con `Referrer-Policy: no-referrer`.
+
+**Qué más protege la invitación** (capas, ninguna depende de la ruta):
+
+| Capa | Detalle |
+|---|---|
+| Token aleatorio y largo | Mínimo 256 bits de aleatoriedad |
+| Guardado como hash | En la base solo se guarda el hash (`token_hash`) |
+| Un solo uso y caducidad | Vence a los 7 días; se invalida al aceptarse o al revocarse |
+| **Atado al correo invitado** | Aceptar exige sesión con el **mismo correo** de la invitación (si no, 403). Quien intercepte el token no puede usarlo sin ser dueño de esa cuenta |
+| Respuestas genéricas | Token inexistente, vencido o revocado responden igual (404) |
+| Límite de intentos | Rate limiting en `preview`, `accept` y recuperación de contraseña |
+
+## G10. Plan de implementación por pasos
+
+Cada paso es **una rama, varios commits pequeños y un merge a `main`** cuando el build y las pruebas pasan. Se implementa siguiendo el contrato `openapi.yaml`, de modo que al terminar cada paso los endpoints correspondientes funcionan con "Try it out" en Swagger. El orden respeta las dependencias: cada módulo solo necesita lo que ya existe.
+
+| Paso | Módulo | Alcance | Endpoints | Se puede probar |
+|---|---|---|---|---|
+| **0** | `shared`, `bootstrap` | Fundación: kernel compartido (`Money`, ids, errores), `X-Request-Id`, log de acceso, `ProblemDetail`, ArchUnit, configuración completa | ninguno | Cabecera `X-Request-Id`, logs con el id, pruebas verdes |
+| **1** | `identity` (Auth) | Registro, login, refresh con rotación, logout, recuperar y cambiar contraseña, `/me`. Seguridad **global** con JWT (`SecurityConfig`), hash de contraseñas, puerto `SendEmailPort` con adaptador de log | 8 | Registrarte, entrar, autorizar en Swagger y llamar a `/me` |
+| **2** | `identity` (Workspaces) | Espacios, ajustes, miembros y roles, invitaciones (correo, WhatsApp, enlace), filtro de `X-Workspace-Id` y chequeo de rol, adaptador SMTP | 14 | Crear un segundo espacio, invitar y aceptar con otro usuario |
+| **3** | `ledger` (A) | Cuentas, estados de cuenta de tarjeta, categorías (con las categorías iniciales al crear un espacio) | 8 + 4 | Crear cuentas y categorías propias |
+| **4** | `ledger` (B) | Movimientos (alta, edición, borrado lógico, confirmar `PLANNED`), idempotencia, monedas y tipo de cambio, saldos por cuenta, eventos de dominio | 6 + 2 | Registrar un gasto, ver el saldo, reintentar con la misma `Idempotency-Key` |
+| **5** | `reports` (A) | Reporte semanal y mensual respetando el criterio de tarjetas | 2 | Datos de las pantallas Resumen y Semana |
+| **6** | `recurring` | Reglas recurrentes y el job diario idempotente | 4 | Una regla genera su movimiento del mes |
+| **7** | `installments` | Planes de cuotas, cronograma (la última absorbe el resto), pago de cuota | 5 | Crear 3,400 en 6 cuotas y pagar una |
+| **8** | `projects` | Proyectos, áreas, trabajos, pagos y pagos programados, resumen con estados derivados | 14 | Pago de proyecto que aparece también como movimiento |
+| **9** | `savings` | Metas, ficha, lugares, rubros, aportes, progreso, proyección y opciones por plazo, foto (`FileStoragePort`) | 21 | Simulador y opciones por plazo |
+| **10** | `reports` (B) | Por categoría, ahorro neto, compromisos, compras con tarjeta por categoría, exportar CSV | 5 | Pantalla Reportes |
+| **11** | `budgets`, `imports` | Presupuestos por categoría; importación CSV con previsualización y deshacer | 3 + 4 | Importar un CSV |
+| **12** | `audit` | Historial de cambios alimentado por eventos, con `request_id` | 1 | Listar el historial y buscar un `requestId` |
+
+**Estado:** paso 0 hecho y subido al repositorio; paso 1 entregado (ver G11), pendiente de tu verificación; siguiente: paso 2.
+
+**Definición de terminado de cada paso:**
+
+1. Reglas de negocio en el dominio con pruebas unitarias (sin Spring ni base de datos).
+2. Casos de uso probados con repositorios en memoria y `StepVerifier`.
+3. Adaptadores de persistencia probados contra PostgreSQL real (agregar Testcontainers cuando llegue el primer repositorio).
+4. Controladores fieles al contrato (mismas rutas, campos, códigos de estado y errores); los errores de negocio usan los `code` del catálogo (sección 8 de `02-API.md`).
+5. `./gradlew test` en verde, incluido `ArchitectureTest`.
+6. Los logs de cada caso de uso llevan el `requestId`; nada sensible en los logs.
+7. Documento `03-BACK.md` actualizado (estado y decisiones) y commit con mensaje convencional.
+
+**Cómo trabajar cada paso:** crear la rama (`feat/paso-1-auth`), hacer commits pequeños (`feat(identity): registro de usuario`, `test(identity): ...`), abrir el merge a `main` al terminar. Al cerrar un paso, cuéntame el resultado (o pega el error) y entrego el siguiente listo para copiar al repo.
+
+## G11. Paso 1 implementado: autenticación
+
+**Estado:** entregado en el paquete `paso-1-autenticacion.zip`. Cubre los 8 endpoints del tag Auth del contrato (`register`, `login`, `refresh`, `logout`, `forgot-password`, `reset-password`, `change-password`, `me`) y la seguridad global con JWT. Lo que no existe todavía (pasos siguientes): espacios, miembros e invitaciones (paso 2), el filtro de `X-Workspace-Id` y las categorías iniciales del espacio (pasos 2 y 3).
+
+### G11.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Token de acceso | JWT **HS256** de vida corta (15 min): `sub` = id del usuario, `email`, `iss` = `finanzas-api`, `iat`, `exp`, `jti`. Se emite con `NimbusJwtEncoder` y se valida con `NimbusReactiveJwtDecoder` (emisor y vencimiento) |
+| Refresh token | Opaco, aleatorio de 256 bits (Base64 URL). En la base solo se guarda su **SHA-256**. Dura 30 días. **Rota**: cada uso lo anula y entrega uno nuevo (`replaced_by`) |
+| Reutilización | Si un refresh token ya rotado vuelve a presentarse, se considera copiado y se **anulan todas las sesiones** del usuario |
+| Contraseñas | `DelegatingPasswordEncoder` (hoy bcrypt; el hash guarda su prefijo y se puede migrar a otro algoritmo). De 8 caracteres a 72 bytes. El cálculo corre en `boundedElastic` para no frenar el hilo reactivo |
+| Inicio de sesión | Respuesta idéntica si el correo no existe o la contraseña es incorrecta, y se compara contra un hash de relleno para que tarde lo mismo. Tras 5 fallos seguidos (por correo) bloquea 15 minutos (429). El contador es **en memoria**: sirve para una instancia |
+| Recuperación | `forgot-password` responde siempre 202. El enlace (`{frontend}/reset-password#token=…`) vale 1 hora y se usa una vez; el token va en el cuerpo de `reset-password`. Al restablecer o cambiar la contraseña se anulan todos los refresh tokens |
+| Registro | En una sola transacción: usuario, espacio propio «Mis finanzas» (moneda y zona del body, o `PEN` y `America/Lima` por defecto) y membresía `OWNER`; abre sesión |
+| Correo | Puerto `SendEmailPort`. Con `app.mail.enabled=false` (por defecto) `LoggingEmailAdapter` escribe el correo en el log (`[CORREO SIMULADO]`, con el enlace); con `true`, `SmtpEmailAdapter` envía por SMTP. **Nunca dejar `false` en producción** |
+| Seguridad global | `SecurityConfig`: todo exige JWT salvo 7 rutas públicas POST (`register`, `login`, `refresh`, `forgot-password`, `reset-password`, `invitations/preview`, `invitations/decline`) y las de salud y Swagger. Sin estado (sin sesión ni CSRF). Los 401 y 403 salen como `problem+json` con `requestId` |
+| Transacciones | Puerto `TransactionRunner` (en `shared.application`) con adaptador `R2dbcTransactionRunner` en `bootstrap` |
+
+### G11.2 Clases (módulo `identity`)
+
+| Capa | Clases |
+|---|---|
+| `domain` | `User`, `Workspace`, `Membership`, `RefreshToken`, `PasswordResetToken`, `EmailAddress` (normaliza), `PasswordPolicy`, enums `Role`, `WeekStart`, `CardAccountingMode`, `ModuleName` |
+| `application/port/in` | `RegisterUserUseCase`, `LoginUseCase`, `RefreshSessionUseCase`, `LogoutUseCase`, `ForgotPasswordUseCase`, `ResetPasswordUseCase`, `ChangePasswordUseCase`, `GetCurrentUserQuery`, `AuthSession`, `UserView` |
+| `application/port/out` | `UserRepository`, `WorkspaceRepository`, `MembershipRepository`, `RefreshTokenRepository`, `PasswordResetTokenRepository`, `PasswordHasher`, `TokenIssuer`, `OpaqueTokens`, `SendEmailPort`, `LoginAttemptTracker` |
+| `application/service` | Un servicio por caso de uso y `SessionIssuer` (abre sesión: access + refresh) |
+| `adapter/in/web` | `AuthController`, DTOs y `AuthWebMapper` |
+| `adapter/out/persistence` | `R2dbcUserRepository`, `R2dbcWorkspaceRepository`, `R2dbcMembershipRepository`, `R2dbcRefreshTokenRepository`, `R2dbcPasswordResetTokenRepository` |
+| `adapter/out/security` | `DelegatingPasswordHasher`, `SecureRandomOpaqueTokens`, `JwtTokenIssuer`, `InMemoryLoginAttemptTracker` |
+| `adapter/out/mail` | `LoggingEmailAdapter`, `SmtpEmailAdapter` |
+
+En `shared` se agregaron `ValidationException` (400), `TooManyRequestsException` (429), `Masks` (enmascara correos en logs), `TransactionRunner` y `ProblemJsonWriter`; `GlobalExceptionHandler` maneja los dos errores nuevos.
+
+### G11.3 Configuración (`application.yaml`, prefijo `app.identity`)
+
+`jwt-secret` (variable `JWT_SECRET`, mínimo 32 bytes; el valor de desarrollo avisa en el log), `jwt-issuer`, `access-token-ttl` (15m), `refresh-token-ttl` (30d), `reset-token-ttl` (1h), `default-base-currency`, `default-timezone`, `max-login-attempts` (5), `lock-duration` (15m), `frontend-url`. Correo: `app.mail.enabled` (`MAIL_ENABLED`) y `app.mail.from`.
+
+### G11.4 Pendiente de este módulo
+
+Límite de pedidos en `forgot-password` y `reset-password`; contador de intentos compartido si hay más de una instancia; HTML en los correos; verificación de correo; revocación de access tokens (hoy vencen solos en 15 min).
+
+# PARTE II · Referencia
+
+(Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
 
 ## 3. Arquitectura
 
@@ -550,9 +1715,9 @@ El `workspace_id` y la estructura de roles existen desde la fase 1 aunque las in
 
 ## 16. Próximos pasos (fase 1)
 
-1. Seguridad: registro, login, JWT con refresh rotativo, recuperación de contraseña, cambio de contraseña (puerto `SendEmailPort` con adaptadores SMTP y de log).
+1. Seguridad: registro, login, JWT con refresh rotativo, recuperación y cambio de contraseña (puerto `SendEmailPort` con adaptadores SMTP y de log).
 2. Espacios: crear, ajustes, cambio de espacio, resolución de `X-Workspace-Id` contra membresías, roles.
-3. `ledger`: cuentas, categorías (con categorías iniciales al crear un espacio), transacciones con monedas y tipo de cambio, idempotencia.
+3. `ledger`: cuentas (ejemplo guiado G5), categorías (con categorías iniciales al crear un espacio), movimientos con monedas y tipo de cambio, idempotencia.
 4. Reportes mínimos: Resumen mensual, Semana, saldos por cuenta.
 5. Para cada endpoint: caso de uso en `port.in`, puertos en `port.out`, dominio con pruebas, adaptador web contra el contrato y repositorio R2DBC (siempre con `WorkspaceId`); pruebas de adaptadores con Testcontainers (agregar la dependencia entonces).
 6. Primer build de Gradle: confirmar dependencias y corregir lo que haga falta.
