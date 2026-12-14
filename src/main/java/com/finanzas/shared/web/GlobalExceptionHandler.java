@@ -4,7 +4,9 @@ import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UnauthorizedException;
+import com.finanzas.shared.domain.ValidationException;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -57,6 +59,21 @@ class GlobalExceptionHandler {
     ProblemDetail unauthorized(UnauthorizedException e, ServerWebExchange exchange) {
         logWith(exchange, () -> log.warn("No autenticado [{}]: {}", e.code(), e.getMessage()));
         return problem(HttpStatus.UNAUTHORIZED, "No autenticado", e.getMessage(), e.code(), exchange);
+    }
+
+    @ExceptionHandler(ValidationException.class)
+    ProblemDetail domainValidation(ValidationException e, ServerWebExchange exchange) {
+        logWith(exchange, () -> log.info("Validación fallida en {}: {}", e.field(), e.getMessage()));
+        ProblemDetail p = problem(HttpStatus.BAD_REQUEST, "Solicitud inválida", e.getMessage(), e.code(), exchange);
+        p.setProperty("errors", List.of(Map.of("field", e.field(), "message", e.getMessage())));
+        return p;
+    }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    ProblemDetail tooManyRequests(TooManyRequestsException e, ServerWebExchange exchange) {
+        logWith(exchange, () -> log.warn("Demasiados intentos [{}]", e.code()));
+        exchange.getResponse().getHeaders().set("Retry-After", String.valueOf(e.retryAfterSeconds()));
+        return problem(HttpStatus.TOO_MANY_REQUESTS, "Demasiados intentos", e.getMessage(), e.code(), exchange);
     }
 
     @ExceptionHandler(WebExchangeBindException.class)
