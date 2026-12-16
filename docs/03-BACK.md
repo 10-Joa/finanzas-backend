@@ -72,22 +72,22 @@ No agregues todavía Lombok (usamos `record`), Spring Security (entra en la fase
 
 ```kotlin
 dependencies {
-    // --- Las trae Spring Initializr (déjalas) ---
-    implementation("org.springframework.boot:spring-boot-starter-webflux")
-    implementation("org.springframework.boot:spring-boot-starter-validation")
-    implementation("org.springframework.boot:spring-boot-starter-actuator")
-    implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
-    implementation("org.springframework.boot:spring-boot-starter-mail")
-    runtimeOnly("org.postgresql:postgresql")
-    runtimeOnly("org.postgresql:r2dbc-postgresql")   // si Initializr no la puso, agrégala
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
-    testImplementation("io.projectreactor:reactor-test")
+  // --- Las trae Spring Initializr (déjalas) ---
+  implementation("org.springframework.boot:spring-boot-starter-webflux")
+  implementation("org.springframework.boot:spring-boot-starter-validation")
+  implementation("org.springframework.boot:spring-boot-starter-actuator")
+  implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
+  implementation("org.springframework.boot:spring-boot-starter-mail")
+  runtimeOnly("org.postgresql:postgresql")
+  runtimeOnly("org.postgresql:r2dbc-postgresql")   // si Initializr no la puso, agrégala
+  testImplementation("org.springframework.boot:spring-boot-starter-test")
+  testImplementation("io.projectreactor:reactor-test")
 
-    // --- Agrega tú ---
-    implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1")   // Swagger UI (línea para Boot 4.2)
-    implementation("io.micrometer:context-propagation")                          // propaga X-Request-Id a los logs
-    testImplementation("com.tngtech.archunit:archunit-junit5:1.4.2")             // reglas de arquitectura (soporta Java 25)
-    testRuntimeOnly("org.junit.platform:junit-platform-launcher")                // solo si Gradle lo pide
+  // --- Agrega tú ---
+  implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1")   // Swagger UI (línea para Boot 4.2)
+  implementation("io.micrometer:context-propagation")                          // propaga X-Request-Id a los logs
+  testImplementation("com.tngtech.archunit:archunit-junit5:1.4.2")             // reglas de arquitectura (soporta Java 25)
+  testRuntimeOnly("org.junit.platform:junit-platform-launcher")                // solo si Gradle lo pide
 }
 ```
 
@@ -95,22 +95,22 @@ Si elegiste Groovy (`build.gradle`):
 
 ```groovy
 dependencies {
-    // --- Las trae Spring Initializr (déjalas) ---
-    implementation 'org.springframework.boot:spring-boot-starter-webflux'
-    implementation 'org.springframework.boot:spring-boot-starter-validation'
-    implementation 'org.springframework.boot:spring-boot-starter-actuator'
-    implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
-    implementation 'org.springframework.boot:spring-boot-starter-mail'
-    runtimeOnly 'org.postgresql:postgresql'
-    runtimeOnly 'org.postgresql:r2dbc-postgresql'
-    testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    testImplementation 'io.projectreactor:reactor-test'
+  // --- Las trae Spring Initializr (déjalas) ---
+  implementation 'org.springframework.boot:spring-boot-starter-webflux'
+  implementation 'org.springframework.boot:spring-boot-starter-validation'
+  implementation 'org.springframework.boot:spring-boot-starter-actuator'
+  implementation 'org.springframework.boot:spring-boot-starter-data-r2dbc'
+  implementation 'org.springframework.boot:spring-boot-starter-mail'
+  runtimeOnly 'org.postgresql:postgresql'
+  runtimeOnly 'org.postgresql:r2dbc-postgresql'
+  testImplementation 'org.springframework.boot:spring-boot-starter-test'
+  testImplementation 'io.projectreactor:reactor-test'
 
-    // --- Agrega tú ---
-    implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1'
-    implementation 'io.micrometer:context-propagation'
-    testImplementation 'com.tngtech.archunit:archunit-junit5:1.4.2'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+  // --- Agrega tú ---
+  implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1'
+  implementation 'io.micrometer:context-propagation'
+  testImplementation 'com.tngtech.archunit:archunit-junit5:1.4.2'
+  testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 ```
 
@@ -795,17 +795,17 @@ public enum AccountType { CASH, BANK, SAVINGS, CREDIT_CARD }
 
 public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType type, Money openingBalance) {
 
-    public Account {
-        if (name == null || name.isBlank())
-            throw new BusinessRuleException("ACCOUNT_NAME_REQUIRED", "La cuenta necesita un nombre");
-        name = name.strip();
-        if (name.length() > 80)
-            throw new BusinessRuleException("ACCOUNT_NAME_TOO_LONG", "El nombre admite hasta 80 caracteres");
-    }
+  public Account {
+    if (name == null || name.isBlank())
+      throw new BusinessRuleException("ACCOUNT_NAME_REQUIRED", "La cuenta necesita un nombre");
+    name = name.strip();
+    if (name.length() > 80)
+      throw new BusinessRuleException("ACCOUNT_NAME_TOO_LONG", "El nombre admite hasta 80 caracteres");
+  }
 
-    public static Account create(WorkspaceId workspaceId, String name, AccountType type, Money openingBalance) {
-        return new Account(UUID.randomUUID(), workspaceId, name, type, openingBalance);
-    }
+  public static Account create(WorkspaceId workspaceId, String name, AccountType type, Money openingBalance) {
+    return new Account(UUID.randomUUID(), workspaceId, name, type, openingBalance);
+  }
 }
 ```
 
@@ -813,10 +813,10 @@ public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType
 
 ```java
 public interface CreateAccountUseCase {
-    Mono<Account> create(CreateAccountCommand command);
+  Mono<Account> create(CreateAccountCommand command);
 
-    record CreateAccountCommand(WorkspaceId workspaceId, String name, AccountType type,
-                                String currency, BigDecimal openingBalance) {}
+  record CreateAccountCommand(WorkspaceId workspaceId, String name, AccountType type,
+                              String currency, BigDecimal openingBalance) {}
 }
 ```
 
@@ -824,8 +824,8 @@ public interface CreateAccountUseCase {
 
 ```java
 public interface AccountRepository {
-    Mono<Boolean> existsByName(WorkspaceId workspaceId, String name);
-    Mono<Account> save(Account account);
+  Mono<Boolean> existsByName(WorkspaceId workspaceId, String name);
+  Mono<Account> save(Account account);
 }
 ```
 
@@ -835,21 +835,21 @@ public interface AccountRepository {
 @Service
 class CreateAccountService implements CreateAccountUseCase {
 
-    private final AccountRepository accounts;
+  private final AccountRepository accounts;
 
-    CreateAccountService(AccountRepository accounts) { this.accounts = accounts; }
+  CreateAccountService(AccountRepository accounts) { this.accounts = accounts; }
 
-    @Override
-    public Mono<Account> create(CreateAccountCommand c) {
-        return Mono.fromSupplier(() -> Account.create(c.workspaceId(), c.name(), c.type(),
-                        new Money(c.openingBalance() == null ? BigDecimal.ZERO : c.openingBalance(),
-                                  Currency.getInstance(c.currency()))))
-                .flatMap(account -> accounts.existsByName(account.workspaceId(), account.name())
-                        .flatMap(taken -> taken
-                                ? Mono.<Account>error(new BusinessRuleException("ACCOUNT_NAME_TAKEN",
-                                        "Ya existe una cuenta con ese nombre"))
-                                : accounts.save(account)));
-    }
+  @Override
+  public Mono<Account> create(CreateAccountCommand c) {
+    return Mono.fromSupplier(() -> Account.create(c.workspaceId(), c.name(), c.type(),
+                    new Money(c.openingBalance() == null ? BigDecimal.ZERO : c.openingBalance(),
+                            Currency.getInstance(c.currency()))))
+            .flatMap(account -> accounts.existsByName(account.workspaceId(), account.name())
+                    .flatMap(taken -> taken
+                            ? Mono.<Account>error(new BusinessRuleException("ACCOUNT_NAME_TAKEN",
+                            "Ya existe una cuenta con ese nombre"))
+                            : accounts.save(account)));
+  }
 }
 ```
 
@@ -860,28 +860,28 @@ class CreateAccountService implements CreateAccountUseCase {
 @RequestMapping("/api/v1/accounts")
 class AccountController {
 
-    private final CreateAccountUseCase createAccount;
+  private final CreateAccountUseCase createAccount;
 
-    AccountController(CreateAccountUseCase createAccount) { this.createAccount = createAccount; }
+  AccountController(CreateAccountUseCase createAccount) { this.createAccount = createAccount; }
 
-    @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    Mono<AccountResponse> create(@RequestHeader("X-Workspace-Id") UUID workspaceId,
-                                 @Valid @RequestBody AccountRequest body) {
-        return createAccount.create(new CreateAccountCommand(new WorkspaceId(workspaceId),
-                        body.name(), body.type(), body.currency(), body.openingBalance()))
-                .map(AccountResponse::from);
-    }
+  @PostMapping
+  @ResponseStatus(HttpStatus.CREATED)
+  Mono<AccountResponse> create(@RequestHeader("X-Workspace-Id") UUID workspaceId,
+                               @Valid @RequestBody AccountRequest body) {
+    return createAccount.create(new CreateAccountCommand(new WorkspaceId(workspaceId),
+                    body.name(), body.type(), body.currency(), body.openingBalance()))
+            .map(AccountResponse::from);
+  }
 }
 
 record AccountRequest(@NotBlank String name, @NotNull AccountType type,
                       @NotBlank String currency, BigDecimal openingBalance) {}
 
 record AccountResponse(UUID id, String name, AccountType type, String currency, BigDecimal openingBalance) {
-    static AccountResponse from(Account a) {
-        return new AccountResponse(a.id(), a.name(), a.type(),
-                a.openingBalance().currency().getCurrencyCode(), a.openingBalance().amount());
-    }
+  static AccountResponse from(Account a) {
+    return new AccountResponse(a.id(), a.name(), a.type(),
+            a.openingBalance().currency().getCurrencyCode(), a.openingBalance().amount());
+  }
 }
 ```
 
@@ -891,26 +891,26 @@ record AccountResponse(UUID id, String name, AccountType type, String currency, 
 @Repository
 class R2dbcAccountRepository implements AccountRepository {
 
-    private final DatabaseClient db;
+  private final DatabaseClient db;
 
-    R2dbcAccountRepository(DatabaseClient db) { this.db = db; }
+  R2dbcAccountRepository(DatabaseClient db) { this.db = db; }
 
-    @Override
-    public Mono<Boolean> existsByName(WorkspaceId ws, String name) {
-        return db.sql("SELECT 1 FROM accounts WHERE workspace_id = :ws AND lower(name) = lower(:name) AND deleted_at IS NULL")
-                .bind("ws", ws.value()).bind("name", name)
-                .fetch().first().hasElement();
-    }
+  @Override
+  public Mono<Boolean> existsByName(WorkspaceId ws, String name) {
+    return db.sql("SELECT 1 FROM accounts WHERE workspace_id = :ws AND lower(name) = lower(:name) AND deleted_at IS NULL")
+            .bind("ws", ws.value()).bind("name", name)
+            .fetch().first().hasElement();
+  }
 
-    @Override
-    public Mono<Account> save(Account a) {
-        return db.sql("INSERT INTO accounts (id, workspace_id, name, type, currency, opening_balance) "
-                        + "VALUES (:id, :ws, :name, :type, :cur, :ob)")
-                .bind("id", a.id()).bind("ws", a.workspaceId().value()).bind("name", a.name())
-                .bind("type", a.type().name()).bind("cur", a.openingBalance().currency().getCurrencyCode())
-                .bind("ob", a.openingBalance().amount())
-                .fetch().rowsUpdated().thenReturn(a);
-    }
+  @Override
+  public Mono<Account> save(Account a) {
+    return db.sql("INSERT INTO accounts (id, workspace_id, name, type, currency, opening_balance) "
+                    + "VALUES (:id, :ws, :name, :type, :cur, :ob)")
+            .bind("id", a.id()).bind("ws", a.workspaceId().value()).bind("name", a.name())
+            .bind("type", a.type().name()).bind("cur", a.openingBalance().currency().getCurrencyCode())
+            .bind("ob", a.openingBalance().amount())
+            .fetch().rowsUpdated().thenReturn(a);
+  }
 }
 ```
 
@@ -931,33 +931,33 @@ Fíjate en lo que **no** pasó: el dominio no importó Spring; el servicio no vi
 ```java
 // domain: sin Spring ni base de datos
 class AccountTest {
-    @Test
-    void rechaza_nombre_vacio() {
-        assertThatThrownBy(() -> Account.create(new WorkspaceId(UUID.randomUUID()), "  ",
-                AccountType.CASH, Money.zero(Currency.getInstance("PEN"))))
-                .isInstanceOf(BusinessRuleException.class);
-    }
+  @Test
+  void rechaza_nombre_vacio() {
+    assertThatThrownBy(() -> Account.create(new WorkspaceId(UUID.randomUUID()), "  ",
+            AccountType.CASH, Money.zero(Currency.getInstance("PEN"))))
+            .isInstanceOf(BusinessRuleException.class);
+  }
 }
 
 // servicio con un repositorio en memoria
 class InMemoryAccountRepository implements AccountRepository {
-    private final List<Account> saved = new ArrayList<>();
-    public Mono<Boolean> existsByName(WorkspaceId ws, String name) {
-        return Mono.just(saved.stream().anyMatch(a -> a.workspaceId().equals(ws) && a.name().equalsIgnoreCase(name)));
-    }
-    public Mono<Account> save(Account a) { saved.add(a); return Mono.just(a); }
+  private final List<Account> saved = new ArrayList<>();
+  public Mono<Boolean> existsByName(WorkspaceId ws, String name) {
+    return Mono.just(saved.stream().anyMatch(a -> a.workspaceId().equals(ws) && a.name().equalsIgnoreCase(name)));
+  }
+  public Mono<Account> save(Account a) { saved.add(a); return Mono.just(a); }
 }
 
 class CreateAccountServiceTest {
-    private final CreateAccountService service = new CreateAccountService(new InMemoryAccountRepository());
-    private final WorkspaceId ws = new WorkspaceId(UUID.randomUUID());
+  private final CreateAccountService service = new CreateAccountService(new InMemoryAccountRepository());
+  private final WorkspaceId ws = new WorkspaceId(UUID.randomUUID());
 
-    @Test
-    void no_permite_dos_cuentas_con_el_mismo_nombre() {
-        var cmd = new CreateAccountCommand(ws, "Mi efectivo", AccountType.CASH, "PEN", BigDecimal.ZERO);
-        StepVerifier.create(service.create(cmd).then(service.create(cmd)))
-                .expectError(BusinessRuleException.class).verify();
-    }
+  @Test
+  void no_permite_dos_cuentas_con_el_mismo_nombre() {
+    var cmd = new CreateAccountCommand(ws, "Mi efectivo", AccountType.CASH, "PEN", BigDecimal.ZERO);
+    StepVerifier.create(service.create(cmd).then(service.create(cmd)))
+            .expectError(BusinessRuleException.class).verify();
+  }
 }
 ```
 
@@ -1009,30 +1009,30 @@ Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class RequestIdFilter implements WebFilter {
 
-    static final String HEADER = "X-Request-Id";
-    static final String KEY = "requestId";
+  static final String HEADER = "X-Request-Id";
+  static final String KEY = "requestId";
 
-    @Override
-    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        String incoming = exchange.getRequest().getHeaders().getFirst(HEADER);
-        String requestId = isUuid(incoming) ? incoming : UUID.randomUUID().toString();
-        exchange.getAttributes().put(KEY, requestId);
-        exchange.getResponse().getHeaders().set(HEADER, requestId);
-        return chain.filter(exchange).contextWrite(ctx -> ctx.put(KEY, requestId));
-    }
+  @Override
+  public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+    String incoming = exchange.getRequest().getHeaders().getFirst(HEADER);
+    String requestId = isUuid(incoming) ? incoming : UUID.randomUUID().toString();
+    exchange.getAttributes().put(KEY, requestId);
+    exchange.getResponse().getHeaders().set(HEADER, requestId);
+    return chain.filter(exchange).contextWrite(ctx -> ctx.put(KEY, requestId));
+  }
 
-    private static boolean isUuid(String v) {
-        if (v == null || v.length() != 36) return false;
-        try { UUID.fromString(v); return true; } catch (IllegalArgumentException e) { return false; }
-    }
+  private static boolean isUuid(String v) {
+    if (v == null || v.length() != 36) return false;
+    try { UUID.fromString(v); return true; } catch (IllegalArgumentException e) { return false; }
+  }
 }
 ```
 
 ```java
 // En FinanzasApiApplication.main, antes de SpringApplication.run(...):
 ContextRegistry.getInstance().registerThreadLocalAccessor("requestId",
-        () -> MDC.get("requestId"), v -> MDC.put("requestId", v), () -> MDC.remove("requestId"));
-Hooks.enableAutomaticContextPropagation();
+                                                                  () -> MDC.get("requestId"), v -> MDC.put("requestId", v), () -> MDC.remove("requestId"));
+        Hooks.enableAutomaticContextPropagation();
 ```
 
 Requiere la dependencia `io.micrometer:context-propagation` (ya está en el bloque de Gradle de la sección G2). El código es didáctico: verifica en el primer arranque que el id aparece en los logs de los servicios y repositorios, no solo en el filtro.
@@ -1080,10 +1080,10 @@ La autenticación es **global por defecto**: la configuración de seguridad exig
 http.authorizeExchange(ex -> ex
         .pathMatchers(HttpMethod.POST,
                 "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
-                "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
-                "/api/v1/invitations/preview", "/api/v1/invitations/decline").permitAll()
+                        "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
+                        "/api/v1/invitations/preview", "/api/v1/invitations/decline").permitAll()
         .pathMatchers("/actuator/health", "/swagger-ui.html", "/swagger-ui/**",
-                "/openapi.yaml", "/v3/api-docs/**", "/webjars/**").permitAll()
+                              "/openapi.yaml", "/v3/api-docs/**", "/webjars/**").permitAll()
         .anyExchange().authenticated());
 ```
 
@@ -1201,6 +1201,13 @@ Límite de pedidos en `forgot-password` y `reset-password`; contador de intentos
 **Qué es SHA-256 aquí y qué no.** El refresh token y el token de recuperación se guardan como **hash SHA-256** solo para buscarlos sin guardar el token en claro; no es la firma del JWT. La firma del JWT es **RS256** (RSA con SHA-256).
 
 **Por qué la revocación consulta la base.** Un JWT es sin estado: una vez emitido, solo su vencimiento lo invalida. Para anularlo antes hay que guardar algún estado; se eligió ligar cada access token a su sesión (el refresh token) y comprobarla por clave primaria en cada petición.
+
+### G11.6 Cómo se comportan las sesiones
+
+- **Registrarse e iniciar sesión crean una sesión nueva** (un refresh token nuevo). Cada sesión es independiente: una persona puede tener varias a la vez (celular, laptop), cada una con su access token y su refresh token. Renovar o cerrar una sesión solo afecta a esa; cambiar o restablecer la contraseña cierra **todas**.
+- **Tras registrarse, la persona ya está dentro:** la respuesta trae los tokens y el `user`, así que el frontend entra a la app **sin pasar por el login**. `GET /me` se usa al **abrir la app** con tokens guardados (recargar el usuario) y cuando se necesita refrescar el perfil.
+- **Iniciar sesión estando ya con una sesión abierta** en el mismo navegador abre una segunda sesión. El frontend debe llamar a `POST /auth/logout` con el refresh token anterior (anula esa sesión y su access token) y guardar los nuevos. Si no lo hace, la sesión anterior queda viva: su access token vence solo a los 15 minutos y su refresh token a los 30 días o al cerrarla.
+- **Futuro (paso 13):** listar las sesiones activas, «cerrar sesión en otros dispositivos» y limitar su cantidad (por ejemplo 5, anulando la más antigua).
 
 # PARTE II · Referencia
 
@@ -1573,32 +1580,32 @@ La lógica vive en el dominio, no en servicios anémicos ni en controladores. Ej
 ```java
 // application/port/in
 public interface RegisterTransactionUseCase {
-    Mono<TransactionId> register(RegisterTransactionCommand command);
+  Mono<TransactionId> register(RegisterTransactionCommand command);
 }
 
 // application/port/out
 public interface SaveTransactionPort {
-    Mono<Transaction> save(Transaction transaction);
+  Mono<Transaction> save(Transaction transaction);
 }
 public interface LoadAccountPort {
-    Mono<Account> load(WorkspaceId workspaceId, AccountId accountId);
+  Mono<Account> load(WorkspaceId workspaceId, AccountId accountId);
 }
 
 // application/service
 // la transacción se aplica con TransactionalOperator al cablear el servicio (bootstrap)
 class RegisterTransactionService implements RegisterTransactionUseCase {
-    private final LoadAccountPort accounts;
-    private final SaveTransactionPort transactions;
-    private final DomainEventPublisher events;
-    private final Clock clock;
+  private final LoadAccountPort accounts;
+  private final SaveTransactionPort transactions;
+  private final DomainEventPublisher events;
+  private final Clock clock;
 
-    public Mono<TransactionId> register(RegisterTransactionCommand c) {
-        return accounts.load(c.workspaceId(), c.accountId())
+  public Mono<TransactionId> register(RegisterTransactionCommand c) {
+    return accounts.load(c.workspaceId(), c.accountId())
             .map(account -> Transaction.expense(c.workspaceId(), account, c.money(), c.date(), clock))
             .flatMap(transactions::save)
             .doOnNext(t -> events.publish(new TransactionPosted(t.id())))
             .map(Transaction::id);
-    }
+  }
 }
 ```
 
@@ -1644,14 +1651,14 @@ Reglas de arquitectura verificadas en CI, por ejemplo:
 ```java
 @ArchTest
 static final ArchRule domain_is_pure =
-    noClasses().that().resideInAPackage("..domain..")
-        .should().dependOnClassesThat().resideInAnyPackage(
-            "..application..", "..adapter..", "org.springframework..", "reactor..");
+        noClasses().that().resideInAPackage("..domain..")
+                .should().dependOnClassesThat().resideInAnyPackage(
+                        "..application..", "..adapter..", "org.springframework..", "reactor..");
 
 @ArchTest
 static final ArchRule application_does_not_know_adapters =
-    noClasses().that().resideInAPackage("..application..")
-        .should().dependOnClassesThat().resideInAPackage("..adapter..");
+        noClasses().that().resideInAPackage("..application..")
+                .should().dependOnClassesThat().resideInAPackage("..adapter..");
 ```
 
 Y otra que impide que un módulo use el `domain` o `adapter` de otro. Meta de calidad: el dominio con cobertura alta y con pruebas que verifican comportamiento, no solo líneas.
