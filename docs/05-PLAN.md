@@ -19,7 +19,7 @@ Plantilla de mensaje:
 |---|---|---|
 | 0 | Fundación: kernel compartido, `X-Request-Id`, errores `problem+json`, ArchUnit, configuración | **Hecho y en el repositorio** |
 | 1 | Autenticación: registro, login, refresh con rotación, logout, recuperación y cambio de contraseña, `/me`, seguridad global con JWT | **Hecho; probado con Postman** |
-| 1b | JWT con **RS256** (RSA 2048) y **access tokens revocables** (ligados a la sesión) | **Entregado; pendiente de tu verificación** |
+| 1b | JWT con **RS256** (RSA 2048) y **access tokens revocables** (ligados a la sesión) | **Hecho; verificado (pruebas en verde y Postman)** |
 | 2 | Espacios, miembros e invitaciones (identity · Workspaces) | Pendiente |
 | 3 | Cuentas, estados de tarjeta y categorías (ledger A) | Pendiente |
 | 4 | Movimientos, tipos de cambio y saldos (ledger B) | Pendiente |
@@ -734,6 +734,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 - **Operación:** logs en JSON, métricas con Micrometer, `Dockerfile` y `docker-compose` con el API, backups programados y prueba de restauración, despliegue con HTTPS
 - **Rendimiento:** revisar con `EXPLAIN` los reportes y los listados; caché corta de la comprobación de sesión si hace falta
 - **Huecos del contrato por cerrar:** servir la foto de la meta, mapeo de columnas de la importación, **restaurar movimientos** de la papelera, abandonar un espacio (que un miembro se salga)
+- **Sesiones:** listar las sesiones activas, «cerrar sesión en otros dispositivos» y limitar su cantidad (por ejemplo 5, anulando la más antigua)
 - **Limpieza:** job que purga lo borrado lógicamente tras un tiempo definido
 
 **Piezas a crear:**
@@ -771,6 +772,8 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 | F8 · Reportes | Reportes (web y móvil) y exportación CSV | paso 5, 10 |
 | F9 · Presupuestos, importación y auditoría | Presupuestos por categoría, importación CSV (subir, previsualizar, confirmar, deshacer) e historial | paso 11, 12 |
 | F10 · Pulido | Estados vacíos, modo oscuro, accesibilidad (WCAG 2.2 AA), PWA instalable con modo sin conexión, pruebas de componentes y E2E (Playwright en móvil y escritorio), rendimiento y despliegue | paso 13 |
+
+**Flujo de sesión del front:** al registrarse la persona ya queda con sesión (la respuesta trae tokens y `user`) y entra a la app sin pasar por el login; al abrir la app con tokens guardados se llama a `GET /me` y `GET /workspaces`; si se inicia sesión estando ya con una sesión abierta, primero `POST /auth/logout` con el refresh token anterior para no dejar sesiones huérfanas; cada dispositivo tiene su propia sesión.
 
 **Notas técnicas del front:** `openapi.yaml` es la fuente de tipos y clientes (se regenera cuando cambia el contrato); el espacio activo se guarda en el estado y viaja en `X-Workspace-Id`; la interfaz oculta acciones según el rol, pero el backend siempre vuelve a validar; el registro rápido funciona sin conexión con una cola local y `Idempotency-Key` por movimiento; accesibilidad y responsive se revisan en cada pantalla (móvil primero).
 
