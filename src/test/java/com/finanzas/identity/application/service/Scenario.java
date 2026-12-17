@@ -1,0 +1,71 @@
+package com.finanzas.identity.application.service;
+
+import com.finanzas.identity.application.port.in.CreateWorkspaceUseCase.CreateWorkspaceCommand;
+import com.finanzas.identity.domain.EmailAddress;
+import com.finanzas.identity.domain.Membership;
+import com.finanzas.identity.domain.Role;
+import com.finanzas.identity.domain.User;
+import com.finanzas.identity.domain.Workspace;
+import com.finanzas.identity.support.InMemoryInvitationRepository;
+import com.finanzas.identity.support.InMemoryMembershipRepository;
+import com.finanzas.identity.support.InMemoryUserRepository;
+import com.finanzas.identity.support.InMemoryWorkspaceRepository;
+import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEmailPort;
+import com.finanzas.identity.support.RecordingEventPublisher;
+import com.finanzas.identity.support.SequentialOpaqueTokens;
+import com.finanzas.identity.support.TestClock;
+import com.finanzas.identity.support.TestProperties;
+
+/** Cablea en memoria todo lo necesario para probar los casos de uso de espacios, miembros e invitaciones. */
+class Scenario {
+
+    final TestClock clock = new TestClock();
+    final InMemoryUserRepository users = new InMemoryUserRepository();
+    final InMemoryMembershipRepository memberships = new InMemoryMembershipRepository(users);
+    final InMemoryWorkspaceRepository workspaces = new InMemoryWorkspaceRepository(memberships);
+    final InMemoryInvitationRepository invitations = new InMemoryInvitationRepository();
+    final SequentialOpaqueTokens tokens = new SequentialOpaqueTokens();
+    final RecordingEmailPort emails = new RecordingEmailPort();
+    final RecordingEventPublisher events = new RecordingEventPublisher();
+    final PassThroughTransactionRunner tx = new PassThroughTransactionRunner();
+
+    final WorkspaceAccessService access = new WorkspaceAccessService(memberships);
+    final InvitationLookup lookup = new InvitationLookup(invitations, workspaces, users, tokens, clock);
+
+    final CreateWorkspaceService createWorkspace = new CreateWorkspaceService(workspaces, memberships, tx, events, clock);
+    final UpdateWorkspaceSettingsService updateSettings = new UpdateWorkspaceSettingsService(access, workspaces, tx);
+    final ListWorkspacesService listWorkspaces = new ListWorkspacesService(workspaces);
+    final GetWorkspaceService getWorkspace = new GetWorkspaceService(access, workspaces);
+    final ManageMembersService members = new ManageMembersService(access, memberships, tx);
+    final InviteMemberService invite = invite(emails);
+    final ManageInvitationsService manageInvitations = new ManageInvitationsService(access, invitations, tx, clock);
+    final PreviewInvitationService preview = new PreviewInvitationService(lookup);
+    final AcceptInvitationService accept = new AcceptInvitationService(lookup, users, memberships, invitations, workspaces, tx, clock);
+    final DeclineInvitationService decline = new DeclineInvitationService(lookup, invitations, tx, clock);
+    final ListMyInvitationsService myInvitations = new ListMyInvitationsService(users, invitations, memberships, lookup, clock);
+
+    InviteMemberService invite(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {
+        return new InviteMemberService(access, memberships, invitations, workspaces, users, tokens, emailPort, tx,
+                TestProperties.defaults(), clock);
+    }
+
+    User user(String name, String email) {
+        return users.save(User.register(new EmailAddress(email), "h", name)).block();
+    }
+
+    /** Crea un espacio con el caso de uso real: la persona queda como dueña. */
+    Workspace ownedWorkspace(User owner, String name) {
+        return createWorkspace.create(owner.id(),
+                new CreateWorkspaceCommand(name, "PEN", "America/Lima", null, null, null)).block().workspace();
+    }
+
+    void join(Workspace workspace, User user, Role role) {
+        memberships.save(new Membership(user.id(), workspace.id(), role)).block();
+    }
+
+    /** El token en claro sale del enlace que devuelve la invitación (a la base solo llega su hash). */
+    static String tokenOf(String link) {
+        return link.substring(link.indexOf("#token=") + "#token=".length());
+    }
+}
