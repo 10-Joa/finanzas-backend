@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.finanzas.identity.application.port.in.AuthSession;
 import com.finanzas.identity.application.port.in.RegisterUserUseCase.RegisterUserCommand;
+import com.finanzas.identity.api.WorkspaceCreatedEvent;
 import com.finanzas.identity.domain.Role;
 import com.finanzas.identity.domain.Workspace;
 import com.finanzas.identity.support.Expect;
@@ -14,6 +15,7 @@ import com.finanzas.identity.support.InMemoryRefreshTokenRepository;
 import com.finanzas.identity.support.InMemoryUserRepository;
 import com.finanzas.identity.support.InMemoryWorkspaceRepository;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
@@ -29,8 +31,10 @@ class RegisterUserServiceTest {
     private final InMemoryRefreshTokenRepository refreshTokens = new InMemoryRefreshTokenRepository();
     private final SessionIssuer sessions = new SessionIssuer(new FakeTokenIssuer(), new SequentialOpaqueTokens(),
             refreshTokens, TestProperties.defaults(), new TestClock());
+    private final RecordingEventPublisher events = new RecordingEventPublisher();
     private final RegisterUserService service = new RegisterUserService(users, workspaces, memberships,
-            new FakePasswordHasher(), sessions, new PassThroughTransactionRunner(), TestProperties.defaults());
+            new FakePasswordHasher(), sessions, new PassThroughTransactionRunner(), TestProperties.defaults(),
+            events, new TestClock());
 
     private RegisterUserCommand command(String email, String password, String timezone, String currency) {
         return new RegisterUserCommand("Ana Torres", email, password, timezone, currency);
@@ -54,6 +58,32 @@ class RegisterUserServiceTest {
         assertThat(memberships.all().get(0).role()).isEqualTo(Role.OWNER);
         assertThat(memberships.all().get(0).workspaceId()).isEqualTo(ws.id());
         assertThat(refreshTokens.activeCount(users.all().get(0).id())).isEqualTo(1L);
+    }
+
+    @Test
+    void publica_el_evento_de_espacio_creado_para_que_otros_modulos_creen_sus_datos_iniciales() {
+        service.register(command("ana@correo.com", "MiClave2026", "America/Bogota", "usd")).block();
+
+        assertThat(events.published()).hasSize(1);
+        WorkspaceCreatedEvent event = (WorkspaceCreatedEvent) events.published().get(0);
+        assertThat(event.workspaceId()).isEqualTo(workspaces.all().get(0).id());
+        assertThat(event.ownerId()).isEqualTo(users.all().get(0).id());
+        assertThat(event.baseCurrency()).isEqualTo("USD");
+    }
+
+    @Test
+    void si_el_oyente_del_evento_falla_el_registro_no_se_deshace() {
+        events.failWhenPublishing();
+        AuthSession session = service.register(command("ana@correo.com", "MiClave2026", null, null)).block();
+        assertThat(session.accessToken()).isNotNull();
+        assertThat(users.all()).hasSize(1);
+    }
+
+    @Test
+    void un_registro_rechazado_no_publica_el_evento() {
+        service.register(command("ana@correo.com", "MiClave2026", null, null)).block();
+        Expect.thrown(ConflictException.class, () -> service.register(command("ana@correo.com", "OtraClave2026", null, null)).block());
+        assertThat(events.published()).hasSize(1);
     }
 
     @Test

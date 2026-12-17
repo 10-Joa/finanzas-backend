@@ -13,10 +13,13 @@ import com.finanzas.identity.domain.PasswordPolicy;
 import com.finanzas.identity.domain.Role;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.domain.Workspace;
+import com.finanzas.shared.application.DomainEventPublisher;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.Masks;
+import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
+import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.Currency;
@@ -39,9 +42,12 @@ class RegisterUserService implements RegisterUserUseCase {
     private final SessionIssuer sessions;
     private final TransactionRunner tx;
     private final IdentityProperties properties;
+    private final DomainEventPublisher events;
+    private final Clock clock;
 
     RegisterUserService(UserRepository users, WorkspaceRepository workspaces, MembershipRepository memberships,
-                        PasswordHasher hasher, SessionIssuer sessions, TransactionRunner tx, IdentityProperties properties) {
+                        PasswordHasher hasher, SessionIssuer sessions, TransactionRunner tx, IdentityProperties properties,
+                        DomainEventPublisher events, Clock clock) {
         this.users = users;
         this.workspaces = workspaces;
         this.memberships = memberships;
@@ -49,6 +55,8 @@ class RegisterUserService implements RegisterUserUseCase {
         this.sessions = sessions;
         this.tx = tx;
         this.properties = properties;
+        this.events = events;
+        this.clock = clock;
     }
 
     @Override
@@ -63,19 +71,27 @@ class RegisterUserService implements RegisterUserUseCase {
                     return Mono.<AuthSession>error(emailTaken());
                 }
                 return hasher.hash(command.password())
-                        .flatMap(hash -> tx.inTransaction(create(command, email, hash, currency, zone)));
+                        .flatMap(hash -> tx.inTransaction(create(command, email, hash, currency, zone)))
+                        // El evento sale después de confirmar la transacción: quien lo escucha ya encuentra el espacio en la base.
+                        .doOnSuccess(created -> WorkspaceEvents.created(events, clock, created.workspace(), created.user()))
+                        .map(Created::session);
             });
         });
     }
 
-    private Mono<AuthSession> create(RegisterUserCommand command, EmailAddress email, String hash, Currency currency, ZoneId zone) {
+    /** Lo que deja el registro: la sesión para responder y el espacio y el usuario para publicar el evento. */
+    private record Created(AuthSession session, Workspace workspace, UserId user) {
+    }
+
+    private Mono<Created> create(RegisterUserCommand command, EmailAddress email, String hash, Currency currency, ZoneId zone) {
         User user = User.register(email, hash, command.name());
         Workspace workspace = Workspace.createPersonal(DEFAULT_WORKSPACE_NAME, currency, zone);
         return users.save(user)
                 .then(workspaces.save(workspace))
                 .then(memberships.save(new Membership(user.id(), workspace.id(), Role.OWNER)))
                 .then(sessions.open(user))
-                .doOnSuccess(session -> log.info("Usuario registrado user={} workspace={} correo={}",
+                .map(session -> new Created(session, workspace, user.id()))
+                .doOnSuccess(created -> log.info("Usuario registrado user={} workspace={} correo={}",
                         user.id().value(), workspace.id().value(), Masks.email(email.value())))
                 .onErrorMap(DuplicateKeyException.class, e -> emailTaken());
     }

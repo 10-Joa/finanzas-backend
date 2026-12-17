@@ -20,7 +20,7 @@ Plantilla de mensaje:
 | 0 | Fundación: kernel compartido, `X-Request-Id`, errores `problem+json`, ArchUnit, configuración | **Hecho y en el repositorio** |
 | 1 | Autenticación: registro, login, refresh con rotación, logout, recuperación y cambio de contraseña, `/me`, seguridad global con JWT | **Hecho; probado con Postman** |
 | 1b | JWT con **RS256** (RSA 2048) y **access tokens revocables** (ligados a la sesión) | **Hecho; verificado (pruebas en verde y Postman)** |
-| 2 | Espacios, miembros e invitaciones (identity · Workspaces) | Pendiente |
+| 2 | Espacios, miembros e invitaciones (identity · Workspaces) | **Hecho; probado con Postman** (queda correr `./gradlew test` completo). Detalle en `03-BACK.md` G12 y `docs/adr/0008` |
 | 3 | Cuentas, estados de tarjeta y categorías (ledger A) | Pendiente |
 | 4 | Movimientos, tipos de cambio y saldos (ledger B) | Pendiente |
 | 5 | Reportes del Resumen y la Semana (reports A) | Pendiente |
@@ -33,7 +33,7 @@ Plantilla de mensaje:
 | 12 | Auditoría | Pendiente |
 | 13 | Cierre del backend: endurecimiento y operación | Pendiente |
 
-Endpoints del contrato: **101**; implementados (pasos 1 y 1b): **8**; pendientes: **93**.
+Endpoints del contrato: **101**; implementados (pasos 1, 1b y 2): **22**; pendientes: **79**.
 
 **Qué se verificó y cómo.** Los pasos 0 y 1 se ejecutaron en tu entorno (arranque, Postman y pruebas). Los entregables se preparan en un entorno sin acceso a Maven Central: la lógica de dominio y de casos de uso se prueba allí con un Reactor simulado, pero el cableado con Spring, R2DBC y Spring Security se valida recién cuando tú ejecutas `./gradlew test` y `bootRun`. Por eso cada paquete incluye una nota de lo verificado y lo no verificado.
 
@@ -47,6 +47,7 @@ Endpoints del contrato: **101**; implementados (pasos 1 y 1b): **8**; pendientes
 - Detalle siempre opcional: un proyecto o una meta nace con solo el nombre.
 - Seguridad: JWT **RS256** de 15 minutos ligado a una sesión revocable; refresh token opaco con rotación y detección de reutilización; tokens de invitación y recuperación **siempre en el cuerpo**; autenticación **global** (solo 7 rutas públicas).
 - Trazabilidad: `X-Request-Id` en toda petición, en errores (`requestId`), en todos los logs y en `audit_log.request_id`; errores `application/problem+json` con `code` estable (catálogo de 46 códigos en `02-API.md`).
+- Permisos: los endpoints de negocio toman el espacio de `X-Workspace-Id` (filtro que comprueba la membresía y entrega un `WorkspaceAccess` con `@CurrentWorkspace`); los de `/workspaces/{id}/…` lo comprueban en el caso de uso. `RoleGuard`/`WorkspaceRole` están en `identity.api`. `WorkspaceCreatedEvent` se publica después de confirmar la transacción.
 - Base de datos creada con el script manual `db/finanzas-schema.sql`; las migraciones inmutables `V1…V8` están en el repo; Flyway se adopta en el paso 13 con `baseline-version: 8`.
 
 ## 3. Reglas de trabajo (valen para todos los pasos)
