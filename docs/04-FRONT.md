@@ -164,7 +164,8 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - Registro rápido sin conexión: cola local (IndexedDB) y envío con `Idempotency-Key` al volver la red.
 - Zona horaria: se detecta con `Intl.DateTimeFormat().resolvedOptions().timeZone` y se propone al crear el espacio; si luego se abre desde otra zona, se pregunta (no cambia sola).
 - Invitaciones: el enlace lleva el token en el fragmento (`/invitations#token=...`); el frontend lo lee, lo envía en el cuerpo de `POST /invitations/preview|accept|decline` y limpia la URL con `history.replaceState`. Si no hay cuenta, el registro trae el correo fijado; aceptar exige sesión con el mismo correo.
-- Compartir invitación por WhatsApp: botón que abre `https://wa.me/?text=<mensaje con el enlace>`.
+- Compartir invitación: el diálogo «Invitar» ofrece correo, WhatsApp o copiar enlace. «Enviar por correo» llama a `POST /workspaces/{id}/invitations` normal; «WhatsApp» y «Copiar enlace» lo llaman con `sendEmail: false` (la invitación se crea sin enviar correo) y usan el `link` de la respuesta. WhatsApp abre `https://wa.me/?text=<mensaje con el enlace>`. El enlace solo viene al crear la invitación.
+- `GET /me/invitations` es informativo: sirve para avisar «tienes una invitación pendiente, abre el enlace que te enviaron». No trae token ni `id`, así que la invitación se acepta o rechaza siempre con el enlace.
 
 ## 8. Reglas de negocio (todas las capas)
 

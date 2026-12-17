@@ -75,9 +75,9 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | PUT | `/workspaces/{workspaceId}/members/{userId}/role` | Cambiar rol de un miembro | OWNER |
 | DELETE | `/workspaces/{workspaceId}/members/{userId}` | Quitar a un miembro | OWNER |
 | GET | `/workspaces/{workspaceId}/invitations` | Invitaciones pendientes | OWNER |
-| POST | `/workspaces/{workspaceId}/invitations` | Invitar a alguien (devuelve el enlace para correo, WhatsApp o copiar) | OWNER |
+| POST | `/workspaces/{workspaceId}/invitations` | Invitar a alguien (devuelve el enlace para correo, WhatsApp o copiar; con `sendEmail: false` no envía correo) | OWNER |
 | DELETE | `/workspaces/{workspaceId}/invitations/{invitationId}` | Revocar una invitación | OWNER |
-| GET | `/me/invitations` | Invitaciones pendientes para mi correo | sesión |
+| GET | `/me/invitations` | Invitaciones pendientes para mi correo (informativo: se aceptan con el enlace) | sesión |
 | POST | `/invitations/preview` | Ver una invitación con su token (para mostrarla antes de iniciar sesión) | público |
 | POST | `/invitations/accept` | Aceptar una invitación (requiere sesión; si no hay cuenta se crea primero) | sesión |
 | POST | `/invitations/decline` | Rechazar una invitación | público |

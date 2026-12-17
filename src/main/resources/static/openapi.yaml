@@ -1588,7 +1588,8 @@ paths:
 
         - El enlace lleva el token en el fragmento (`#token=…`)
 
-        - Si el correo está configurado, también se envía por correo
+        - Por defecto, si el correo está configurado, también se envía por correo. Con `sendEmail: false` no se envía
+        nada (la persona elige compartir por WhatsApp o copiar el enlace)
 
         - El campo `link` solo se devuelve aquí
 
@@ -1756,7 +1757,8 @@ paths:
 
         **Reglas de negocio:**
 
-        - Permite aceptar desde dentro de la app sin abrir el enlace
+        - Es informativo: sirve para avisar «tienes una invitación pendiente». No trae el token ni el id (en la base solo
+        existe el hash), así que la invitación se acepta o rechaza con el enlace (`/invitations/accept` y `/decline`)
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
@@ -8267,6 +8269,12 @@ components:
           description: Rol en el espacio.
           allOf:
           - $ref: '#/components/schemas/InviteRole'
+        sendEmail:
+          type: boolean
+          default: true
+          description: Si es `false` no se envía el correo; solo se crea la invitación y se devuelve el enlace (para
+            compartirlo por WhatsApp o copiarlo). Opcional.
+          example: true
       required:
       - email
       - role

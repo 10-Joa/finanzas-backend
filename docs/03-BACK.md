@@ -1209,6 +1209,61 @@ Límite de pedidos en `forgot-password` y `reset-password`; contador de intentos
 - **Iniciar sesión estando ya con una sesión abierta** en el mismo navegador abre una segunda sesión. El frontend debe llamar a `POST /auth/logout` con el refresh token anterior (anula esa sesión y su access token) y guardar los nuevos. Si no lo hace, la sesión anterior queda viva: su access token vence solo a los 15 minutos y su refresh token a los 30 días o al cerrarla.
 - **Futuro (paso 13):** listar las sesiones activas, «cerrar sesión en otros dispositivos» y limitar su cantidad (por ejemplo 5, anulando la más antigua).
 
+## G12. Paso 2 implementado: espacios, miembros e invitaciones
+
+**Estado:** entregado en el paquete `paso-2-espacios-miembros-invitaciones.zip`. Cubre los 14 endpoints de los tags Workspaces, Members e Invitations del contrato y el filtro del espacio activo (`X-Workspace-Id`) que protegerá todos los endpoints de negocio de los pasos 3 en adelante. Verificación: ver el `PASO-2-LEEME.md` del paquete (lo ejecutado y lo que solo se valida en tu entorno).
+
+### G12.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Permiso por espacio | Dos caminos. **Endpoints de negocio** (`/accounts`, `/transactions`…): el `WorkspaceResolverFilter` lee `X-Workspace-Id`, comprueba la membresía y deja un `WorkspaceAccess(workspaceId, userId, role)` en el exchange y en el contexto de Reactor; el controlador lo recibe con `@CurrentWorkspace`. **Endpoints `/workspaces/{id}/…`**: el espacio va en la ruta, no se aplica el filtro y cada caso de uso comprueba membresía y rol con `WorkspaceAccessService.require` |
+| Filtro | `@Order(-50)` (Spring Security corre en `-100`, así que el usuario ya está autenticado). Sin cabecera o con una que no es UUID: 400 `WORKSPACE_HEADER_REQUIRED`; sin membresía: 403 `NOT_A_MEMBER`; sin sesión en una ruta de negocio: 401. Como un `WebFilter` queda fuera del `@RestControllerAdvice`, escribe él mismo el `problem+json`. No se aplica a `/workspaces/**`, `/me/**`, `/invitations/**`, `/auth/**` ni a lo que no esté bajo `/api/v1/`. Anota `userId` y `workspaceId` para el log de acceso |
+| Guardia de roles | `RoleGuard.require(access, WorkspaceRole.EDITOR)` → 403 `ROLE_INSUFFICIENT`. Jerarquía `OWNER ≥ EDITOR ≥ VIEWER`. Vive en `identity.api` (ver G12.4) |
+| Crear espacio | Una transacción: espacio + membresía `OWNER`. `WorkspaceCreatedEvent` se publica **después de confirmar** (si se publicara antes, un oyente que escriba con otra conexión —las categorías del paso 3— chocaría con las claves foráneas). El registro publica el mismo evento para el espacio propio. Un fallo del oyente se registra en el log y **no deshace** lo creado |
+| Ajustes | `PUT …/settings` solo cambia lo enviado. Cambiar la moneda base no recalcula nada. Primero se comprueba el permiso y después se valida el cuerpo |
+| Miembros | El dueño no se cambia ni se quita (422). Solo se asigna `EDITOR` o `VIEWER`. Quitar a alguien le cierra el acceso de inmediato (la membresía se consulta en cada petición). Un miembro de otro espacio responde `MEMBER_NOT_FOUND` |
+| Invitar | Token opaco de 256 bits, guardado como SHA-256, vigencia de 7 días (`Invitation.VALIDITY`). El enlace `{frontend}/invitations#token=…` se devuelve **solo al crear**. El correo sale después de guardar; si el envío falla, la invitación queda creada y el dueño puede compartir el enlace. Si el correo ya es miembro: 409 `ALREADY_MEMBER`; si hay una pendiente (sin aceptar, sin revocar y sin vencer): 409 `INVITATION_PENDING`; una vencida o revocada no impide invitar de nuevo |
+| Aceptar | Exige sesión **con el mismo correo** (403 `INVITATION_EMAIL_MISMATCH`, y la invitación sigue válida). En una transacción: se consume la invitación con `UPDATE … WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now` (si afecta 0 filas, alguien la usó antes → 404) y se crea la membresía. Dos aceptaciones simultáneas no pueden ganar las dos. Si ya es miembro: 409 `ALREADY_MEMBER` y la invitación no se consume |
+| Rechazar | Público, solo con el token. No existe columna de rechazo: se registra como **revocada** (`revoked_at`) |
+| Revocar | Solo una invitación **pendiente** del espacio; si no existe, es de otro espacio o ya no está pendiente: 404 `NOT_FOUND` |
+| Token inválido | Inexistente, vencido, usado, revocado o rechazado: siempre el mismo 404 `TOKEN_INVALID_OR_EXPIRED` |
+
+### G12.2 Clases nuevas y cambiadas
+
+| Capa | Clases |
+|---|---|
+| `identity.api` | `WorkspaceAccess`, `WorkspaceRole`, `RoleGuard`, `WorkspaceAccessResolver`, `WorkspaceCreatedEvent` |
+| `domain` | Nuevas: `Invitation`, `Member`. Ampliadas: `Workspace` (`create`, `withSettings`), `Role` (`isAssignable`, `parseAssignable`) |
+| `application/port/in` | `CreateWorkspaceUseCase`, `UpdateWorkspaceSettingsUseCase`, `ListWorkspacesQuery`, `GetWorkspaceQuery`, `ManageMembersUseCase`, `InviteMemberUseCase`, `ManageInvitationsUseCase`, `PreviewInvitationQuery`, `AcceptInvitationUseCase`, `DeclineInvitationUseCase`, `ListMyInvitationsQuery`, `WorkspaceView`, `InvitationView`, `InvitationPreviewView` |
+| `application/port/out` | Nuevo: `InvitationRepository`. Ampliados: `WorkspaceRepository` (leer, actualizar, listar por miembro), `MembershipRepository` (buscar, listar miembros, cambiar rol, quitar, ¿miembro por correo?) |
+| `application/service` | Un servicio por caso de uso, más `WorkspaceAccessService` (implementa `WorkspaceAccessResolver` y ofrece `require`), `InvitationLookup`, `WorkspaceInputs`, `WorkspaceEvents`. `RegisterUserService` ahora publica `WorkspaceCreatedEvent` |
+| `adapter/in/web` | `WorkspaceController`, `InvitationController`, DTOs y `WorkspaceWebMapper` |
+| `adapter/out/persistence` | Nuevo: `R2dbcInvitationRepository`. Ampliados: `R2dbcWorkspaceRepository`, `R2dbcMembershipRepository` |
+| `shared.web` | `WorkspaceResolverFilter`, `@CurrentWorkspace`, `CurrentWorkspaceArgumentResolver`, `WorkspaceAccessContext` |
+| `bootstrap` | `WebFluxConfig` (registra `@CurrentWorkspace`) |
+
+### G12.3 Cómo usarlo desde un módulo de negocio (paso 3 en adelante)
+
+```java
+@GetMapping("/accounts")
+Flux<AccountResponse> list(@CurrentWorkspace WorkspaceAccess access) {
+    return listAccounts.list(access);            // el caso de uso usa access.workspaceId(); nunca un id del cliente
+}
+
+// en el caso de uso de escritura:
+RoleGuard.require(access, WorkspaceRole.EDITOR);  // 403 ROLE_INSUFFICIENT si es VIEWER
+```
+
+### G12.4 Desviaciones respecto al plan y límites conocidos
+
+- **`RoleGuard` y el rol viven en `identity.api`, no en `shared.domain`.** El plan lo ubicaba en `shared.domain` con `Role.EDITOR`, pero `Role` es del dominio de `identity` y otros módulos no pueden verlo (ArchUnit). `identity.api` expone `WorkspaceRole` (misma jerarquía) y `RoleGuard`. `shared.web` ya depende de `identity.api` por el filtro, así que no se añade ninguna dependencia nueva.
+- **`GET /me/invitations` es informativo (decisión tomada).** No trae `id` ni token (en la base solo existe el hash), así que la invitación se acepta o rechaza **siempre con el enlace** (`/invitations/accept` y `/decline`). No se añadieron endpoints para aceptar por `id`: las pantallas solo contemplan el flujo por enlace («Te invitaron» y «Únete a Hogar»), un segundo camino duplicaría superficie y pruebas sin ninguna pantalla que lo use, y el flujo por enlace ya cubre a quien tiene cuenta (inicia sesión, abre el enlace y acepta) y a quien no (se registra con el correo de la invitación). El listado sirve para avisar «tienes una invitación pendiente». Se corrigió el texto del contrato que prometía aceptar desde la app.
+- **`sendEmail` en `POST …/invitations` (opcional, por defecto `true`).** La pantalla «Invitar» ofrece correo, WhatsApp o copiar enlace; con `sendEmail: false` se crea la invitación y se devuelve el enlace sin enviar correo. Cambio aditivo y compatible: sin el campo todo se comporta como antes.
+- **Carrera al invitar:** dos invitaciones simultáneas al mismo correo podrían crear dos pendientes (no hay índice único parcial porque «pendiente» depende de la hora). Se resuelve en el paso 13 si importa.
+- **Rechazo = revocación:** no se distingue en la base quién anuló la invitación.
+- **Tras el cambio de rol o la salida de un miembro** no hay que invalidar sesiones: el permiso se calcula en cada petición con la membresía.
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
