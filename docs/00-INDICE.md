@@ -25,10 +25,10 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 | Diseño visual (canvas, 41 pantallas) | Hecho: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y |
 | Base de datos | Migraciones V1 a V8 hechas y probadas en PostgreSQL 16 |
 | Contrato del API | Hecho: 71 rutas, 101 operaciones, validado; sin controladores todavía |
-| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman |
+| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) entregado |
 | Frontend | Solo diseño; sin código |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
-| Siguiente | Paso 3: cuentas, estados de tarjeta y categorías (ver `05-PLAN.md`) |
+| Siguiente | Paso 4: movimientos, tipos de cambio y saldos (ver `05-PLAN.md`); el paso 3 (cuentas, estados de tarjeta y categorías) está entregado |
 
 ## 4. Repositorios
 

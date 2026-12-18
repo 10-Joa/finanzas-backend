@@ -189,3 +189,12 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 2. Fase 1: registro, login, recuperar contraseña, configuración inicial, selector de espacios, Resumen, Semana, Nuevo movimiento, registro rápido móvil, cuentas.
 3. Después, por fases (ver `03-BACK.md`, sección 15): tarjetas y cuotas, proyectos, metas, reportes, presupuestos e importación, invitaciones y roles.
 4. Versión oscura del diseño y pruebas visuales en un viewport móvil y uno de escritorio.
+
+### Notas del paso 3 (cuentas y categorías)
+
+- Todos los endpoints de `/accounts` y `/categories` llevan la cabecera `X-Workspace-Id` del espacio actual. Sin ella: 400 `WORKSPACE_HEADER_REQUIRED`.
+- «Eliminar» una cuenta o categoría puede archivarla en vez de borrarla (si tiene movimientos); la respuesta es 204 en ambos casos. Las cuentas archivadas solo vienen con `?includeArchived=true`; las categorías archivadas vienen en la lista con `archived: true` y no deben ofrecerse en los selectores.
+- Las categorías admiten un solo nivel de subcategorías (`parentId` apunta a una categoría de primer nivel del mismo tipo).
+- «Enlace al banco» solo acepta `http://` o `https://`; si la persona deja el campo vacío o solo con el prefijo, no se guarda enlace.
+- Los montos admiten hasta 2 decimales.
+- Un espacio nuevo trae 16 categorías iniciales; la lista nunca sale vacía por una carrera.

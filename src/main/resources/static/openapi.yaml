@@ -1891,6 +1891,10 @@ paths:
 
         - La moneda no puede cambiarse después si la cuenta ya tiene movimientos
 
+        - `paymentUrl` solo admite enlaces `http://` o `https://`
+
+        - Los montos admiten hasta 12 enteros y 2 decimales
+
 
         **Errores de negocio:**
 
@@ -2166,7 +2170,8 @@ paths:
 
         **Reglas de negocio:**
 
-        - Si ya tiene movimientos, conviene archivarla (`archived`) en vez de borrarla
+        - Si ya tiene movimientos se **archiva** (`archived`) en vez de borrarse, y la respuesta es 204 igualmente; si no,
+        se borra (borrado lógico). Una cuenta archivada solo aparece con `includeArchived=true`
 
         - No se puede borrar una cuenta usada por reglas recurrentes, planes de cuotas o metas activos
 
@@ -2331,7 +2336,9 @@ paths:
 
         - Si un mes no tiene estado, se usan el día de corte y de pago de la cuenta
 
-        - Es idempotente por mes (si existe, se actualiza)
+        - Es idempotente por mes (si existe, se actualiza y se conserva la marca de pagado)
+
+        - `dueDate` no puede ser anterior a `closingDate`; los montos son opcionales y no negativos
 
 
         **Errores de negocio:**
@@ -2473,6 +2480,8 @@ paths:
 
         - La subcategoría debe ser del mismo tipo que su padre
 
+        - Solo se admite **un nivel** de subcategorías (categoría → subcategoría); si no, `VALIDATION_ERROR` en `parentId`
+
 
         **Errores de negocio:**
 
@@ -2560,6 +2569,8 @@ paths:
 
         - Mismas reglas que al crear
 
+        - No se cambia el `kind` de una categoría con movimientos o subcategorías (`CATEGORY_KIND_MISMATCH`)
+
 
         **Errores de negocio:**
 
@@ -2629,6 +2640,8 @@ paths:
         **Reglas de negocio:**
 
         - Si tiene movimientos queda archivada (sigue en el historial) en vez de desaparecer
+
+        - Borra también sus subcategorías; las que tienen movimientos quedan archivadas
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
