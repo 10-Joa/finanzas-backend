@@ -1264,6 +1264,53 @@ RoleGuard.require(access, WorkspaceRole.EDITOR);  // 403 ROLE_INSUFFICIENT si es
 - **Rechazo = revocación:** no se distingue en la base quién anuló la invitación.
 - **Tras el cambio de rol o la salida de un miembro** no hay que invalidar sesiones: el permiso se calcula en cada petición con la membresía.
 
+## G13. Paso 3 implementado: cuentas, estados de tarjeta y categorías (ledger A)
+
+**Estado:** entregado en el paquete `paso-3-cuentas-estados-categorias.zip`. Cubre los 11 endpoints de los tags Accounts y Categories (`/accounts`, `/accounts/{id}`, `/accounts/{id}/statements`, `/accounts/{id}/statements/{period}`, `/categories`, `/categories/{id}`) y abre el módulo `ledger`. `GET /accounts/balances` es del paso 4 (hoy responde 400 porque `balances` no es un UUID).
+
+### G13.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Espacio y rol | Todos los endpoints son de negocio: el espacio sale de `@CurrentWorkspace WorkspaceAccess` (filtro de `X-Workspace-Id`), nunca de un dato del cliente. Listar y consultar: VIEWER; crear, editar y borrar: EDITOR (`RoleGuard`). Cada consulta SQL lleva `workspace_id`: lo de otro espacio responde 404 |
+| Cuentas | Nombre libre, único por espacio sin distinguir mayúsculas (422 `ACCOUNT_NAME_TAKEN`, también si la carrera la rechaza el índice único). `closingDay`, `dueDay` y `creditLimit` solo en CREDIT_CARD (422 `CARD_FIELDS_NOT_ALLOWED`). Al crear, `openingBalance` vacío es 0; al editar (PUT), vacío conserva el saldo actual y los demás opcionales vacíos se borran. El orden de la lista es el de creación |
+| Borrar cuenta | Con movimientos se archiva; sin ellos se borra (lógico); si otro módulo la usa, 409 `ACCOUNT_IN_USE`. Ver ADR 0009 |
+| Moneda y tipo | No cambian si la cuenta tiene movimientos (422 `ACCOUNT_HAS_TRANSACTIONS`). Los códigos sin decimales ISO (como XXX) se rechazan |
+| Estados de tarjeta | Solo tarjetas (422 `NOT_A_CREDIT_CARD`, al listar y al guardar). Upsert por mes que conserva `paidAt`. `dueDate` ≥ `closingDate`; montos opcionales, no negativos, en la moneda de la tarjeta. Periodo `YYYY-MM` entre 2000 y 2100 |
+| Categorías | Nombre único por tipo y padre sin distinguir mayúsculas (422 `CATEGORY_NAME_TAKEN`). Un nivel de subcategorías, del mismo tipo que el padre (422 `CATEGORY_KIND_MISMATCH`; un tercer nivel es 400 en `parentId`). La lista incluye las archivadas (con su marca) y admite `?kind=` |
+| Siembra inicial | 16 categorías (12 de egresos, 4 de ingresos) por `WorkspaceCreatedEvent`, por un `ApplicationRunner` al arrancar y como red de seguridad al listar. Idempotente (ver ADR 0009) |
+| Seguridad de entrada | `paymentUrl` solo `http`/`https`; montos con `@Digits(12, 2)` |
+
+### G13.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `ledger.api` | `AccountUsageContributor` |
+| `domain` | `Account`, `AccountType`, `CardStatement`, `StatementPeriod`, `Category`, `CategoryKind`, `DefaultCategories` |
+| `application/port/in` | `ManageAccountsUseCase`, `ListAccountsQuery`, `ManageStatementsUseCase`, `ManageCategoriesUseCase`, `ListCategoriesQuery`, `SeedDefaultCategoriesUseCase`, `AccountCommand`, `StatementCommand`, `CategoryCommand` |
+| `application/port/out` | `AccountRepository`, `CategoryRepository`, `CardStatementRepository`, `AccountUsagePort`, `CategoryUsagePort` |
+| `application/service` | `ManageAccountsService`, `AccountQueryService`, `ManageStatementsService`, `ManageCategoriesService`, `ListCategoriesService`, `SeedDefaultCategoriesService`, `AccountUsageGuard`, `AccountInputs` |
+| `adapter/in` | `web/AccountController`, `web/CategoryController`, DTOs, `web/mapper/LedgerWebMapper`, `event/WorkspaceCreatedListener`, `startup/DefaultCategoriesRunner` |
+| `adapter/out/persistence` | `R2dbcAccountRepository`, `R2dbcCategoryRepository`, `R2dbcCardStatementRepository`, `R2dbcLedgerUsage`, `Sql` |
+
+### G13.3 Cómo lo usa un módulo posterior
+
+```java
+// en recurring, installments o savings: decir que una cuenta les sirve (ledger la consulta antes de borrar o archivar)
+@Component
+class RecurringAccountUsage implements AccountUsageContributor {
+    public Mono<Boolean> isAccountInUse(WorkspaceId ws, UUID accountId) { return rules.existsActiveWithAccount(ws, accountId); }
+}
+```
+
+### G13.4 Límites y decisiones abiertas
+
+- **Sin forma de reactivar** una cuenta o categoría archivada: `AccountInput` y `CategoryInput` no llevan `archived`. Si hace falta, se añade un campo opcional (cambio de contrato aditivo).
+- **Pruebas de repositorio con Testcontainers**: el plan las ubica en este paso, pero no se añadieron porque no pude resolver ni ejecutar las dependencias en mi entorno y un error de coordenadas rompería el `./gradlew test` de todo el proyecto. Propuesta: añadirlas al inicio del paso 4 (donde las consultas de saldos y el cursor son lo más delicado), tras confirmar en tu máquina qué artefactos gestiona el BOM de Spring Boot.
+- **Siembra y tabla `workspaces`**: `findWorkspacesWithoutCategories` lee solo el `id` de `workspaces` (módulo identity) para rellenar los espacios anteriores a este módulo. Es una lectura mínima y deliberada.
+- **Usos de una categoría**: hoy solo cuentan los movimientos. Presupuestos, recurrentes y proyectos que la referencien se suman en sus pasos.
+- **Categorías iniciales por nombre**: «Proyectos» e «Intereses y comisiones» las usarán los pasos 7 y 8; si se renombran, esos pasos deberán buscarla o crearla.
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
