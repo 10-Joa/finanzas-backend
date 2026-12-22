@@ -1,0 +1,72 @@
+package com.finanzas.ledger.application.service;
+
+import com.finanzas.identity.api.RoleGuard;
+import com.finanzas.identity.api.WorkspaceAccess;
+import com.finanzas.identity.api.WorkspaceRole;
+import com.finanzas.ledger.application.port.in.TransactionCommand;
+import com.finanzas.ledger.application.port.in.UpdateTransactionUseCase;
+import com.finanzas.ledger.application.port.out.TransactionRepository;
+import com.finanzas.ledger.domain.Transaction;
+import com.finanzas.shared.application.DomainEventPublisher;
+import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.WorkspaceId;
+import java.time.Clock;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.stereotype.Service;
+import reactor.core.publisher.Mono;
+
+@Service
+class UpdateTransactionService implements UpdateTransactionUseCase {
+
+    private static final Logger log = LoggerFactory.getLogger(UpdateTransactionService.class);
+
+    private final LedgerContext context;
+    private final TransactionAssembler assembler;
+    private final TransactionRepository transactions;
+    private final TransactionRunner txRunner;
+    private final DomainEventPublisher events;
+    private final Clock clock;
+
+    UpdateTransactionService(LedgerContext context, TransactionAssembler assembler, TransactionRepository transactions,
+                             TransactionRunner txRunner, DomainEventPublisher events, Clock clock) {
+        this.context = context;
+        this.assembler = assembler;
+        this.transactions = transactions;
+        this.txRunner = txRunner;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    private record Change(Transaction before, Transaction after) {
+    }
+
+    /** Pasa de nuevo por todas las reglas (como un registro nuevo) y conserva id, autor, creación e idempotencia. */
+    @Override
+    public Mono<Transaction> update(WorkspaceAccess access, UUID transactionId, TransactionCommand command) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            WorkspaceId workspaceId = access.workspaceId();
+            return context.forWorkspace(workspaceId).flatMap(ctx -> txRunner.inTransaction(
+                            transactions.findById(workspaceId, transactionId)
+                                    .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
+                                    .flatMap(current -> assembler.draft(access, command, current, ctx).flatMap(draft -> {
+                                        Transaction revised = current.revise(draft, ctx.today(), ctx.base());
+                                        return transactions.update(revised).thenReturn(new Change(current, revised));
+                                    }))))
+                    .onErrorMap(DataIntegrityViolationException.class, TransactionConstraints::translate)
+                    .doOnSuccess(change -> {
+                        log.info("Movimiento actualizado user={} workspace={} movimiento={}",
+                                access.userId().value(), workspaceId.value(), transactionId);
+                        // Un pendiente que pasa a confirmado por edición cuenta como confirmación.
+                        if (!change.before().isPosted() && change.after().isPosted()) {
+                            TransactionEvents.posted(events, clock, change.after());
+                        }
+                    })
+                    .map(Change::after);
+        });
+    }
+}
