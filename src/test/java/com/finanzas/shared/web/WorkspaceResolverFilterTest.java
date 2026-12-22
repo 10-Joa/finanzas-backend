@@ -35,6 +35,8 @@ class WorkspaceResolverFilterTest {
 
     private final AtomicBoolean chainCalled = new AtomicBoolean();
     private final AtomicReference<Object> accessInContext = new AtomicReference<>();
+    private final AtomicReference<Object> userInContext = new AtomicReference<>();
+    private final AtomicReference<Object> workspaceInContext = new AtomicReference<>();
 
     private ServerWebExchange run(MockServerHttpRequest.BaseBuilder<?> request, boolean authenticated) {
         ServerWebExchange exchange = MockServerWebExchange.from(request.build());
@@ -45,6 +47,8 @@ class WorkspaceResolverFilterTest {
         WebFilterChain chain = e -> Mono.deferContextual(ctx -> {
             chainCalled.set(true);
             accessInContext.set(ctx.getOrDefault(WorkspaceAccess.class, null));
+            userInContext.set(ctx.getOrDefault(RequestIdContext.USER_ID_ATTR, null));
+            workspaceInContext.set(ctx.getOrDefault(RequestIdContext.WORKSPACE_ID_ATTR, null));
             return Mono.empty();
         });
         StepVerifier.create(filter.filter(exchange, chain)).verifyComplete();
@@ -114,6 +118,9 @@ class WorkspaceResolverFilterTest {
         assertThat(access.userId()).isEqualTo(new UserId(USER));
         assertThat(access.role()).isEqualTo(WorkspaceRole.EDITOR);
         assertThat(accessInContext.get()).isEqualTo(access);
+        // y el contexto lleva userId y workspaceId: los usan los logs (MDC) y los eventos de dominio
+        assertThat(userInContext.get()).isEqualTo(USER.toString());
+        assertThat(workspaceInContext.get()).isEqualTo(MINE.toString());
         assertThat((String) exchange.getAttribute(RequestIdContext.WORKSPACE_ID_ATTR)).isEqualTo(MINE.toString());
         assertThat((String) exchange.getAttribute(RequestIdContext.USER_ID_ATTR)).isEqualTo(USER.toString());
     }
@@ -125,6 +132,8 @@ class WorkspaceResolverFilterTest {
         assertThat(WorkspaceAccessContext.from(exchange)).isNull();
         assertThat((String) exchange.getAttribute(RequestIdContext.WORKSPACE_ID_ATTR)).isEqualTo(MINE.toString());
         assertThat((String) exchange.getAttribute(RequestIdContext.USER_ID_ATTR)).isEqualTo(USER.toString());
+        assertThat(userInContext.get()).isEqualTo(USER.toString());
+        assertThat(workspaceInContext.get()).isEqualTo(MINE.toString());
     }
 
     @Test

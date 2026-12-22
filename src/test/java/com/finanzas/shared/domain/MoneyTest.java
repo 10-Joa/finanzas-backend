@@ -16,6 +16,19 @@ class MoneyTest {
     }
 
     @Test
+    void convierte_con_el_tipo_de_cambio_y_redondea_una_sola_vez() {
+        Money usd = Money.of("12.00", "USD");
+        Money pen = usd.convertTo(java.util.Currency.getInstance("PEN"), new BigDecimal("3.74"));
+        assertThat(pen.amount()).isEqualByComparingTo("44.88");
+        assertThat(pen.currency().getCurrencyCode()).isEqualTo("PEN");
+        // 0.01 USD x 3.745 = 0.03745 -> 0.04 (redondeo al final, no antes)
+        assertThat(Money.of("0.01", "USD").convertTo(java.util.Currency.getInstance("PEN"), new BigDecimal("3.745")).amount())
+                .isEqualByComparingTo("0.04");
+        // la moneda origen no cambia
+        assertThat(usd.amount()).isEqualByComparingTo("12.00");
+    }
+
+    @Test
     void no_mezcla_monedas() {
         assertThatThrownBy(() -> Money.of("1", "PEN").plus(Money.of("1", "USD")))
                 .isInstanceOf(IllegalArgumentException.class);
