@@ -198,3 +198,14 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - «Enlace al banco» solo acepta `http://` o `https://`; si la persona deja el campo vacío o solo con el prefijo, no se guarda enlace.
 - Los montos admiten hasta 2 decimales.
 - Un espacio nuevo trae 16 categorías iniciales; la lista nunca sale vacía por una carrera.
+
+### Notas del paso 4 (movimientos, tipos de cambio y saldos)
+
+- Los endpoints de `/transactions`, `/exchange-rates` y `/accounts/balances` llevan la cabecera `X-Workspace-Id`.
+- **Registrar con reintentos seguros:** genera un UUID por intento de guardado y envíalo en `Idempotency-Key`; si la red falla, reenvía el MISMO cuerpo con la MISMA clave (no duplica). Para un movimiento distinto, clave nueva. Un 409 `IDEMPOTENCY_KEY_REUSED` significa que reutilizaste la clave con otro cuerpo.
+- **Cuenta en otra moneda:** muestra el tipo de cambio sugerido (el último guardado con `GET /exchange-rates?from=USD&to=PEN`, el primero de la lista) y déjalo editable; envía `exchangeRate` solo si la persona lo cambió. «Equivale a» = `amountBase` de la respuesta. Si responde 422 `EXCHANGE_RATE_REQUIRED`, pide el tipo de cambio.
+- **Transferencia entre monedas:** pide también `toAmount` (lo que entra en la cuenta de destino); 422 `TO_AMOUNT_REQUIRED` si falta.
+- **Pendientes:** `status: "PLANNED"` admite fecha futura y no afecta saldos; «Marcar como pagado» llama a `POST /transactions/{id}/confirm` (si su fecha era futura, pasa a contar desde hoy). Si el monto real cambió, edita antes con `PUT`.
+- **Lista paginada:** del más reciente al más antiguo. Pide `limit` (50 por defecto, máx. 200) y, mientras la respuesta traiga `nextCursor`, pídelo tal cual en `cursor`. No interpretes ni modifiques el cursor.
+- **Saldos:** `GET /accounts/balances` trae el saldo de cada cuenta activa, `balanceBase` (equivalente en la moneda base; puede faltar si no hay tipo de cambio) y `debt` en tarjetas (deuda en positivo). El total de la pantalla Cuentas se suma con `balanceBase`.
+- Un movimiento ya realizado no puede tener fecha futura (400 en `date`): si la fecha es futura, ofrécelo como pendiente.
