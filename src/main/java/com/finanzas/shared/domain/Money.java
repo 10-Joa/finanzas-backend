@@ -49,6 +49,14 @@ public record Money(BigDecimal amount, Currency currency) {
         return new Money(amount.multiply(factor), currency);
     }
 
+    /**
+     * Convierte a otra moneda: {@code rate} son unidades de la moneda destino por 1 unidad de esta (3.74 = 3.74 PEN por
+     * 1 USD). Redondea UNA sola vez, al final, a los decimales de la moneda destino (HALF_UP).
+     */
+    public Money convertTo(Currency target, BigDecimal rate) {
+        return new Money(amount.multiply(rate), target);
+    }
+
     public boolean isPositive() {
         return amount.signum() > 0;
     }

@@ -17,6 +17,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
+import reactor.util.context.Context;
 
 /**
  * Resuelve el espacio activo de cada endpoint de negocio. Lee {@code X-Workspace-Id}, comprueba que la persona
@@ -62,8 +63,12 @@ class WorkspaceResolverFilter implements WebFilter {
             UserId userId = user.get();
             exchange.getAttributes().put(RequestIdContext.USER_ID_ATTR, userId.value().toString());
             if (!business) {
-                stampWorkspaceFromPath(exchange, path);
-                return chain.filter(exchange);
+                String fromPath = stampWorkspaceFromPath(exchange, path);
+                String userText = userId.value().toString();
+                return chain.filter(exchange).contextWrite(ctx -> {
+                    Context withUser = ctx.put(RequestIdContext.USER_ID_ATTR, userText);
+                    return fromPath == null ? withUser : withUser.put(RequestIdContext.WORKSPACE_ID_ATTR, fromPath);
+                });
             }
             return resolveWorkspace(exchange, chain, userId);
         });
@@ -102,23 +107,30 @@ class WorkspaceResolverFilter implements WebFilter {
             WorkspaceAccess access = found.get();
             exchange.getAttributes().put(WorkspaceAccessContext.ATTR, access);
             exchange.getAttributes().put(RequestIdContext.WORKSPACE_ID_ATTR, workspaceId.value().toString());
-            return chain.filter(exchange).contextWrite(ctx -> ctx.put(WorkspaceAccess.class, access));
+            // userId y workspaceId en el contexto de Reactor: los logs y los eventos de dominio (requestId, userId, workspaceId).
+            String userText = userId.value().toString();
+            String workspaceText = workspaceId.value().toString();
+            return chain.filter(exchange).contextWrite(ctx -> ctx.put(WorkspaceAccess.class, access)
+                    .put(RequestIdContext.USER_ID_ATTR, userText)
+                    .put(RequestIdContext.WORKSPACE_ID_ATTR, workspaceText));
         });
     }
 
-    /** Solo para el log de acceso: si la ruta es /workspaces/{uuid}/..., anota ese espacio (no da ningún permiso). */
-    private static void stampWorkspaceFromPath(ServerWebExchange exchange, String path) {
+    /** Solo para el log de acceso y los eventos: si la ruta es /workspaces/{uuid}/..., anota ese espacio (no da ningún permiso). */
+    private static String stampWorkspaceFromPath(ServerWebExchange exchange, String path) {
         String prefix = "/api/v1/workspaces/";
         if (!path.startsWith(prefix)) {
-            return;
+            return null;
         }
         String rest = path.substring(prefix.length());
         int slash = rest.indexOf('/');
         String segment = slash < 0 ? rest : rest.substring(0, slash);
         try {
-            exchange.getAttributes().put(RequestIdContext.WORKSPACE_ID_ATTR, UUID.fromString(segment).toString());
+            String workspace = UUID.fromString(segment).toString();
+            exchange.getAttributes().put(RequestIdContext.WORKSPACE_ID_ATTR, workspace);
+            return workspace;
         } catch (IllegalArgumentException ignored) {
-            // no es un UUID: no se anota nada
+            return null;   // no es un UUID: no se anota nada
         }
     }
 
