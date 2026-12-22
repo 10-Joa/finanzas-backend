@@ -1968,7 +1968,9 @@ paths:
 
         - En tarjetas el saldo es negativo si hay deuda y `debt` trae la deuda en positivo
 
-        - `balanceBase` usa el último tipo de cambio guardado entre ambas monedas (vacío si no hay)
+        - `balanceBase` usa el último tipo de cambio guardado entre ambas monedas, directo o invertido, con fecha hasta hoy (vacío si no hay)
+
+        - No incluye las cuentas archivadas ni las borradas, y se calcula en la base de datos en una sola consulta
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -2768,7 +2770,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - **Orden:** fecha descendente y, a igual fecha, el más reciente primero
+        - **Orden:** fecha descendente y, a igual fecha, el más reciente primero (después `id`, para un orden total y un cursor estable)
+
+        - `accountId` incluye también las transferencias que tienen esa cuenta como destino
 
         - **Paginación:** `limit` (por defecto 50, máximo 200). Si hay más resultados, la respuesta trae `nextCursor`;
         envíalo tal cual en `cursor` para la página siguiente. Cuando `nextCursor` viene vacío no hay más
@@ -2871,12 +2875,20 @@ paths:
         - Si la cuenta no está en la moneda base se guarda el `exchangeRate` (editable; por defecto el último guardado)
         y `amountBase` = monto × tipo de cambio
 
-        - `status` por defecto POSTED; PLANNED no afecta saldos
+        - `status` por defecto POSTED; PLANNED no afecta saldos. Un movimiento POSTED no puede tener fecha futura (`VALIDATION_ERROR` en `date`); un PLANNED sí. «Hoy» es el de la zona horaria del espacio
+
+        - El monto debe ser mayor que cero (`AMOUNT_MUST_BE_POSITIVE`, 422). La moneda del movimiento es la de la cuenta de origen
+
+        - Si la cuenta está en la moneda base del espacio se ignora cualquier `exchangeRate` enviado. El tipo de cambio guardado se usa directo o invertido (1 / tasa), el más reciente con fecha igual o anterior a la del movimiento
+
+        - No se registra en cuentas ni categorías archivadas, ni de otro espacio (`VALIDATION_ERROR` en el campo)
+
+        - Si `projectId` o `projectItemId` no existen en el espacio: `VALIDATION_ERROR`
 
         - `projectItemId` exige `projectId`
 
         - Con la cabecera `Idempotency-Key` un reintento no duplica: misma clave y mismo cuerpo devuelve el movimiento
-        original; misma clave con otro cuerpo da 409
+        original; misma clave con otro cuerpo da 409 (`IDEMPOTENCY_KEY_REUSED`). La clave es por espacio, admite hasta 100 caracteres y sigue consumida aunque el movimiento se borre
 
 
         **Errores de negocio:**
@@ -3033,7 +3045,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - Mismas reglas de validación que al crear
+        - Mismas reglas de validación que al crear (reemplaza todos los datos editables; conserva `id`, `createdBy` y `createdAt`; sube `version`)
+
+        - Una cuenta o categoría archivada que ya tenía el movimiento se conserva; apuntar a una archivada distinta se rechaza
 
         - El cambio queda en el historial de auditoría con el `requestId`
 
@@ -3109,6 +3123,8 @@ paths:
 
         - Se conserva en la base para poder recuperarlo (la restauración se agregará después)
 
+        - Su `Idempotency-Key`, si la tenía, sigue consumida: reintentar el registro devuelve el original y no crea otro
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
@@ -3170,7 +3186,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - Solo movimientos PLANNED
+        - Solo movimientos PLANNED (`TRANSACTION_NOT_PLANNED`, 422)
+
+        - Un movimiento real no puede tener fecha futura: si su fecha aún no llegó, cuenta desde hoy; si ya pasó, conserva su fecha
 
         - Si el monto real cambió (luz, agua), edítalo antes con `PUT /transactions/{transactionId}`
 
@@ -3253,7 +3271,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - Se usan para sugerir el tipo de cambio al registrar movimientos en otra moneda
+        - Se usan para sugerir el tipo de cambio al registrar movimientos en otra moneda: el último guardado, directo o invertido
+
+        - Del más reciente al más antiguo; ante igual fecha, primero el manual
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -3316,7 +3336,9 @@ paths:
 
         - Monedas distintas entre sí
 
-        - Único por par, día y origen
+        - Único por par, día y origen (`RATE_ALREADY_EXISTS`, 409)
+
+        - Los tipos de cambio son por espacio
 
 
         **Errores de negocio:**

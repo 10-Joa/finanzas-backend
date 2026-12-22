@@ -2,21 +2,30 @@ package com.finanzas.ledger.application.service;
 
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceRole;
+import com.finanzas.identity.api.WorkspaceSettings;
+import com.finanzas.identity.api.WorkspaceSettingsProvider;
+import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.ledger.api.AccountUsageContributor;
 import com.finanzas.ledger.application.port.in.AccountCommand;
 import com.finanzas.ledger.domain.Account;
+import com.finanzas.ledger.support.FakeBalanceQuery;
 import com.finanzas.ledger.support.FakeLedgerUsage;
 import com.finanzas.ledger.support.InMemoryAccountRepository;
 import com.finanzas.ledger.support.InMemoryCardStatementRepository;
 import com.finanzas.ledger.support.InMemoryCategoryRepository;
+import com.finanzas.ledger.support.InMemoryExchangeRateRepository;
+import com.finanzas.ledger.support.InMemoryTransactionRepository;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.List;
 import java.util.UUID;
+import reactor.core.publisher.Mono;
 
 /** Cablea en memoria los casos de uso de cuentas, estados de tarjeta y categorías. Hay dos espacios para probar el aislamiento. */
 class LedgerScenario {
@@ -32,6 +41,13 @@ class LedgerScenario {
     final FakeLedgerUsage usage = new FakeLedgerUsage();
     final List<AccountUsageContributor> contributors = new ArrayList<>();
     final PassThroughTransactionRunner tx = new PassThroughTransactionRunner();
+    final InMemoryTransactionRepository transactions = new InMemoryTransactionRepository();
+    final InMemoryExchangeRateRepository rates = new InMemoryExchangeRateRepository();
+    final FakeBalanceQuery balanceQuery = new FakeBalanceQuery();
+    final RecordingEventPublisher events = new RecordingEventPublisher();
+    /** Hogar (ws1) tiene moneda base PEN y Negocio (ws2) USD; los dos en la zona horaria de Lima. */
+    final WorkspaceSettingsProvider settings = id -> Mono.just(new WorkspaceSettings(id,
+            Currency.getInstance(id.equals(ws2) ? "USD" : "PEN"), ZoneId.of("America/Lima")));
 
     final AccountUsageGuard guard = new AccountUsageGuard(contributors);
     final ManageAccountsService manageAccounts = new ManageAccountsService(accounts, usage, guard, tx, clock);
@@ -40,6 +56,18 @@ class LedgerScenario {
     final SeedDefaultCategoriesService seed = new SeedDefaultCategoriesService(categories, tx, clock);
     final ListCategoriesService listCategories = new ListCategoriesService(categories, seed);
     final ManageCategoriesService manageCategories = new ManageCategoriesService(categories, usage, tx, clock);
+
+    final LedgerContext context = new LedgerContext(settings, clock);
+    final ExchangeRateLookup lookup = new ExchangeRateLookup(rates);
+    final TransactionAssembler assembler = new TransactionAssembler(accounts, categories, lookup);
+    final RegisterTransactionService register = new RegisterTransactionService(context, assembler, transactions, tx, events, clock);
+    final UpdateTransactionService update = new UpdateTransactionService(context, assembler, transactions, tx, events, clock);
+    final DeleteTransactionService delete = new DeleteTransactionService(transactions, tx, clock);
+    final ConfirmTransactionService confirm = new ConfirmTransactionService(context, transactions, tx, events, clock);
+    final TransactionQueryService transactionQuery = new TransactionQueryService(transactions);
+    final AccountBalancesService balances = new AccountBalancesService(context, balanceQuery, lookup);
+    final ExchangeRatesService exchangeRates = new ExchangeRatesService(rates);
+    final LedgerFacadeService facade = new LedgerFacadeService(register);
 
     WorkspaceAccess access(WorkspaceId workspace, WorkspaceRole role) {
         return new WorkspaceAccess(workspace, user, role);

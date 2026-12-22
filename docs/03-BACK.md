@@ -1311,6 +1311,64 @@ class RecurringAccountUsage implements AccountUsageContributor {
 - **Usos de una categoría**: hoy solo cuentan los movimientos. Presupuestos, recurrentes y proyectos que la referencien se suman en sus pasos.
 - **Categorías iniciales por nombre**: «Proyectos» e «Intereses y comisiones» las usarán los pasos 7 y 8; si se renombran, esos pasos deberán buscarla o crearla.
 
+## G14. Paso 4 implementado: movimientos, tipos de cambio y saldos (ledger B)
+
+**Estado:** entregado en el paquete `paso-4-movimientos-saldos.zip`. Cubre los 9 endpoints: `GET/POST /transactions`, `GET/PUT/DELETE /transactions/{id}`, `POST /transactions/{id}/confirm`, `GET/POST /exchange-rates` y `GET /accounts/balances`. **Contrato:** solo aclaraciones de texto en las reglas de estos endpoints (fecha futura, cuentas archivadas, tipo de cambio directo o invertido, clave de idempotencia consumida, orden total con `id`…); ningún endpoint ni campo nuevo. Decisiones y alternativas en `docs/adr/0010`.
+
+### G14.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Espacio y rol | Como el paso 3: el espacio sale de `@CurrentWorkspace WorkspaceAccess`. Leer: VIEWER; registrar, editar, borrar y confirmar: EDITOR (`RoleGuard`). Toda consulta SQL lleva `workspace_id`; lo de otro espacio responde 404 (o `VALIDATION_ERROR` si es una referencia del cuerpo) |
+| Reglas del movimiento | Viven en `Transaction.register`/`revise`/`confirm` (dominio). El monto > 0 (422 `AMOUNT_MUST_BE_POSITIVE`; el DTO no lleva `@Positive` a propósito). INCOME/EXPENSE exigen categoría del mismo tipo (422 `CATEGORY_KIND_MISMATCH`) y no llevan destino. TRANSFER exige destino distinto (422 `TRANSFER_SAME_ACCOUNT`), no lleva categoría y, entre monedas distintas, exige `toAmount` (422 `TO_AMOUNT_REQUIRED`); en la misma moneda el `toAmount` que llegue se ignora |
+| Tipo de cambio | Cuenta en moneda base: se ignora el que llegue. Otra moneda: el indicado, o el último guardado con fecha ≤ la del movimiento (directo o invertido); si no hay, 422 `EXCHANGE_RATE_REQUIRED`. Se guardan `exchangeRate` y `amountBase` (foto). `ExchangeRates.effectiveRate` elige entre directo e invertido |
+| Fechas | «Hoy» = reloj + zona horaria del espacio (`LedgerContext`). `POSTED` no puede ser futuro (400 en `date`); `PLANNED` sí. Confirmar un pendiente con fecha futura lo cuenta desde hoy |
+| Referencias | Cuentas y categoría se cargan del espacio y no pueden estar archivadas (al editar se acepta la que ya tenía). Proyecto y trabajo: lo valida la clave foránea y `TransactionConstraints` lo traduce a 400 |
+| Idempotencia | `Idempotency-Key` opcional (≤100). Reintento igual: original con 201, sin duplicar ni volver a publicar. Otro cuerpo: 409 `IDEMPOTENCY_KEY_REUSED`. Clave por espacio, consumida aunque se borre el movimiento. Carrera: se re-lee tras el rechazo del índice único |
+| Lista y cursor | Orden `(date, created_at, id)` desc; `limit` 1–200 (50 por defecto); `nextCursor` opaco; filtros `from`/`to` (inclusivos, 422 `INVALID_RANGE`), `accountId` (origen o destino), `categoryId`, `projectId`, `type`, `status`. No incluye borrados |
+| Editar / borrar / confirmar | PUT reemplaza y pasa de nuevo por todas las reglas (conserva id, autor, creación, idempotencia; `version` + 1). DELETE es lógico. Confirmar: solo PLANNED (422 `TRANSACTION_NOT_PLANNED`) |
+| Saldos | Una consulta SQL para todas las cuentas activas (no archivadas ni borradas); solo POSTED no borrados; `balanceBase` con el último tipo de cambio hasta hoy (vacío si no hay); `debt` solo en tarjetas |
+| Tipos de cambio | `POST` manual único por par, día y origen (409 `RATE_ALREADY_EXISTS`); `GET` del más reciente al más antiguo, con filtros `from`/`to`. Por espacio |
+| Evento | `TransactionPostedEvent` tras confirmar la transacción de BD, solo cuando el movimiento pasa a contar. Un fallo del oyente se registra y no deshace lo guardado |
+| Trazabilidad | El filtro del espacio escribe `userId` y `workspaceId` en el contexto de Reactor → MDC; `EventMetadata.current()` los entrega a los oyentes |
+
+### G14.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `identity.api` | `WorkspaceSettings`, `WorkspaceSettingsProvider` (implementado por `WorkspaceSettingsService` en identity) |
+| `ledger.api` | `LedgerFacade`, `NewTransaction`, `RegisteredTransaction`, `TransactionPostedEvent` |
+| `shared` | `Money.convertTo`; `EventMetadata`; `RequestIdContext` registra `userId` y `workspaceId` en el MDC; `WorkspaceResolverFilter` los escribe en el contexto; `SpringDomainEventPublisher` los deja en el log |
+| `domain` | `Transaction`, `TransactionDraft`, `TransactionType`, `TransactionStatus`, `Idempotency`, `ExchangeRate`, `ExchangeRates`, `TransactionCursor`, `TransactionFilter`, `AccountBalance` |
+| `application/port/in` | `RegisterTransactionUseCase`, `UpdateTransactionUseCase`, `DeleteTransactionUseCase`, `ConfirmTransactionUseCase`, `ListTransactionsQuery`, `GetAccountBalancesQuery`, `ManageExchangeRatesUseCase`, `TransactionCommand`, `TransactionQuery`, `TransactionPage`, `AccountBalanceView`, `ExchangeRateCommand` |
+| `application/port/out` | `TransactionRepository`, `ExchangeRateRepository`, `BalanceQueryPort` |
+| `application/service` | `RegisterTransactionService`, `UpdateTransactionService`, `DeleteTransactionService`, `ConfirmTransactionService`, `TransactionQueryService`, `AccountBalancesService`, `ExchangeRatesService`, `LedgerFacadeService`; auxiliares `LedgerContext`, `ExchangeRateLookup`, `TransactionAssembler`, `RequestFingerprint`, `TransactionEvents`, `TransactionConstraints` |
+| `adapter/in/web` | `TransactionController`, `ExchangeRateController`, `AccountController.balances`, DTOs de transacción, cambio y saldo |
+| `adapter/out/persistence` | `R2dbcTransactionRepository`, `R2dbcExchangeRateRepository`, `R2dbcBalanceQuery` |
+
+### G14.3 Cómo lo usa un módulo posterior
+
+```java
+// proyectos, ahorro, cuotas: registrar dinero SIEMPRE por ledger (mismo caso de uso, mismas reglas, misma idempotencia)
+ledgerFacade.registerExpense(access, date, amount, accountId, categoryId, "Pago 3 de 4", projectId, projectItemId, "POSTED", "pago-" + paymentId);
+ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId, null, "Aporte de diciembre", "POSTED", "aporte-" + id);
+
+// auditoría o metas: reaccionar a un movimiento que pasó a contar
+@EventListener void on(TransactionPostedEvent e) { EventMetadata meta = EventMetadata.current(); /* requestId, userId, workspaceId */ }
+```
+
+### G14.4 Verificación y límites conocidos
+
+- **SQL validado contra PostgreSQL real** (`tools/verificacion/sql-check.sh`): inserción, lectura con la moneda de la cuenta, huella en `metadata`, índice único de idempotencia por espacio, clave foránea de proyecto (nombre del constraint), actualización, borrado lógico, cursor sin repetir ni saltar (con empates de fecha y creación), filtros, saldos con transferencias entre monedas y tarjeta, y tipos de cambio (desempate manual/API). **No cubre** el binding de R2DBC ni el mapeo de filas: eso lo prueba el Postman (`finanzas-paso4`, 99 requests).
+- **Testcontainers sigue pendiente** (ver `docs/06-CONTINUAR.md`).
+- **`EventMetadata` y la propagación al MDC** no se pudieron ejecutar fuera de Spring (necesitan logback y `context-propagation`); las cubre la prueba `EventMetadataTest` en tu entorno.
+- **Tipo de cambio escrito en un movimiento no se guarda** como el del día (decisión abierta, ver ADR 0010).
+- **Proyecto/trabajo**: hasta el paso de proyectos solo los comprueba la clave foránea.
+- **Auditoría de cambios:** el contrato dice que una edición «queda en el historial». El paso 12 necesitará eventos de edición y de borrado (hoy solo existe `TransactionPostedEvent`).
+- **Restaurar movimientos borrados:** el contrato lo menciona para después; el borrado es lógico y la clave de idempotencia sigue consumida.
+- **`balanceBase`:** usa el último tipo de cambio hasta hoy; si cambias la moneda base del espacio, los `amountBase` ya guardados no se recalculan.
+- **Cuentas archivadas:** no aparecen en `/accounts/balances` (su saldo no entra en ningún total).
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)

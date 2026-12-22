@@ -1,0 +1,33 @@
+package com.finanzas.ledger.application.port.out;
+
+import com.finanzas.ledger.domain.Transaction;
+import com.finanzas.ledger.domain.TransactionCursor;
+import com.finanzas.ledger.domain.TransactionFilter;
+import com.finanzas.shared.domain.WorkspaceId;
+import java.time.Instant;
+import java.util.UUID;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/** Toda consulta lleva el espacio: un movimiento de otro espacio no existe para quien pregunta. */
+public interface TransactionRepository {
+
+    Mono<Transaction> save(Transaction transaction);
+
+    Mono<Transaction> update(Transaction transaction);
+
+    /** El movimiento, o vacío si no existe en el espacio o está borrado. */
+    Mono<Transaction> findById(WorkspaceId workspaceId, UUID id);
+
+    /** El movimiento de esa clave de idempotencia, BORRADO O NO (la clave sigue consumida), o vacío. */
+    Mono<Transaction> findByIdempotencyKey(WorkspaceId workspaceId, String key);
+
+    /** Borrado lógico. */
+    Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at);
+
+    /**
+     * Hasta {@code limit} movimientos no borrados, del más reciente al más antiguo (fecha, creación, id), que cumplan
+     * el filtro y vengan DESPUÉS de {@code after} (null = desde el principio).
+     */
+    Flux<Transaction> findPage(WorkspaceId workspaceId, TransactionFilter filter, TransactionCursor after, int limit);
+}

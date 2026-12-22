@@ -1,12 +1,14 @@
 package com.finanzas.ledger.adapter.in.web;
 
 import com.finanzas.identity.api.WorkspaceAccess;
+import com.finanzas.ledger.adapter.in.web.dto.AccountBalanceResponse;
 import com.finanzas.ledger.adapter.in.web.dto.AccountRequest;
 import com.finanzas.ledger.adapter.in.web.dto.AccountResponse;
 import com.finanzas.ledger.adapter.in.web.dto.CardStatementResponse;
 import com.finanzas.ledger.adapter.in.web.dto.StatementRequest;
 import com.finanzas.ledger.adapter.in.web.mapper.LedgerWebMapper;
 import com.finanzas.ledger.application.port.in.AccountCommand;
+import com.finanzas.ledger.application.port.in.GetAccountBalancesQuery;
 import com.finanzas.ledger.application.port.in.ListAccountsQuery;
 import com.finanzas.ledger.application.port.in.ManageAccountsUseCase;
 import com.finanzas.ledger.application.port.in.ManageStatementsUseCase;
@@ -39,11 +41,14 @@ class AccountController {
     private final ManageAccountsUseCase manage;
     private final ListAccountsQuery query;
     private final ManageStatementsUseCase statements;
+    private final GetAccountBalancesQuery balances;
 
-    AccountController(ManageAccountsUseCase manage, ListAccountsQuery query, ManageStatementsUseCase statements) {
+    AccountController(ManageAccountsUseCase manage, ListAccountsQuery query, ManageStatementsUseCase statements,
+                      GetAccountBalancesQuery balances) {
         this.manage = manage;
         this.query = query;
         this.statements = statements;
+        this.balances = balances;
     }
 
     @GetMapping
@@ -56,6 +61,12 @@ class AccountController {
     @ResponseStatus(HttpStatus.CREATED)
     Mono<AccountResponse> create(@CurrentWorkspace WorkspaceAccess access, @Valid @RequestBody AccountRequest body) {
         return manage.create(access, toCommand(body)).map(LedgerWebMapper::toResponse);
+    }
+
+    /** La ruta literal /balances tiene prioridad sobre /{accountId}. */
+    @GetMapping("/balances")
+    Flux<AccountBalanceResponse> balances(@CurrentWorkspace WorkspaceAccess access) {
+        return balances.balances(access).map(LedgerWebMapper::toResponse);
     }
 
     @GetMapping("/{accountId}")
