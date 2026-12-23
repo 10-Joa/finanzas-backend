@@ -2,6 +2,7 @@ package com.finanzas.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.shared.application.RequestIdContext;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;

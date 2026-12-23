@@ -2,9 +2,11 @@ package com.finanzas.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.shared.application.RequestIdContext;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
+import io.r2dbc.spi.R2dbcNonTransientResourceException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ProblemDetail;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -40,6 +42,14 @@ class GlobalExceptionHandlerTest {
     void sin_permiso_es_403() {
         ProblemDetail p = handler.forbidden(new ForbiddenException("NOT_A_MEMBER", "No perteneces a este espacio"), exchange());
         assertThat(p.getStatus()).isEqualTo(403);
+    }
+
+    @Test
+    void un_valor_que_la_base_no_admite_es_400_y_no_500() {
+        Exception nul = new IllegalStateException(new R2dbcNonTransientResourceException("invalid byte sequence", "22021"));
+        assertThat(handler.unexpected(nul, exchange()).getStatus()).isEqualTo(400);
+        Exception down = new IllegalStateException(new R2dbcNonTransientResourceException("conexión", "08006"));
+        assertThat(handler.unexpected(down, exchange()).getStatus()).isEqualTo(500);
     }
 
     @Test

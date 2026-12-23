@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.finanzas.identity.application.port.out.SendEmailPort.EmailMessage;
+import com.finanzas.identity.application.port.out.SendEmailPort.EmailNotSentException;
 import jakarta.mail.MessagingException;
 import jakarta.mail.SendFailedException;
 import jakarta.mail.internet.MimeMessage;
@@ -69,16 +70,17 @@ class SmtpEmailAdapterTest {
         for (int i = 0; i < 5; i++) {
             failures.add(new MailSendException("sin conexión"));
         }
-        assertThatThrownBy(() -> adapter.send(MESSAGE).block()).isInstanceOf(MailSendException.class);
+        assertThatThrownBy(() -> adapter.send(MESSAGE).block()).isInstanceOf(EmailNotSentException.class);
         assertThat(attempts).hasSize(3);
     }
 
     @Test
     void un_rechazo_definitivo_o_una_clave_incorrecta_no_se_reintentan() {
-        failures.add(rejected("550 5.1.1 no existe"));
-        assertThatThrownBy(() -> adapter.send(MESSAGE).block()).isInstanceOf(MailSendException.class);
+        failures.add(rejected("550 5.1.1 <ana.perez@correo.com> no existe"));
+        assertThatThrownBy(() -> adapter.send(MESSAGE).block()).isInstanceOf(EmailNotSentException.class)
+                .hasMessageContaining("a***@correo.com").hasMessageNotContaining("perez");
         failures.add(new MailAuthenticationException("535 clave incorrecta"));
-        assertThatThrownBy(() -> adapter.send(MESSAGE).block()).isInstanceOf(MailAuthenticationException.class);
+        assertThatThrownBy(() -> adapter.send(MESSAGE).block()).isInstanceOf(EmailNotSentException.class).hasMessageContaining("535");
         assertThat(attempts).hasSize(2);
     }
 }

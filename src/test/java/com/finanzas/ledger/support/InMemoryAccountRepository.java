@@ -56,6 +56,16 @@ public class InMemoryAccountRepository implements AccountRepository {
     }
 
     @Override
+    public Mono<Account> findByIdForShare(WorkspaceId workspaceId, UUID id) {
+        return findById(workspaceId, id);
+    }
+
+    @Override
+    public Mono<Account> findByIdForUpdate(WorkspaceId workspaceId, UUID id) {
+        return findById(workspaceId, id);
+    }
+
+    @Override
     public Flux<Account> findAll(WorkspaceId workspaceId, boolean includeArchived) {
         return Flux.fromIterable(saved.stream()
                 .filter(a -> a.workspaceId().equals(workspaceId) && !deleted.contains(a.id()) && (includeArchived || !a.archived()))

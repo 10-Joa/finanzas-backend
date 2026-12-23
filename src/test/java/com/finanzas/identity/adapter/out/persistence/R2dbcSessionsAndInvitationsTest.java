@@ -2,6 +2,7 @@ package com.finanzas.identity.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.identity.domain.PasswordResetToken;
 import java.time.temporal.ChronoUnit;
 import org.springframework.dao.DuplicateKeyException;
 import com.finanzas.identity.domain.ActiveSession;
@@ -21,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import reactor.core.publisher.Flux;
 
 @Testcontainers(disabledWithoutDocker = true)
 class R2dbcSessionsAndInvitationsTest {
@@ -60,6 +62,29 @@ class R2dbcSessionsAndInvitationsTest {
 
     private List<UUID> active() {
         return tokens.findActive(user).map(ActiveSession::id).collectList().block();
+    }
+
+    @Test
+    void un_enlace_de_recuperacion_se_gasta_una_sola_vez_aunque_lleguen_varios_a_la_vez() {
+        R2dbcPasswordResetTokenRepository links = new R2dbcPasswordResetTokenRepository(DB);
+        PasswordResetToken link = new PasswordResetToken(UUID.randomUUID(), user, UUID.randomUUID().toString(), now.plusSeconds(900), null);
+        PasswordResetToken pending = new PasswordResetToken(UUID.randomUUID(), user, UUID.randomUUID().toString(), now.plusSeconds(900), null);
+        PasswordResetToken expired = new PasswordResetToken(UUID.randomUUID(), user, UUID.randomUUID().toString(), now.minusSeconds(1), null);
+        Flux.just(link, pending, expired).concatMap(links::save).blockLast();
+
+        List<Boolean> results = Flux.range(0, 8).flatMap(i -> links.consume(link.id(), now)).collectList().block();
+        assertThat(results).containsOnlyOnce(true).hasSize(8);
+        assertThat(links.consume(expired.id(), now).block()).isFalse();
+        links.revokeAllForUser(user, now).block();
+        assertThat(links.consume(pending.id(), now).block()).isFalse();
+    }
+
+    @Test
+    void una_cuenta_deshabilitada_pierde_sus_sesiones() {
+        RefreshToken token = open();
+        assertThat(tokens.isActive(token.id()).block()).isTrue();
+        sql("UPDATE users SET disabled_at = now() WHERE id = '" + user.value() + "'");
+        assertThat(tokens.isActive(token.id()).block()).isFalse();
     }
 
     @Test

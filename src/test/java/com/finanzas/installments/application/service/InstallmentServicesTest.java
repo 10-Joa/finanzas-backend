@@ -227,6 +227,20 @@ class InstallmentServicesTest {
     }
 
     @Test
+    void la_compra_no_se_borra_mientras_el_plan_este_activo() {
+        InstallmentPlan plan = service.create(as(WorkspaceRole.EDITOR), command(card, "100", 1, null, true, null)).block();
+        Runnable deletePurchase = () -> hooks.onTransactionDeleted(as(WorkspaceRole.EDITOR), plan.purchaseTransactionId()).block();
+        assertThat(Expect.thrown(ConflictException.class, deletePurchase::run).code()).isEqualTo("TRANSACTION_IN_USE");
+
+        UUID payment = pay(plan, 1, bank, "100", null).paymentTransactionId();
+        deletePurchase.run();   // terminado el plan, ya se puede
+        hooks.onTransactionDeleted(as(WorkspaceRole.EDITOR), payment).block();
+        Expect.thrown(ConflictException.class, deletePurchase::run);
+        service.delete(as(WorkspaceRole.EDITOR), plan.id()).block();
+        deletePurchase.run();   // borrado el plan, también
+    }
+
+    @Test
     void solo_se_borra_sin_cuotas_pagadas() {
         InstallmentPlan paid = create("300", 3, null);
         pay(paid, 1, bank, "100", null);

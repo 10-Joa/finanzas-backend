@@ -29,7 +29,7 @@ class ArchitectureTest {
     /** La aplicación (casos de uso) no conoce a los adaptadores. */
     @ArchTest
     static final ArchRule application_does_not_know_adapters = noClasses().that().resideInAPackage("..application..")
-            .should().dependOnClassesThat().resideInAPackage("..adapter..");
+            .should().dependOnClassesThat().resideInAnyPackage("..adapter..", "com.finanzas.shared.web..");
 
     /** Los adaptadores de entrada pasan por los puertos de entrada, no por la implementación ni por los adaptadores de salida. */
     @ArchTest

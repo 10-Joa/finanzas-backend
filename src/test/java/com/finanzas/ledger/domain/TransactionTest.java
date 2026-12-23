@@ -51,6 +51,18 @@ class TransactionTest {
                 toAmount == null ? null : n(toAmount), null, null, null, null, null);
     }
 
+    @Test
+    void ni_el_equivalente_ni_la_fecha_se_salen_de_lo_que_se_puede_guardar() {
+        TransactionDraft huge = new TransactionDraft(TransactionType.EXPENSE, TransactionStatus.POSTED, TODAY, n("999999999999"), usd, null, null, n("3.7"),
+                food, null, null, null);
+        assertThat(Expect.thrown(ValidationException.class, () -> register(huge)).field()).isEqualTo("amount");
+        for (LocalDate date : new LocalDate[] {LocalDate.of(1899, 12, 31), LocalDate.of(2201, 1, 1), LocalDate.MAX}) {
+            TransactionDraft odd = new TransactionDraft(TransactionType.EXPENSE, TransactionStatus.PLANNED, date, n("1"), cash, null, null, null,
+                    food, null, null, null);
+            assertThat(Expect.thrown(ValidationException.class, () -> register(odd)).field()).isEqualTo("date");
+        }
+    }
+
     // ---- registro básico ----
 
     @Test

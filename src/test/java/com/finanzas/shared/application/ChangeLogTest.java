@@ -10,7 +10,7 @@ import com.finanzas.identity.support.TestClock;
 import com.finanzas.shared.domain.EntityChangedEvent;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
-import com.finanzas.shared.web.RequestIdContext;
+import com.finanzas.shared.application.RequestIdContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

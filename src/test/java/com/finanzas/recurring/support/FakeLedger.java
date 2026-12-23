@@ -43,6 +43,11 @@ public class FakeLedger implements LedgerFacade {
     }
 
     @Override
+    public Mono<RegisteredTransaction> findByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
+        throw unused();
+    }
+
+    @Override
     public Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
         throw unused();
     }

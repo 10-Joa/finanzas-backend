@@ -80,6 +80,11 @@ public class InMemoryTransactionRepository implements TransactionRepository {
     }
 
     @Override
+    public Mono<Transaction> findByIdForUpdate(WorkspaceId workspaceId, UUID id) {
+        return findById(workspaceId, id);
+    }
+
+    @Override
     public Mono<Transaction> findByIdempotencyKey(WorkspaceId workspaceId, String key) {
         return Mono.justOrEmpty(saved.stream().filter(t -> t.workspaceId().equals(workspaceId)
                 && t.idempotency() != null && t.idempotency().key().equals(key)).findFirst());

@@ -3,7 +3,7 @@ package com.finanzas.recurring.adapter.in.job;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-import com.finanzas.shared.web.RequestIdContext;
+import com.finanzas.shared.application.RequestIdContext;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;

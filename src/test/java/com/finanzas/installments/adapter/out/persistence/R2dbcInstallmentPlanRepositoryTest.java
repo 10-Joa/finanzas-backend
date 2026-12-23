@@ -112,6 +112,24 @@ class R2dbcInstallmentPlanRepositoryTest {
         assertThat(repository.existsActiveWithCard(ws, card).block()).isFalse();
     }
 
+    @Test
+    void reconoce_la_compra_de_un_plan_activo() {
+        UUID purchase = transfer();
+        InstallmentPlan plan = repository.save(InstallmentPlan.create(ws, new PlanDraft(card, "Laptop", Money.of("100", "USD"), 1,
+                InterestType.NONE, null, LocalDate.parse("2027-01-31"), null)).withPurchase(purchase)).block();
+        assertThat(repository.existsActiveWithPurchase(ws, purchase).block()).isTrue();
+        assertThat(repository.existsActiveWithPurchase(other, purchase).block()).isFalse();
+        assertThat(repository.existsActiveWithPurchase(ws, transfer()).block()).isFalse();
+
+        UUID payment = transfer();
+        repository.savePayment(plan.pay(1, Money.of("100", "USD"), payment), 1).block();
+        assertThat(repository.existsActiveWithPurchase(ws, purchase).block()).isFalse();
+        repository.reopenPaidWith(ws, payment).block();
+        assertThat(repository.existsActiveWithPurchase(ws, purchase).block()).isTrue();
+        repository.markDeleted(ws, plan.id(), Instant.now()).block();
+        assertThat(repository.existsActiveWithPurchase(ws, purchase).block()).isFalse();
+    }
+
     /** Dos pagos de la misma cuota a la vez: el segundo espera al primero y encuentra la cuota pagada. */
     @Test
     void dos_pagos_a_la_vez_solo_dejan_uno() {

@@ -33,6 +33,7 @@ import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Collections;
@@ -84,6 +85,15 @@ class ProjectServicesTest {
 
     private ItemStatus status(Project project) {
         return projects.summary(viewer, project.id()).block().progress().unassignedItems().get(0).status();
+    }
+
+    @Test
+    void reintentar_al_dia_siguiente_conserva_la_fecha_del_primer_envio() {
+        Project house = project("Casa");
+        LocalDate first = payments.pay(editor, house.id(), payment("5", bank, null, null), "clave").block().date();
+        clock.advance(Duration.ofDays(1));
+        assertThat(payments.pay(editor, house.id(), payment("5", bank, null, null), "clave").block().date()).isEqualTo(first);
+        assertThat(payments.pay(editor, house.id(), payment("5", bank, null, null), null).block().date()).isEqualTo(first.plusDays(1));
     }
 
     @Test

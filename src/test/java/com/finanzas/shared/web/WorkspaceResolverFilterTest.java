@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceAccessResolver;
 import com.finanzas.identity.api.WorkspaceRole;
+import com.finanzas.shared.application.RequestIdContext;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.security.Principal;

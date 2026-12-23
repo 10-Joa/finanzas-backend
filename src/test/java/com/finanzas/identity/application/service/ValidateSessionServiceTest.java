@@ -7,6 +7,7 @@ import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.support.FakePasswordHasher;
 import com.finanzas.identity.support.FakeTokenIssuer;
+import com.finanzas.identity.support.InMemoryPasswordResetTokenRepository;
 import com.finanzas.identity.support.InMemoryRefreshTokenRepository;
 import com.finanzas.identity.support.InMemoryUserRepository;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
@@ -27,7 +28,7 @@ class ValidateSessionServiceTest {
     private final ValidateSessionService validate = new ValidateSessionService(refreshTokens);
     private final RefreshSessionService refresh = new RefreshSessionService(refreshTokens, users, opaque, sessions, new PassThroughTransactionRunner(), clock);
     private final LogoutService logout = new LogoutService(refreshTokens, opaque, clock);
-    private final ChangePasswordService change = new ChangePasswordService(users, refreshTokens, new FakePasswordHasher(),
+    private final ChangePasswordService change = new ChangePasswordService(new InMemoryPasswordResetTokenRepository(), users, refreshTokens, new FakePasswordHasher(),
             new PassThroughTransactionRunner(), clock);
     private User user;
 
