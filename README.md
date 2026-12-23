@@ -36,7 +36,9 @@ Las colecciones de Postman están en `postman/`. `bash postman/run-postman.sh 6`
 | Contrato OpenAPI | http://localhost:8080/openapi.yaml |
 | Salud | http://localhost:8080/actuator/health |
 
-El contrato describe los 101 endpoints; los controladores se implementan por pasos (ver `docs/03-BACK.md`, sección G10).
+Si tu base de datos es anterior al paso 9B, ejecuta `db/V9__asset_contents.sql` (ver `db/README.md`).
+
+El contrato describe los 103 endpoints; los controladores se implementan por pasos (ver `docs/03-BACK.md`, sección G10).
 
 ## Estructura
 

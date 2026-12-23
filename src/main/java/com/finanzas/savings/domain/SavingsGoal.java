@@ -18,7 +18,7 @@ import java.util.UUID;
 public record SavingsGoal(UUID id, WorkspaceId workspaceId, String name, GoalStatus status, BigDecimal manualTarget,
                           Currency currency, LocalDate targetDate, DatePrecision datePrecision, BigDecimal plannedMonthly,
                           BigDecimal expectedReturnRate, UUID linkedAccountId, int priority, GoalProfile profile,
-                          Instant achievedAt, BigDecimal itemsTotal, BigDecimal saved) {
+                          Instant achievedAt, BigDecimal itemsTotal, BigDecimal saved, UUID coverAssetId) {
 
     private static final BigDecimal MAX_RATE = BigDecimal.TEN;
     private static final int RATE_SCALE = 4;
@@ -30,7 +30,7 @@ public record SavingsGoal(UUID id, WorkspaceId workspaceId, String name, GoalSta
         Currency currency = draft.currency() == null ? base : draft.currency();
         BigDecimal zero = Money.zero(currency).amount();
         return new SavingsGoal(UUID.randomUUID(), workspaceId, null, GoalStatus.IDEA, null, currency, null, null, null, null,
-                null, 0, GoalProfile.EMPTY, null, zero, zero).revise(draft, now);
+                null, 0, GoalProfile.EMPTY, null, zero, zero, null).revise(draft, now);
     }
 
     /**
@@ -46,12 +46,14 @@ public record SavingsGoal(UUID id, WorkspaceId workspaceId, String name, GoalSta
         return new SavingsGoal(id, workspaceId, Inputs.name(d.name()), newStatus, hasItems() ? manualTarget : target, newCurrency,
                 precision == DatePrecision.MONTH ? d.targetDate().withDayOfMonth(1) : d.targetDate(), precision,
                 Inputs.positive("plannedMonthly", d.plannedMonthly(), newCurrency), rate(d.expectedReturnRate()),
-                d.linkedAccountId(), priority(d.priority()), profile, achievedAt(newStatus, now), itemsTotal, saved);
+                d.linkedAccountId(), priority(d.priority()), profile, achievedAt(newStatus, now), itemsTotal, saved,
+                coverAssetId);
     }
 
     public SavingsGoal withProfile(GoalProfile newProfile) {
         return new SavingsGoal(id, workspaceId, name, status, manualTarget, currency, targetDate, datePrecision, plannedMonthly,
-                expectedReturnRate, linkedAccountId, priority, newProfile, achievedAt, itemsTotal, saved);
+                expectedReturnRate, linkedAccountId, priority, newProfile, achievedAt, itemsTotal, saved,
+                coverAssetId);
     }
 
     /** La suma de los rubros o, si no hay ninguno con monto, el escrito a mano; null si la meta es solo una idea. */

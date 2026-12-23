@@ -30,7 +30,7 @@ class R2dbcGoalRepository implements GoalRepository {
     /** Con la suma de sus rubros y de sus aportes, que no se guardan. */
     private static final String SELECT = "SELECT g.id, g.workspace_id, g.name, g.status, g.target_amount, g.currency, "
             + "g.target_date, g.date_precision, g.planned_monthly, g.expected_return_rate, g.linked_account_id, g.priority, "
-            + "g.destination, g.duration_label, g.motivation_quote, g.notes, g.achieved_at, "
+            + "g.destination, g.duration_label, g.motivation_quote, g.notes, g.achieved_at, g.cover_asset_id, "
             + "(SELECT COALESCE(SUM(i.amount), 0) FROM goal_items i WHERE i.goal_id = g.id "
             + "AND i.workspace_id = g.workspace_id AND i.deleted_at IS NULL) AS items_total, "
             + "(SELECT COALESCE(SUM(c.amount), 0) FROM savings_contributions c WHERE c.goal_id = g.id "
@@ -235,7 +235,8 @@ class R2dbcGoalRepository implements GoalRepository {
                 row.get("priority", Integer.class),
                 new GoalProfile(row.get("destination", String.class), row.get("duration_label", String.class),
                         row.get("motivation_quote", String.class), row.get("notes", String.class)),
-                achieved == null ? null : achieved.toInstant(), money(row, "items_total", currency), money(row, "saved", currency));
+                achieved == null ? null : achieved.toInstant(), money(row, "items_total", currency), money(row, "saved", currency),
+                row.get("cover_asset_id", UUID.class));
     }
 
     private static BigDecimal money(Readable row, String column, Currency currency) {

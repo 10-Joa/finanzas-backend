@@ -1,6 +1,6 @@
 -- =====================================================================
--- finanzas-schema.sql : crea TODAS las tablas de Finanzas Personales (26 tablas)
--- Equivale a las migraciones V1 a V8 de finanzas-api, en un solo archivo.
+-- finanzas-schema.sql : crea TODAS las tablas de Finanzas Personales (27 tablas)
+-- Equivale a las migraciones V1 a V9 de finanzas-api, en un solo archivo.
 -- Probado en PostgreSQL 16 (la imagen de desarrollo es postgres:17).
 --
 -- CÓMO EJECUTARLO (con el contenedor "finanzas-postgres" corriendo):
@@ -535,5 +535,20 @@ BEGIN
                         FOR EACH ROW EXECUTE FUNCTION set_updated_at()', t.table_name, t.table_name);
     END LOOP;
 END $$;
+
+-- ---------------------------------------------------------------------
+-- V9__asset_contents.sql
+-- ---------------------------------------------------------------------
+-- V9: contenido de las fotos. Va aparte de assets para no leer los bytes al consultar sus datos.
+-- storage_key queda libre para un almacenamiento externo; null = el contenido está en asset_contents.
+
+CREATE TABLE asset_contents (
+    asset_id     uuid PRIMARY KEY,
+    workspace_id uuid  NOT NULL,
+    content      bytea NOT NULL,
+    CONSTRAINT fk_asset_content FOREIGN KEY (asset_id, workspace_id) REFERENCES assets (id, workspace_id) ON DELETE CASCADE
+);
+
+ALTER TABLE assets ALTER COLUMN storage_key DROP NOT NULL;
 
 COMMIT;

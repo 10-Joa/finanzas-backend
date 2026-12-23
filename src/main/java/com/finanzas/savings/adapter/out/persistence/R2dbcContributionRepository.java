@@ -84,6 +84,22 @@ class R2dbcContributionRepository implements ContributionRepository {
     }
 
     @Override
+    public Mono<BigDecimal> sumSince(WorkspaceId workspaceId, UUID goalId, LocalDate from) {
+        return db.sql("SELECT COALESCE(SUM(amount), 0) AS total FROM savings_contributions "
+                        + "WHERE workspace_id = :ws AND goal_id = :goal AND date >= :from AND deleted_at IS NULL")
+                .bind("ws", workspaceId.value())
+                .bind("goal", goalId)
+                .bind("from", from)
+                .map(row -> row.get("total", BigDecimal.class))
+                .one();
+    }
+
+    @Override
+    public Mono<Void> markContributionDeleted(WorkspaceId workspaceId, UUID id, Instant at) {
+        return markDeleted("id", workspaceId, id, at);
+    }
+
+    @Override
     public Mono<Void> markDeletedByTransaction(WorkspaceId workspaceId, UUID transactionId, Instant at) {
         return markDeleted("transaction_id", workspaceId, transactionId, at);
     }

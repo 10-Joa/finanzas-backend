@@ -36,6 +36,17 @@ public record Contribution(UUID id, UUID goalId, LocalDate date, BigDecimal amou
         return amount.signum() < 0;
     }
 
+    /** El que movió dinero se borra con su movimiento, y quitar uno no puede dejar la meta en negativo. */
+    public void requireDeletable(SavingsGoal goal) {
+        if (transactionId != null) {
+            throw new ValidationException("contributionId",
+                    "Este aporte movió dinero entre tus cuentas: borra su movimiento y se irá con él");
+        }
+        if (!isWithdrawal() && goal.saved().subtract(amount).signum() < 0) {
+            throw new ValidationException("contributionId", "Hay retiros que dependen de este aporte: bórralos primero");
+        }
+    }
+
     public Contribution withTransaction(UUID id) {
         return new Contribution(this.id, goalId, date, amount, note, id, createdBy);
     }

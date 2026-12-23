@@ -31,7 +31,7 @@ class SavingsGoalTest {
     private static SavingsGoal with(SavingsGoal g, String items, String saved) {
         return new SavingsGoal(g.id(), g.workspaceId(), g.name(), g.status(), g.manualTarget(), g.currency(), g.targetDate(),
                 g.datePrecision(), g.plannedMonthly(), g.expectedReturnRate(), g.linkedAccountId(), g.priority(), g.profile(),
-                g.achievedAt(), new BigDecimal(items), new BigDecimal(saved));
+                g.achievedAt(), new BigDecimal(items), new BigDecimal(saved), null);
     }
 
     private static String invalid(GoalDraft draft) {
