@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Finanzas API · Pasos 1 y 1b: Autenticación y sesiones",
-    "description": "Prueba de los 8 endpoints de Auth. Ejecuta las carpetas en orden (Collection Runner o una por una). Cada request trae pruebas automáticas. Guarda tokens en variables de la colección.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo (`./gradlew bootRun`).\n\nPara el flujo de recuperación de contraseña: con MAIL_ENABLED=false (por defecto) el enlace sale en el log del servidor («[CORREO SIMULADO]»); copia el token en la variable `resetToken`.",
+    "description": "Prueba de los 8 endpoints de Auth. Ejecuta las carpetas en orden (Collection Runner o una por una). Cada request trae pruebas automáticas. Guarda tokens en variables de la colección.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo (`./gradlew bootRun`).\n\nLa recuperación de contraseña lee el token sola desde Mailpit (el buzón de desarrollo), sin copiar nada a mano. Para eso:\n1. Mailpit abierto (una sola vez): `docker run -d --name finanzas-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit`. Los correos se ven en http://localhost:8025.\n2. El API enviando correo: en PowerShell, `$env:MAIL_ENABLED=\"true\"; ./gradlew bootRun`.\n\nSin Mailpit, la petición «4. Reset password» se omite con un aviso en la consola y lo demás sigue funcionando.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -22,6 +22,10 @@
     {
       "key": "baseUrl",
       "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "mailUrl",
+      "value": "http://localhost:8025"
     },
     {
       "key": "email",
@@ -1001,7 +1005,7 @@
                 "forgot-password"
               ]
             },
-            "description": "Siempre responde 202. En desarrollo (MAIL_ENABLED=false) el correo se escribe en el LOG del servidor: busca «[CORREO SIMULADO]» y copia lo que va después de `#token=` en la variable `resetToken`.",
+            "description": "Siempre responde 202. El correo con el enlace llega a Mailpit (con MAIL_ENABLED=true) o, si no, se escribe en el log del servidor («[CORREO SIMULADO]»).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{email}}\"\n}",
@@ -1124,14 +1128,29 @@
           }
         },
         {
-          "name": "4. Reset password con el token del log (204)",
+          "name": "4. Reset password con el token del correo (204)",
           "event": [
             {
               "listen": "prerequest",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "if (!pm.collectionVariables.get('resetToken')) { console.warn('Falta la variable resetToken: cópiala del log del servidor (después de #token=)'); }"
+                  "// Lee el último correo de esta cuenta en Mailpit y saca el token del enlace (#token=...). Sin Mailpit, omite la petición.",
+                  "const mail = pm.variables.get('mailUrl') + '/api/v1';",
+                  "const skip = reason => {",
+                  "  console.warn('Se omite el reset: ' + reason + '. Abre Mailpit y arranca el API con MAIL_ENABLED=true (ver la descripción de la colección).');",
+                  "  pm.execution.skipRequest();",
+                  "};",
+                  "pm.sendRequest(mail + '/search?query=' + encodeURIComponent('to:\"' + pm.variables.get('email') + '\"'), (error, list) => {",
+                  "  if (error || list.code !== 200) { return skip('Mailpit no responde en ' + mail); }",
+                  "  const messages = list.json().messages;",
+                  "  if (!messages.length) { return skip('no llegó el correo a Mailpit'); }",
+                  "  pm.sendRequest(mail + '/message/' + messages[0].ID, (failure, message) => {",
+                  "    const found = failure ? null : message.json().Text.match(/#token=([^\\s\"'<>]+)/);",
+                  "    if (!found) { return skip('el correo no trae el enlace'); }",
+                  "    pm.collectionVariables.set('resetToken', found[1]);",
+                  "  });",
+                  "});"
                 ]
               }
             },
@@ -1169,7 +1188,7 @@
                 "reset-password"
               ]
             },
-            "description": "Cambia la contraseña y cierra todas las sesiones. Si da 404, copiaste mal el token o venció (1 hora).",
+            "description": "Cambia la contraseña y cierra todas las sesiones. El token se lee solo del correo que llegó a Mailpit.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
