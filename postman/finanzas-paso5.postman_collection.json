@@ -1,0 +1,2996 @@
+{
+  "info": {
+    "name": "Finanzas API · Paso 5: Reportes del Resumen y la Semana",
+    "description": "Prueba de GET /reports/weekly y GET /reports/monthly con números exactos y los dos criterios de tarjetas. Ejecuta la colección COMPLETA y EN ORDEN con el Collection Runner: cada carpeta depende de las anteriores.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "ownerEmail",
+      "value": ""
+    },
+    {
+      "key": "ownerToken",
+      "value": ""
+    },
+    {
+      "key": "viewerEmail",
+      "value": ""
+    },
+    {
+      "key": "viewerToken",
+      "value": ""
+    },
+    {
+      "key": "wsId",
+      "value": ""
+    },
+    {
+      "key": "viewerPersonalWsId",
+      "value": ""
+    },
+    {
+      "key": "inviteToken",
+      "value": ""
+    },
+    {
+      "key": "foodId",
+      "value": ""
+    },
+    {
+      "key": "salaryId",
+      "value": ""
+    },
+    {
+      "key": "cashId",
+      "value": ""
+    },
+    {
+      "key": "bankId",
+      "value": ""
+    },
+    {
+      "key": "usdId",
+      "value": ""
+    },
+    {
+      "key": "cardId",
+      "value": ""
+    },
+    {
+      "key": "savingsId",
+      "value": ""
+    },
+    {
+      "key": "goneId",
+      "value": ""
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 · Preparación (espacio dedicado, fechas fijas de octubre y noviembre de 2026)",
+      "item": [
+        {
+          "name": "Registrar a Ana Dueña",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('runId', Date.now());",
+                  "pm.collectionVariables.set('ownerEmail', 'owner5.' + pm.collectionVariables.get('runId') + '@correo.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('ownerToken', b.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana Dueña\",\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"MiClave2026\",\n  \"timezone\": \"America/Lima\",\n  \"baseCurrency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Registrar a Beto Visualizador",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('viewerEmail', 'viewer5.' + pm.collectionVariables.get('runId') + '@correo.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('viewerToken', b.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Beto Visualizador\",\n  \"email\": \"{{viewerEmail}}\",\n  \"password\": \"MiClave2026\",\n  \"timezone\": \"America/Lima\",\n  \"baseCurrency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3. Crear el espacio «Reportes» (PEN; por defecto lunes y ON_PAYMENT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('wsId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Reportes\",\n  \"baseCurrency\": \"PEN\",\n  \"timezone\": \"America/Lima\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4. Ana invita a Beto (VIEWER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('inviteToken', pm.response.json().link.split('#token=')[1]);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces/{{wsId}}/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces",
+                "{{wsId}}",
+                "invitations"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{viewerEmail}}\",\n  \"role\": \"VIEWER\",\n  \"sendEmail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. Beto acepta",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invitations/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invitations",
+                "accept"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{viewerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6. Espacio personal de Beto",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('viewerPersonalWsId', pm.response.json().find(w => w.role === 'OWNER').id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{viewerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7. Categorías",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('foodId', b.find(c => c.name === 'Comida').id);",
+                  "pm.collectionVariables.set('salaryId', b.find(c => c.name === 'Sueldo').id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "8. Cuenta «Efectivo» (PEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cashId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Efectivo\",\n  \"type\": \"CASH\",\n  \"currency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "9. Cuenta «Banco» (PEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('bankId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Banco\",\n  \"type\": \"BANK\",\n  \"currency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10. Cuenta «Dólares» (USD)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('usdId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dólares\",\n  \"type\": \"BANK\",\n  \"currency\": \"USD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "11. Cuenta «Visa» (PEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cardId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Visa\",\n  \"type\": \"CREDIT_CARD\",\n  \"currency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "12. Cuenta «Ahorro» (PEN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('savingsId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ahorro\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13. 15 oct: sueldo 500",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"INCOME\",\n  \"date\": \"2026-10-15\",\n  \"amount\": 500,\n  \"accountId\": \"{{bankId}}\",\n  \"categoryId\": \"{{salaryId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14. 16 oct: comida 100 en efectivo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-10-16\",\n  \"amount\": 100,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15. 1 nov (domingo): comida 10 en efectivo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-11-01\",\n  \"amount\": 10,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "16. 2 nov (lunes): sueldo 1000",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"INCOME\",\n  \"date\": \"2026-11-02\",\n  \"amount\": 1000,\n  \"accountId\": \"{{bankId}}\",\n  \"categoryId\": \"{{salaryId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "17. 3 nov: comida 50 en efectivo",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-11-03\",\n  \"amount\": 50,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\",\n  \"note\": \"Mercado\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "18. 4 nov: compra de 400 con la Visa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-11-04\",\n  \"amount\": 400,\n  \"accountId\": \"{{cardId}}\",\n  \"categoryId\": \"{{foodId}}\",\n  \"note\": \"Compra con tarjeta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "19. 5 nov: 10 USD a 3.74 = 37.40",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-11-05\",\n  \"amount\": 10,\n  \"accountId\": \"{{usdId}}\",\n  \"categoryId\": \"{{foodId}}\",\n  \"exchangeRate\": 3.74\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "20. 10 nov: pago de 300 a la Visa",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"TRANSFER\",\n  \"date\": \"2026-11-10\",\n  \"amount\": 300,\n  \"accountId\": \"{{bankId}}\",\n  \"toAccountId\": \"{{cardId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "21. 11 nov: 200 a Ahorro (no cuenta nunca)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"TRANSFER\",\n  \"date\": \"2026-11-11\",\n  \"amount\": 200,\n  \"accountId\": \"{{bankId}}\",\n  \"toAccountId\": \"{{savingsId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "22. 12 nov: pendiente de 999 (no cuenta)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-11-12\",\n  \"amount\": 999,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\",\n  \"status\": \"PLANNED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "23. 3 nov: 77 que se borrará",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('goneId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-11-03\",\n  \"amount\": 77,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "24. Borrarlo (204)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions/{{goneId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions",
+                "{{goneId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 · Criterio ON_PAYMENT (al pagar)",
+      "item": [
+        {
+          "name": "1. Semanal de noviembre (Beto, VIEWER)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('6 semanas completas: del 26 oct al 6 dic', () => { const b = pm.response.json(); pm.expect(b.weeks.length === 6 && b.weeks[0].weekStart === '2026-10-26' && b.weeks[5].weekStart === '2026-11-30').to.be.true; });",
+                  "pm.test('42 días seguidos', () => { const b = pm.response.json(); pm.expect(b.days.length === 42 && b.days[0].date === '2026-10-26' && b.days[41].date === '2026-12-06').to.be.true; });",
+                  "pm.test('Semana 2026-10-26: ingresos 0, egresos 10, neto -10', () => {",
+                  "  const t = pm.response.json().weeks.find(w => w.weekStart === '2026-10-26');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([0, 10, -10]);",
+                  "});",
+                  "pm.test('Semana 2026-11-02: ingresos 1000, egresos 87.4, neto 912.6', () => {",
+                  "  const t = pm.response.json().weeks.find(w => w.weekStart === '2026-11-02');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([1000, 87.4, 912.6]);",
+                  "});",
+                  "pm.test('Semana 2026-11-09: ingresos 0, egresos 300, neto -300', () => {",
+                  "  const t = pm.response.json().weeks.find(w => w.weekStart === '2026-11-09');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([0, 300, -300]);",
+                  "});",
+                  "pm.test('Semana 2026-11-16: ingresos 0, egresos 0, neto 0', () => {",
+                  "  const t = pm.response.json().weeks.find(w => w.weekStart === '2026-11-16');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([0, 0, 0]);",
+                  "});",
+                  "pm.test('La compra con tarjeta se ve en su día aunque no sume', () => { const b = pm.response.json(); pm.expect(b.days.find(d => d.date === '2026-11-04').transactions[0].note === 'Compra con tarjeta').to.be.true; });",
+                  "pm.test('El pendiente se ve en su día como PLANNED', () => { const b = pm.response.json(); pm.expect(b.days.find(d => d.date === '2026-11-12').transactions[0].status === 'PLANNED').to.be.true; });",
+                  "pm.test('El borrado no aparece', () => { const b = pm.response.json(); pm.expect(b.days.find(d => d.date === '2026-11-03').transactions.length === 1).to.be.true; });",
+                  "pm.test('Un día sin movimientos trae una lista vacía', () => { const b = pm.response.json(); pm.expect(b.days.find(d => d.date === '2026-11-20').transactions.length === 0).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/weekly?month=2026-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "weekly"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{viewerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Mensual de octubre a noviembre",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2 meses', () => { const b = pm.response.json(); pm.expect(b.months.length === 2).to.be.true; });",
+                  "pm.test('Mes 2026-10: ingresos 500, egresos 100, neto 400', () => {",
+                  "  const t = pm.response.json().months.find(x => x.month === '2026-10');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([500, 100, 400]);",
+                  "});",
+                  "pm.test('Mes 2026-11: ingresos 1000, egresos 397.4, neto 602.6', () => {",
+                  "  const t = pm.response.json().months.find(x => x.month === '2026-11');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([1000, 397.4, 602.6]);",
+                  "});",
+                  "pm.test('Tasa de ahorro 0.8 y 0.6026', () => { const b = pm.response.json(); pm.expect(b.months[0].savingsRate === 0.8 && b.months[1].savingsRate === 0.6026).to.be.true; });",
+                  "pm.test('Promedios 750 y 248.70', () => { const b = pm.response.json(); pm.expect(b.averageIncome === 750 && b.averageExpense === 248.7).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2026-10-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-10-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{viewerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Solo la cuenta Banco",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mes 2026-11: ingresos 1000, egresos 300, neto 700', () => {",
+                  "  const t = pm.response.json().months.find(x => x.month === '2026-11');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([1000, 300, 700]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2026-11-01&to=2026-11-30&accountId={{bankId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "accountId",
+                  "value": "{{bankId}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4. Solo la Visa: lo pagado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mes 2026-11: ingresos 0, egresos 300, neto -300', () => {",
+                  "  const t = pm.response.json().months.find(x => x.month === '2026-11');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([0, 300, -300]);",
+                  "});",
+                  "pm.test('Sin ingresos no hay savingsRate', () => { const b = pm.response.json(); pm.expect(!('savingsRate' in b.months[0])).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2026-11-01&to=2026-11-30&accountId={{cardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "accountId",
+                  "value": "{{cardId}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5. Un mes sin datos sale en cero",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mes 2026-08: ingresos 0, egresos 0, neto 0', () => {",
+                  "  const t = pm.response.json().months.find(x => x.month === '2026-08');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([0, 0, 0]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2026-08-01&to=2026-08-31",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-08-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-08-31"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6. Sin fechas: 6 meses hasta hoy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('6 meses', () => { const b = pm.response.json(); pm.expect(b.months.length === 6).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · Criterio ON_PURCHASE (al comprar): cambian los totales, no los datos",
+      "item": [
+        {
+          "name": "1. Cambiar el espacio a ON_PURCHASE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces/{{wsId}}/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces",
+                "{{wsId}}",
+                "settings"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardAccountingMode\": \"ON_PURCHASE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2. Semanal: suma la compra y no el pago",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Semana 2026-11-02: ingresos 1000, egresos 487.4, neto 512.6', () => {",
+                  "  const t = pm.response.json().weeks.find(w => w.weekStart === '2026-11-02');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([1000, 487.4, 512.6]);",
+                  "});",
+                  "pm.test('Semana 2026-11-09: ingresos 0, egresos 0, neto 0', () => {",
+                  "  const t = pm.response.json().weeks.find(w => w.weekStart === '2026-11-09');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([0, 0, 0]);",
+                  "});",
+                  "pm.test('Los días traen los mismos 8 movimientos', () => { const b = pm.response.json(); pm.expect(b.days.reduce((n, d) => n + d.transactions.length, 0) === 8).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/weekly?month=2026-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "weekly"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Mensual",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mes 2026-11: ingresos 1000, egresos 497.4, neto 502.6', () => {",
+                  "  const t = pm.response.json().months.find(x => x.month === '2026-11');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([1000, 497.4, 502.6]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2026-11-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4. Solo la Visa: lo comprado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mes 2026-11: ingresos 0, egresos 400, neto -400', () => {",
+                  "  const t = pm.response.json().months.find(x => x.month === '2026-11');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([0, 400, -400]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2026-11-01&to=2026-11-30&accountId={{cardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "accountId",
+                  "value": "{{cardId}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5. Coincide con GET /transactions filtrado igual",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Los egresos suman 497.40', () => { const b = pm.response.json(); pm.expect(Math.abs(b.items.reduce((s, t) => s + (t.amountBase ?? t.amount), 0) - 497.4) < 0.001).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions?from=2026-11-01&to=2026-11-30&type=EXPENSE&status=POSTED&limit=200",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                },
+                {
+                  "key": "type",
+                  "value": "EXPENSE"
+                },
+                {
+                  "key": "status",
+                  "value": "POSTED"
+                },
+                {
+                  "key": "limit",
+                  "value": "200"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Semana que empieza en domingo",
+      "item": [
+        {
+          "name": "1. Domingo y ON_PAYMENT",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces/{{wsId}}/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces",
+                "{{wsId}}",
+                "settings"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weekStartsOn\": \"SUNDAY\",\n  \"cardAccountingMode\": \"ON_PAYMENT\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2. El domingo 1 abre la semana",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('5 semanas: del 1 nov al 5 dic', () => { const b = pm.response.json(); pm.expect(b.weeks.length === 5 && b.weeks[0].weekStart === '2026-11-01' && b.days.length === 35).to.be.true; });",
+                  "pm.test('Semana 2026-11-01: ingresos 1000, egresos 97.4, neto 902.6', () => {",
+                  "  const t = pm.response.json().weeks.find(w => w.weekStart === '2026-11-01');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([1000, 97.4, 902.6]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/weekly?month=2026-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "weekly"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Volver a lunes",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces/{{wsId}}/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces",
+                "{{wsId}}",
+                "settings"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weekStartsOn\": \"MONDAY\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 · Errores, cabecera y aislamiento",
+      "item": [
+        {
+          "name": "1. Semanal sin month (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Señala el campo month', () => { const b = pm.response.json(); pm.expect(b.errors[0].field === 'month').to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/weekly",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "weekly"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Mes inexistente (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/weekly?month=2026-13",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "weekly"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-13"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Rango al revés (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 422', () => pm.response.to.have.status(422));",
+                  "pm.test('code INVALID_RANGE', () => pm.expect(pm.response.json().code).to.eql('INVALID_RANGE'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2026-12-01&to=2026-11-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-12-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-01"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4. Más de 120 meses (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2000-01-01&to=2026-11-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2000-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-01"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "5. Fecha mal escrita (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400', () => pm.response.to.have.status(400));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=ayer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "ayer"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "6. Sin X-Workspace-Id (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code WORKSPACE_HEADER_REQUIRED', () => pm.expect(pm.response.json().code).to.eql('WORKSPACE_HEADER_REQUIRED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/weekly?month=2026-11",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "weekly"
+              ],
+              "query": [
+                {
+                  "key": "month",
+                  "value": "2026-11"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "7. Espacio ajeno (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 403', () => pm.response.to.have.status(403));",
+                  "pm.test('code NOT_A_MEMBER', () => pm.expect(pm.response.json().code).to.eql('NOT_A_MEMBER'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{viewerPersonalWsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "8. Sin sesión (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "9. Otro espacio no ve estos datos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Mes 2026-11: ingresos 0, egresos 0, neto 0', () => {",
+                  "  const t = pm.response.json().months.find(x => x.month === '2026-11');",
+                  "  pm.expect(t, 'periodo').to.exist;",
+                  "  pm.expect([t.income, t.expense, t.net]).to.eql([0, 0, 0]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{viewerPersonalWsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/reports/monthly?from=2026-11-01&to=2026-11-30",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "reports",
+                "monthly"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2026-11-30"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{viewerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Defensa de la colección: las carpetas dependen de lo que guarda la carpeta 00 y el token dura ~15 min.",
+          "(function () {",
+          "  if (/Registrar/.test(pm.info.requestName)) { return; }   // la carpeta 00 crea los datos",
+          "  const token = pm.collectionVariables.get('ownerToken');",
+          "  if (!token) {",
+          "    throw new Error('Faltan los datos de la corrida. Ejecuta la colección completa desde la carpeta «00 · Preparación» y en orden (Collection Runner).');",
+          "  }",
+          "  try {",
+          "    const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+          "    if (payload.exp * 1000 < Date.now() + 5000) { throw new Error('EXPIRED'); }",
+          "  } catch (e) {",
+          "    if (e.message === 'EXPIRED') {",
+          "      throw new Error('El token de la corrida venció (dura ~15 min). Vuelve a ejecutar desde la carpeta «00 · Preparación».');",
+          "    }",
+          "  }",
+          "})();"
+        ]
+      }
+    }
+  ]
+}

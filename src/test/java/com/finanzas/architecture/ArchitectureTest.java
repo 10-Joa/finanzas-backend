@@ -49,6 +49,14 @@ class ArchitectureTest {
                     "com.finanzas.savings..", "com.finanzas.reports..", "com.finanzas.imports..",
                     "com.finanzas.budgets..", "com.finanzas.audit..");
 
+    /** reports es de solo lectura: lee con SQL y de los demás módulos de negocio no usa nada, salvo identity.api. */
+    @ArchTest
+    static final ArchRule reports_only_reads = noClasses().that().resideInAPackage("com.finanzas.reports..")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    "com.finanzas.ledger..", "com.finanzas.recurring..", "com.finanzas.installments..",
+                    "com.finanzas.projects..", "com.finanzas.savings..", "com.finanzas.imports..",
+                    "com.finanzas.budgets..", "com.finanzas.audit..");
+
     /** Un módulo solo puede usar el paquete api de otro módulo, nunca su dominio, aplicación o adaptadores. */
     @ArchTest
     static void modules_only_use_other_modules_api(JavaClasses classes) {
