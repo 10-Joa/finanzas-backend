@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Ejecuta las colecciones de Postman contra el API real con PostgreSQL y Mailpit TEMPORALES (no toca la base de desarrollo).
-# Uso:  bash postman/run-postman.sh 10       (una o varias: 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14)
+# Uso:  bash postman/run-postman.sh 10       (una o varias: 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14; la 16 va sola)
 # Requisitos: Docker, JDK 25 y Node (newman se descarga con npx). Puertos: 55432, 18080, 11025 y 18025
 # (PG_PORT, API_PORT, SMTP_PORT y MAIL_UI_PORT los cambian, por ejemplo para ejecutar varias a la vez).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ $# -gt 0 ] || { echo "Indica el número de paso, por ejemplo: $0 6"; exit 1; }
+# Solo la 16 prueba la confirmación del correo: en las demás, las cuentas nacen confirmadas
+case " $* " in " 16 ") EMAIL_VERIFICATION=true ;; *" 16 "*) echo "La colección 16 se ejecuta sola: $0 16"; exit 1 ;; *) EMAIL_VERIFICATION=false ;; esac
 PG_PORT=${PG_PORT:-55432}; API_PORT=${API_PORT:-18080}; SMTP_PORT=${SMTP_PORT:-11025}; MAIL_UI_PORT=${MAIL_UI_PORT:-18025}
 NAME=finanzas-verificacion-$$; TMP=$(mktemp -d); API_PID=
 cleanup() { [ -z "$API_PID" ] || { kill "$API_PID" 2>/dev/null || true; wait "$API_PID" 2>/dev/null || true; }; docker rm -f -v "$NAME" "$NAME-mail" >/dev/null 2>&1 || true; rm -rf "$TMP"; }
@@ -20,7 +22,7 @@ for _ in $(seq 60); do docker exec "$NAME" pg_isready -q -h 127.0.0.1 -U finanza
 # Flyway crea las tablas al arrancar. El límite por IP sube: aquí todas las colecciones salen de la misma dirección.
 # El job de recurrentes corre cada 2 s para no esperar un minuto en la colección del paso 6
 # LOCAL_ENV_FILE: no lee tu .env, así que nunca envía correos de verdad
-LOCAL_ENV_FILE=ninguno MAIL_HOST=localhost DB_PORT=$PG_PORT SERVER_PORT=$API_PORT MAIL_ENABLED=true MAIL_PORT=$SMTP_PORT RECURRING_JOB_INTERVAL=${RECURRING_JOB_INTERVAL:-2s} \
+LOCAL_ENV_FILE=ninguno EMAIL_VERIFICATION=$EMAIL_VERIFICATION MAIL_HOST=localhost DB_PORT=$PG_PORT SERVER_PORT=$API_PORT MAIL_ENABLED=true MAIL_PORT=$SMTP_PORT RECURRING_JOB_INTERVAL=${RECURRING_JOB_INTERVAL:-2s} \
   RATE_LIMIT_MAX_REQUESTS=${RATE_LIMIT_MAX_REQUESTS:-1000} \
   JWT_PRIVATE_KEY_LOCATION="$TMP/private.pem" JWT_PUBLIC_KEY_LOCATION="$TMP/public.pem" \
   java -jar build/libs/finanzas-api-*.jar > "$TMP/api.log" 2>&1 &
