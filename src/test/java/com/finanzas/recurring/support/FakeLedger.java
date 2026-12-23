@@ -1,11 +1,15 @@
 package com.finanzas.recurring.support;
 
 import com.finanzas.identity.api.WorkspaceAccess;
+import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import com.finanzas.shared.domain.ConflictException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,6 +20,30 @@ import reactor.core.publisher.Mono;
 
 /** Ledger de mentira con la idempotencia de verdad: misma clave y cuerpo, el mismo movimiento; otro cuerpo, 409. */
 public class FakeLedger implements LedgerFacade {
+
+    private static UnsupportedOperationException unused() {
+        return new UnsupportedOperationException("las reglas recurrentes no lo usan");
+    }
+
+    @Override
+    public Mono<AccountInfo> findAccount(WorkspaceAccess access, UUID accountId) {
+        throw unused();
+    }
+
+    @Override
+    public Mono<BigDecimal> findExchangeRate(WorkspaceAccess access, Currency from, Currency to, LocalDate date) {
+        throw unused();
+    }
+
+    @Override
+    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String name) {
+        throw unused();
+    }
+
+    @Override
+    public Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
+        throw unused();
+    }
 
     public final Map<String, NewTransaction> byKey = new LinkedHashMap<>();
     public final List<WorkspaceAccess> authors = new ArrayList<>();

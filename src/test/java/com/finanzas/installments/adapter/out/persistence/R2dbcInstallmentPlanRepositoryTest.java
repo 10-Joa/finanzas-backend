@@ -1,0 +1,131 @@
+package com.finanzas.installments.adapter.out.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.finanzas.installments.domain.InstallmentPlan;
+import com.finanzas.installments.domain.InterestType;
+import com.finanzas.installments.domain.PlanDraft;
+import com.finanzas.installments.domain.PlanStatus;
+import com.finanzas.shared.domain.ConflictException;
+import com.finanzas.shared.domain.Money;
+import com.finanzas.shared.domain.WorkspaceId;
+import com.finanzas.support.PostgresDatabase;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.r2dbc.connection.R2dbcTransactionManager;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.transaction.reactive.TransactionalOperator;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+
+@Testcontainers(disabledWithoutDocker = true)
+class R2dbcInstallmentPlanRepositoryTest {
+
+    private final WorkspaceId ws = new WorkspaceId(UUID.randomUUID());
+    private final WorkspaceId other = new WorkspaceId(UUID.randomUUID());
+    private final UUID user = UUID.randomUUID();
+    private final UUID card = UUID.randomUUID();
+    private final UUID bank = UUID.randomUUID();
+    private DatabaseClient db;
+    private R2dbcInstallmentPlanRepository repository;
+
+    @BeforeEach
+    void setUp() {
+        db = PostgresDatabase.client();
+        repository = new R2dbcInstallmentPlanRepository(db);
+        run("INSERT INTO users (id, name, email, password_hash) VALUES ('" + user + "', 'Ana', '" + user + "@correo.com', 'x')");
+        for (WorkspaceId id : List.of(ws, other)) {
+            run("INSERT INTO workspaces (id, name, base_currency, timezone) VALUES ('" + id.value() + "', 'Hogar', 'PEN', 'America/Lima')");
+        }
+        run("INSERT INTO accounts (id, workspace_id, name, type, currency) VALUES ('" + card + "', '" + ws.value() + "', 'Visa', 'CREDIT_CARD', 'USD'), ('"
+                + bank + "', '" + ws.value() + "', 'Banco', 'BANK', 'USD')");
+    }
+
+    private void run(String sql) {
+        db.sql(sql).fetch().rowsUpdated().block();
+    }
+
+    private UUID transfer() {
+        UUID id = UUID.randomUUID();
+        run("INSERT INTO transactions (id, workspace_id, date, type, status, amount, account_id, to_account_id, created_by) VALUES ('" + id + "', '"
+                + ws.value() + "', '2027-01-10', 'TRANSFER', 'POSTED', 100, '" + bank + "', '" + card + "', '" + user + "')");
+        return id;
+    }
+
+    private InstallmentPlan save(String rate, int count) {
+        return repository.save(InstallmentPlan.create(ws, new PlanDraft(card, "Laptop", Money.of("1000", "USD"), count,
+                rate == null ? InterestType.NONE : InterestType.RATE, rate == null ? null : new BigDecimal(rate),
+                LocalDate.parse("2027-01-31"), null))).block();
+    }
+
+    private InstallmentPlan find(InstallmentPlan plan) {
+        return repository.findById(ws, plan.id()).block();
+    }
+
+    @Test
+    void guarda_y_lee_el_plan_con_su_cronograma() {
+        InstallmentPlan simple = save(null, 3);
+        InstallmentPlan withRate = save("0.2400", 12);
+        assertThat(find(simple)).isEqualTo(simple);
+        assertThat(find(withRate)).isEqualTo(withRate);
+        InstallmentPlan estimated = repository.save(InstallmentPlan.create(ws, new PlanDraft(card, "Celular", Money.of("1000", "USD"), 3,
+                InterestType.NONE, null, LocalDate.parse("2027-01-31"), Money.of("350", "USD")))).block();
+        assertThat(find(estimated)).isEqualTo(estimated);
+        assertThat(repository.findAll(ws).collectList().block()).containsExactly(simple, withRate, estimated);
+        assertThat(repository.findAll(other).collectList().block()).isEmpty();
+        assertThat(repository.findById(other, simple.id()).block()).isNull();
+    }
+
+    @Test
+    void paga_termina_y_reabre() {
+        InstallmentPlan plan = save(null, 1);
+        assertThat(repository.existsActiveWithCard(ws, card).block()).isTrue();
+        UUID payment = transfer();
+        InstallmentPlan paid = plan.pay(1, Money.of("1010.50", "USD"), payment);
+        repository.savePayment(paid, 1).block();
+        assertThat(find(plan)).isEqualTo(paid);
+        assertThat(paid.status()).isEqualTo(PlanStatus.DONE);
+        assertThat(repository.existsActiveWithCard(ws, card).block()).isFalse();
+
+        assertThat(repository.reopenPaidWith(other, payment).block()).isFalse();
+        assertThat(repository.reopenPaidWith(ws, UUID.randomUUID()).block()).isFalse();
+        assertThat(repository.reopenPaidWith(ws, payment).block()).isTrue();
+        assertThat(find(plan)).isEqualTo(plan);
+        assertThat(repository.existsActiveWithCard(ws, card).block()).isTrue();
+    }
+
+    @Test
+    void lo_borrado_no_se_ve_ni_ocupa_la_tarjeta() {
+        InstallmentPlan plan = save(null, 3);
+        repository.markDeleted(other, plan.id(), Instant.now()).block();
+        assertThat(find(plan)).isNotNull();
+        repository.markDeleted(ws, plan.id(), Instant.now()).block();
+        assertThat(find(plan)).isNull();
+        assertThat(repository.findAll(ws).collectList().block()).isEmpty();
+        assertThat(repository.existsActiveWithCard(ws, card).block()).isFalse();
+    }
+
+    /** Dos pagos de la misma cuota a la vez: el segundo espera al primero y encuentra la cuota pagada. */
+    @Test
+    void dos_pagos_a_la_vez_solo_dejan_uno() {
+        InstallmentPlan plan = save(null, 3);
+        TransactionalOperator tx = TransactionalOperator.create(new R2dbcTransactionManager(db.getConnectionFactory()));
+        List<UUID> payments = List.of(transfer(), transfer());
+        List<String> results = Flux.fromIterable(payments).flatMap(payment -> tx.transactional(
+                                repository.findByIdForUpdate(ws, plan.id())
+                                        .map(locked -> locked.pay(1, Money.of("333.33", "USD"), payment))
+                                        .delayElement(java.time.Duration.ofMillis(200))
+                                        .flatMap(paid -> repository.savePayment(paid, 1).thenReturn("pagada")))
+                        .onErrorResume(ConflictException.class, e -> Mono.just(e.code()))
+                        .subscribeOn(Schedulers.boundedElastic()))
+                .collectList().block();
+        assertThat(results).containsExactlyInAnyOrder("pagada", "INSTALLMENT_ALREADY_PAID");
+    }
+}
