@@ -44,12 +44,22 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
 
     @Override
     public Mono<Transaction> register(WorkspaceAccess access, TransactionCommand command, String idempotencyKey) {
+        return register(access, command, idempotencyKey, TransactionAssembler.Keep.NOTHING);
+    }
+
+    @Override
+    public Mono<Transaction> registerScheduled(WorkspaceAccess access, TransactionCommand command, String idempotencyKey) {
+        return register(access, command, idempotencyKey, new TransactionAssembler.Keep(null, null, command.categoryId()));
+    }
+
+    private Mono<Transaction> register(WorkspaceAccess access, TransactionCommand command, String idempotencyKey,
+                                       TransactionAssembler.Keep keep) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             WorkspaceId workspaceId = access.workspaceId();
             String key = Idempotency.cleanKey(idempotencyKey);
             Idempotency idempotency = key == null ? null : new Idempotency(key, RequestFingerprint.of(command));
-            Mono<Transaction> create = create(access, command, idempotency);
+            Mono<Transaction> create = create(access, command, idempotency, keep);
             if (key == null) {
                 return create;
             }
@@ -64,9 +74,10 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
         });
     }
 
-    private Mono<Transaction> create(WorkspaceAccess access, TransactionCommand command, Idempotency idempotency) {
+    private Mono<Transaction> create(WorkspaceAccess access, TransactionCommand command, Idempotency idempotency,
+                                     TransactionAssembler.Keep keep) {
         WorkspaceId workspaceId = access.workspaceId();
-        return context.forWorkspace(workspaceId).flatMap(ctx -> assembler.draft(access, command, null, ctx).flatMap(draft -> {
+        return context.forWorkspace(workspaceId).flatMap(ctx -> assembler.draft(access, command, keep, ctx).flatMap(draft -> {
                     Transaction movement = Transaction.register(draft, workspaceId, access.userId(), clock.instant(),
                             ctx.today(), ctx.base(), idempotency);
                     return txRunner.inTransaction(transactions.save(movement));

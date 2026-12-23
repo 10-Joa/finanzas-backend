@@ -53,7 +53,7 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
             return context.forWorkspace(workspaceId).flatMap(ctx -> txRunner.inTransaction(
                             transactions.findById(workspaceId, transactionId)
                                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
-                                    .flatMap(current -> assembler.draft(access, command, current, ctx).flatMap(draft -> {
+                                    .flatMap(current -> assembler.draft(access, command, TransactionAssembler.Keep.of(current), ctx).flatMap(draft -> {
                                         Transaction revised = current.revise(draft, ctx.today(), ctx.base());
                                         return transactions.update(revised).thenReturn(new Change(current, revised));
                                     }))))

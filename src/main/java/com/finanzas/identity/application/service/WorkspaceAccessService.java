@@ -3,8 +3,10 @@ package com.finanzas.identity.application.service;
 import com.finanzas.identity.api.RoleGuard;
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceAccessResolver;
+import com.finanzas.identity.api.WorkspaceOwnerAccess;
 import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.identity.application.port.out.MembershipRepository;
+import com.finanzas.identity.domain.Member;
 import com.finanzas.identity.domain.Membership;
 import com.finanzas.identity.domain.Role;
 import com.finanzas.shared.domain.ForbiddenException;
@@ -19,7 +21,7 @@ import reactor.core.publisher.Mono;
  * ({@link #require}).
  */
 @Service
-class WorkspaceAccessService implements WorkspaceAccessResolver {
+class WorkspaceAccessService implements WorkspaceAccessResolver, WorkspaceOwnerAccess {
 
     private final MembershipRepository memberships;
 
@@ -30,6 +32,14 @@ class WorkspaceAccessService implements WorkspaceAccessResolver {
     @Override
     public Mono<WorkspaceAccess> resolve(UserId userId, WorkspaceId workspaceId) {
         return memberships.find(userId, workspaceId).map(WorkspaceAccessService::toAccess);
+    }
+
+    @Override
+    public Mono<WorkspaceAccess> ownerOf(WorkspaceId workspaceId) {
+        return memberships.listMembers(workspaceId)
+                .filter(Member::isOwner)
+                .next()
+                .map(owner -> new WorkspaceAccess(workspaceId, owner.userId(), WorkspaceRole.OWNER));
     }
 
     /**

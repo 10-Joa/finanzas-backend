@@ -6,7 +6,6 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.ledger.application.port.in.CategoryCommand;
 import com.finanzas.ledger.application.port.in.ManageCategoriesUseCase;
 import com.finanzas.ledger.application.port.out.CategoryRepository;
-import com.finanzas.ledger.application.port.out.CategoryUsagePort;
 import com.finanzas.ledger.domain.Category;
 import com.finanzas.ledger.domain.CategoryKind;
 import com.finanzas.shared.application.TransactionRunner;
@@ -31,11 +30,11 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
     private static final Logger log = LoggerFactory.getLogger(ManageCategoriesService.class);
 
     private final CategoryRepository categories;
-    private final CategoryUsagePort usage;
+    private final CategoryUsageGuard usage;
     private final TransactionRunner tx;
     private final Clock clock;
 
-    ManageCategoriesService(CategoryRepository categories, CategoryUsagePort usage, TransactionRunner tx, Clock clock) {
+    ManageCategoriesService(CategoryRepository categories, CategoryUsageGuard usage, TransactionRunner tx, Clock clock) {
         this.categories = categories;
         this.usage = usage;
         this.tx = tx;
@@ -77,10 +76,10 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
                                             }
                                             Mono<Boolean> kindChangeBlocked = current.kind() == updated.kind()
                                                     ? Mono.just(false)
-                                                    : hasChildren ? Mono.just(true) : usage.hasTransactionsInCategory(workspaceId, categoryId);
+                                                    : hasChildren ? Mono.just(true) : usage.isInUse(workspaceId, categoryId);
                                             return kindChangeBlocked.flatMap(blocked -> blocked
                                                     ? Mono.<Category>error(new BusinessRuleException("CATEGORY_KIND_MISMATCH",
-                                                    "No se puede cambiar el tipo de una categoría con movimientos o subcategorías"))
+                                                    "No se puede cambiar el tipo de una categoría con movimientos, subcategorías o reglas recurrentes"))
                                                     : categories.existsByName(workspaceId, updated.kind(), updated.name(),
                                                     updated.parentId(), categoryId)
                                                     .flatMap(taken -> taken
@@ -115,9 +114,9 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
         });
     }
 
-    /** Con movimientos se archiva (sigue en el historial); sin movimientos se borra. */
+    /** En uso (movimientos o reglas recurrentes) se archiva: sigue en el historial. Sin uso se borra. */
     private Mono<Void> removeOrArchive(WorkspaceId workspaceId, Category category) {
-        return usage.hasTransactionsInCategory(workspaceId, category.id()).flatMap(has -> has
+        return usage.isInUse(workspaceId, category.id()).flatMap(has -> has
                 ? categories.update(category.archive()).then()
                 : categories.markDeleted(workspaceId, category.id(), clock.instant()));
     }
