@@ -101,8 +101,9 @@ class PayInstallmentService implements PayInstallmentUseCase {
             return Mono.empty();
         }
         return ledger.expenseCategoryNamed(access, INTEREST_CATEGORY)
+                // El tipo de cambio a la moneda base, si hizo falta, es el mismo que el de la transferencia.
                 .flatMap(category -> ledger.registerScheduled(access, new NewTransaction("EXPENSE", date, interest.amount(),
-                        fromAccountId, null, null, null, category, note, null, null, null), interestKey(payment.id())))
+                        fromAccountId, null, null, payment.exchangeRate(), category, note, null, null, null), interestKey(payment.id())))
                 .then();
     }
 
