@@ -29,12 +29,12 @@ Plantilla de mensaje:
 | 8 | Proyectos, áreas, trabajos y pagos | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G18 y `docs/adr/0014` |
 | 9A | Metas de ahorro: ficha, lugares, rubros, aportes y resumen | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G19 y `docs/adr/0015` |
 | 9B | Metas de ahorro: avance, simulador, opciones por plazo, foto y borrado de aportes de seguimiento | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G20 y `docs/adr/0016` |
-| 10 | Reportes completos y exportación (reports B) | Pendiente |
+| 10 | Reportes completos y exportación (reports B); quitar la foto de una meta | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G21 y `docs/adr/0017` |
 | 11 | Presupuestos e importación CSV | Pendiente |
 | 12 | Auditoría | Pendiente |
 | 13 | Cierre del backend: endurecimiento y operación | Pendiente |
 
-Endpoints del contrato: **103** (dos agregados en el paso 9B); implementados (pasos 1 a 9B): **90**; pendientes: **13**.
+Endpoints del contrato: **104** (dos agregados en el paso 9B y uno en el 10); implementados (pasos 1 a 10): **96**; pendientes: **8**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -567,6 +567,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 | PUT | `/savings/goals/{goalId}/profile` | Ficha: destino, duración, frase y notas | EDITOR |
 | POST | `/savings/goals/{goalId}/cover` | Subir la foto de la meta | EDITOR |
 | GET | `/savings/goals/{goalId}/cover` | Ver la foto (con sesión) | VIEWER |
+| DELETE | `/savings/goals/{goalId}/cover` | Quitar la foto (paso 10) | EDITOR |
 | GET | `/savings/goals/{goalId}/places` | Lugares por visitar | VIEWER |
 | POST | `/savings/goals/{goalId}/places` | Agregar lugar | EDITOR |
 | PUT | `/savings/goals/{goalId}/places/{placeId}` | Editar lugar | EDITOR |
@@ -645,7 +646,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 - `netSavings`: `months` por defecto 6 (máximo 24), neto por mes y promedio
 - `commitments`: `months` por defecto 3 (máximo 12); por mes = cuotas pendientes que vencen + movimientos `PLANNED` con fecha en el mes + reglas recurrentes activas que aún no generaron su movimiento ese mes
 - `cardPurchasesByCategory`: egresos en cuentas `CREDIT_CARD` por categoría (para el criterio `ON_PAYMENT`)
-- `exportCsv`: `text/csv`, UTF-8 con cabecera, `Content-Disposition: attachment`; columnas fecha, tipo, estado, cuenta, categoría, monto, moneda, tipo de cambio, monto base, nota, proyecto; **escapa comillas y saltos de línea** y evita inyección de fórmulas (prefijar `'` a celdas que empiecen con `=`, `+`, `-` o `@`)
+- `exportCsv`: `text/csv`, UTF-8 con cabecera, `Content-Disposition: attachment`; columnas fecha, tipo, estado, cuenta, categoría, monto, moneda, tipo de cambio, monto base, nota, proyecto y cuenta destino; **escapa comillas y saltos de línea** y evita inyección de fórmulas (prefijar `'` a celdas que empiecen con `=`, `+`, `-` o `@`)
 
 **Piezas a crear:**
 
@@ -819,7 +820,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 
 - **Correo real:** se decide al terminar todo el backend (paso 13), comparando un proveedor externo con un servidor SMTP propio. Mientras tanto el correo sale en el log o en Mailpit. El puerto `SendEmailPort` ya permite cambiarlo sin tocar los casos de uso.
 - **Almacenamiento de las fotos de metas:** resuelto en el 9B, en PostgreSQL (ADR 0016).
-- **Quitar la foto de una meta** sin poner otra: aprobado; se agrega `DELETE /savings/goals/{goalId}/cover` al contrato junto con el paso 10.
+- **Quitar la foto de una meta** sin poner otra: resuelto en el paso 10 con `DELETE /savings/goals/{goalId}/cover`.
 - **Mapeo de columnas de la importación** (paso 11) y **restaurar movimientos borrados** (paso 13): hoy no están en el contrato.
 - **Dónde guarda el frontend el refresh token** (F1): `sessionStorage`/`IndexedDB` o cookie `HttpOnly` (esto último cambia el contrato).
 - **Abandonar un espacio** (que un miembro se salga por su cuenta) y transferir la propiedad: fuera del contrato actual.

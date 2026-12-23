@@ -5612,6 +5612,60 @@ paths:
         1. Sube una foto con `POST` y ejecútalo'
       x-screens:
       - Ficha de meta
+    delete:
+      tags:
+      - Savings
+      operationId: deleteGoalCover
+      summary: Quitar la foto de la meta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Foto quitada.
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: EDITOR
+      description: 'Quita la foto de portada y la borra. Para cambiarla por otra basta con `POST`.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Editar ficha
+
+
+        **Reglas de negocio:**
+
+        - 404 si la meta no tiene foto
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Sube una foto con `POST` y quítala: 204'
+      x-screens:
+      - Editar ficha
   /savings/goals/{goalId}/places:
     get:
       tags:
@@ -7040,6 +7094,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Gasto por categoría en un rango, con su promedio y la variación contra él.
 
@@ -7058,7 +7114,13 @@ paths:
 
         - Positivo = gastaste más de lo habitual
 
-        - Mismo criterio de tarjetas que el resto de reportes
+        - Mismo criterio de tarjetas que el resto de reportes: las filas suman los egresos de `/reports/monthly`
+
+        - Al pagar (`ON_PAYMENT`), lo pagado a tarjetas viene en una fila «Pago de tarjetas» sin `categoryId`
+
+        - El promedio es mensual: compáralo con un rango de un mes
+
+        - Sin fechas, el mes en curso
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7119,7 +7181,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - `months` por defecto 6 (máximo 24)
+        - `months` por defecto 6 (máximo 24), contando el mes en curso
+
+        - Mismo criterio de tarjetas que el resto de reportes
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7165,6 +7229,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Lo que ya sabes que pagarás en los próximos meses: cuotas, pagos programados y recurrentes.
 
@@ -7183,7 +7249,23 @@ paths:
         - Cuotas pendientes que vencen ese mes + movimientos PLANNED con fecha ese mes + reglas recurrentes activas
         que aún no generaron su movimiento
 
+        - El primer mes es el que está en curso; lo vencido en meses anteriores no aparece
+
+        - De los PLANNED cuentan los egresos y los pagos de tarjeta; ni ingresos ni otras transferencias
+
+        - En la moneda base, con el último tipo de cambio guardado
+
         - Es un estimado
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `EXCHANGE_RATE_REQUIRED` | 422 | Hay cuotas o reglas en otra moneda sin tipo de cambio guardado |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7195,6 +7277,8 @@ paths:
         1. Con un plan de cuotas y una regla recurrente, consulta `months=3`'
       x-screens:
       - Reportes
+      x-error-codes:
+      - EXCHANGE_RATE_REQUIRED
   /reports/card-purchases-by-category:
     get:
       tags:
@@ -7235,6 +7319,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Compras hechas con tarjeta de crédito agrupadas por categoría.
 
@@ -7249,6 +7335,10 @@ paths:
         **Reglas de negocio:**
 
         - Sirve para el criterio ON_PAYMENT, donde el pago de la tarjeta no dice en qué se gastó
+
+        - No trae `average` ni `variationPct`
+
+        - Sin fechas, el mes en curso
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7300,6 +7390,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Exporta los movimientos de un rango como archivo CSV.
 
@@ -7314,9 +7406,15 @@ paths:
         **Reglas de negocio:**
 
         - Columnas: fecha, tipo, estado, cuenta, categoría, monto, moneda, tipo de cambio, monto en moneda base,
-        nota, proyecto
+        nota, proyecto, cuenta destino (en las transferencias)
 
-        - UTF-8 con cabecera
+        - UTF-8 con cabecera (y marca BOM, para que Excel muestre bien las tildes)
+
+        - Incluye los pendientes, con su estado
+
+        - Un texto que empieza por `=`, `+`, `-` o `@` lleva un apóstrofo delante, para que no se ejecute como fórmula
+
+        - Sin fechas, el mes en curso; máximo 120 meses
 
         - Se descarga como archivo (`Content-Disposition: attachment`)
 
@@ -10262,8 +10360,7 @@ components:
               categoryId:
                 type: string
                 format: uuid
-                description: Categoría del movimiento. Obligatoria en ingresos y egresos, y debe ser del mismo tipo;
-                  no se usa en transferencias.
+                description: Categoría del gasto. Falta en la fila «Pago de tarjetas».
                 example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
               name:
                 type: string
@@ -10275,12 +10372,13 @@ components:
                 example: 1500
               average:
                 type: number
-                description: Promedio mensual de esta categoría en los 6 meses anteriores al rango consultado.
+                description: Promedio mensual de esta categoría en los 6 meses anteriores al rango consultado. Solo con
+                  `compare=avg6m`.
                 example: 1480
               variationPct:
                 type: number
                 description: 'Variación porcentual contra el promedio: (monto − promedio) ÷ promedio × 100. Positivo
-                  = gastaste más de lo habitual.'
+                  = gastaste más de lo habitual. Falta si el promedio es 0.'
                 example: 1.35
           description: Una fila por categoría con gasto en el rango.
       description: Gasto por categoría comparado con su promedio. Pantalla «Reportes».
@@ -10308,7 +10406,7 @@ components:
           example: 543.33
         savingsRate:
           type: number
-          description: Tasa de ahorro = ahorro neto ÷ ingresos (0.136 = 13.6 %).
+          description: Tasa de ahorro del periodo = ahorro neto ÷ ingresos (0.136 = 13.6 %). Falta si no hubo ingresos.
           example: 0.136
       description: Ahorro neto por mes. Pantalla «Reportes».
     CommitmentsReport:

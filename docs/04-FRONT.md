@@ -280,3 +280,13 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - Foto: súbela con `FormData` en el campo `file`, sin fijar `Content-Type` a mano. Las fotos del celular suelen pesar más de 5 MB: redúcelas antes de enviarlas.
 - `coverUrl` exige sesión y `X-Workspace-Id`, así que no sirve directamente en un `<img src>`: pídela con el cliente HTTP y usa `URL.createObjectURL`. Cambia con cada foto, y la respuesta lleva `ETag`.
 - No se puede borrar un aporte si después hubo retiros que dependen de él (400 en `contributionId`): hay que borrar antes esos retiros.
+
+### Notas del paso 10 (reportes completos y exportación)
+
+- **Por categoría:** pide un mes completo (`from` = día 1, `to` = último día) con `compare=avg6m`; el promedio es mensual, así que no lo compares con rangos más largos. Sin `variationPct` (promedio 0) muestra «Nuevo».
+- La fila «Pago de tarjetas» no trae `categoryId`: solo aparece con el criterio «al pagar». Al tocarla, abre «Compras con tarjeta por categoría».
+- Las filas suman los egresos del mes de `/reports/monthly`. «Compras con tarjeta» es otra vista: no la sumes a ellas.
+- **Ahorro neto:** el mes en curso viene incluido y está incompleto; conviene distinguirlo en el gráfico.
+- **Compromisos:** el primer mes es el que está en curso y solo trae lo que falta pagar. Es un estimado. Si responde 422 `EXCHANGE_RATE_REQUIRED`, el mensaje dice de qué moneda falta el tipo de cambio: ofrece registrarlo.
+- **CSV:** pídelo con el cliente HTTP (exige sesión y `X-Workspace-Id`) como `blob` y descárgalo con `URL.createObjectURL`; un enlace directo no funciona. Pon tú el nombre del archivo.
+- **Foto de la meta:** `DELETE /savings/goals/{goalId}/cover` la quita. Para cambiarla basta con subir otra.

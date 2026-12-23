@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 9B hecho.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 10 hecho.
 
 ## 1. Qué es y en qué punto está
 
@@ -18,7 +18,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 8 | Proyectos, áreas, trabajos y pagos | Hecho (G18, ADR 0014) |
 | 9A | Metas de ahorro: ficha, lugares, rubros, aportes y resumen | Hecho (G19, ADR 0015) |
 | 9B | Metas de ahorro: avance, simulador, opciones por plazo y foto | Hecho (G20, ADR 0016) |
-| 10 en adelante | Ver `05-PLAN.md` (10 = reportes completos y exportación CSV) | Pendiente |
+| 10 | Reportes completos y exportación CSV; quitar la foto de una meta | Hecho (G21, ADR 0017) |
+| 11 en adelante | Ver `05-PLAN.md` (11 = presupuestos e importación CSV) | Pendiente |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
 
@@ -53,7 +54,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | `WorkspaceAccess`, `WorkspaceRole`, `RoleGuard`, `@CurrentWorkspace` | `identity.api`, `shared.web` | Espacio activo y rol en cada petición |
 | `WorkspaceSettingsProvider` → `WorkspaceSettings(baseCurrency, timezone, weekStartsOn, cardCriterion)` | `identity.api` | Moneda base, «hoy», inicio de semana y criterio de tarjetas del espacio |
 | `PostgresDatabase` | `src/test/.../support` | PostgreSQL real para probar repositorios R2DBC (ver `R2dbcReportQueryTest`) |
-| `ReportQueryPort`, `R2dbcReportQuery` | `reports` | El paso 10 los amplía; los fragmentos SQL del criterio de tarjetas ya están ahí |
+| `ReportQueryPort`, `R2dbcReportQuery` | `reports` | Consultas de solo lectura; los fragmentos SQL del criterio de tarjetas y el gasto por categoría ya están ahí (útiles para presupuestos) |
 | `WorkspaceCreatedEvent` | `identity.api` | Reaccionar a un espacio nuevo (ledger siembra categorías) |
 | `LedgerFacade`, `NewTransaction`, `RegisteredTransaction` | `ledger.api` | **Único modo** en que proyectos, ahorro y cuotas escriben dinero |
 | `TransactionPostedEvent` | `ledger.api` | Metas de ahorro, auditoría, etc. (solo cuando un movimiento pasa a contar) |
@@ -92,22 +93,21 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 10. **Una regla recurrente que falla de forma permanente** (por ejemplo, cuenta en dólares sin tipo de cambio) solo se ve en el log; el contrato no tiene un campo para mostrarlo. Decisión abierta (cambio aditivo).
 11. **Correo real:** al terminar todo el backend, comparar un proveedor externo con un servidor SMTP propio. La persona lo dejó expresamente para el final.
 
-## 7. Cómo continuar con el siguiente paso (paso 10: reportes completos y exportación CSV)
+## 7. Cómo continuar con el siguiente paso (paso 11: presupuestos e importación CSV)
 
-1. Leer el paso 10 en `05-PLAN.md`, sus rutas en `openapi.yaml` (`/reports…`), G15 en `03-BACK.md` y el ADR 0011 (criterio de tarjetas).
-2. Son 5 endpoints de solo lectura: ampliar `ReportQueryPort` y `R2dbcReportQuery`, con pruebas contra PostgreSQL.
-3. `commitments` lee con SQL las cuotas, las reglas recurrentes y los movimientos `PLANNED` (también los pagos programados de proyectos): comprobar que una regla que ya generó su movimiento no se cuente dos veces.
-4. El CSV se envía por partes y debe evitar la inyección de fórmulas.
-5. Colección `gen_paso10.py` a partir de `gen_paso9b.py`.
-6. Agregar también `DELETE /savings/goals/{goalId}/cover` (quitar la foto; aprobado por la persona): contrato, `CoverAssetRepository` y colección.
-7. Entregar como dice la sección 2. Pasos 11–13: ver `05-PLAN.md`.
+1. Leer el paso 11 en `05-PLAN.md` y sus rutas en `openapi.yaml` (`/budgets`, `/imports`). Son 7 endpoints (después solo queda el de auditoría, paso 12): si es demasiado, dividirlo en presupuestos e importación.
+2. Lo gastado de un presupuesto debe coincidir con `GET /reports/by-category` (mismo criterio de tarjetas).
+3. La importación escribe por `LedgerFacade`, nunca directamente. Falta decidir en el contrato cómo se indican las columnas del archivo.
+4. El archivo subido se guarda en la base de datos, como las fotos (`asset_contents`), no en disco.
+5. Colección `gen_paso11.py` a partir de `gen_paso10.py`.
+6. Entregar como dice la sección 2. Pasos 12 y 13: ver `05-PLAN.md`.
 
 ## 8. Herramientas del repo (`postman/`)
 
 | Archivo | Uso |
 |---|---|
-| `run-postman.sh` | `bash postman/run-postman.sh 9b` (o `1 2 3 4 5 6 7 8 9a 9b`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
-| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso9b.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
+| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
+| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso10.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.
 
@@ -117,7 +117,7 @@ La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http
 import yaml
 d = yaml.safe_load(open('src/main/resources/static/openapi.yaml', encoding='utf-8'))
 for p, ops in d['paths'].items():
-    if p.startswith('/reports'):   # cambiar el prefijo
+    if p.startswith(('/budgets', '/imports')):   # cambiar el prefijo
         for m, op in ops.items():
             if m in ('get', 'put', 'post', 'delete'):
                 desc = op.get('description', ''); i = desc.find('**Reglas'); j = desc.find('**Cómo probarlo')
@@ -134,4 +134,5 @@ for p, ops in d['paths'].items():
 - La moneda de «hoy» depende de la zona del espacio: usar `clock.instant().atZone(zona).toLocalDate()` (no `LocalDate.now(clock)`).
 - En Postman: los tokens caducan (~15 min), las variables de colección quedan vacías al importar de nuevo, y hay que ejecutar la colección **entera y en orden**.
 - Documentación duplicada por retomar a medias: antes de escribir un ADR o una sección `G`, comprobar que no exista ya (`ls docs/adr`, `grep -n '^## G' docs/03-BACK.md`).
+- Enviar a medias la carpeta 00 de una colección daba 400 sin explicación: `BAD_REQUEST` si falta un id (se envía `{{variable}}` tal cual) o `VALIDATION_ERROR` si es de otro espacio. Desde `gen_paso10.py` la colección renueva el token sola, borra los ids viejos y dice qué petición falta. Esos scripts van en **cada petición**: el script general de la colección no llenó las fechas en el Postman de la persona, aunque en newman sí. **Cada título termina con la respuesta esperada**, por ejemplo «(201)».
 - En los scripts de Postman no existe `Intl` (newman): calcular las fechas de Lima restando 5 horas a UTC.
