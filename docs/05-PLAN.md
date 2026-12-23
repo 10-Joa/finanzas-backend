@@ -22,8 +22,8 @@ Plantilla de mensaje:
 | 1b | JWT con **RS256** (RSA 2048) y **access tokens revocables** (ligados a la sesión) | **Hecho; verificado (pruebas en verde y Postman)** |
 | 2 | Espacios, miembros e invitaciones (identity · Workspaces) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G12 y `docs/adr/0008` |
 | 3 | Cuentas, estados de tarjeta y categorías (ledger A) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G13 y `docs/adr/0009` |
-| 4 | Movimientos, tipos de cambio y saldos (ledger B) | **Entregado; pendiente de verificar en tu entorno** (`./gradlew test` y Postman). Detalle en `03-BACK.md` G14 y `docs/adr/0010`. Los tests de repositorio con Testcontainers siguen pendientes (ver `docs/06-CONTINUAR.md`) |
-| 5 | Reportes del Resumen y la Semana (reports A) | Pendiente |
+| 4 | Movimientos, tipos de cambio y saldos (ledger B) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G14 y `docs/adr/0010` |
+| 5 | Reportes del Resumen y la Semana (reports A) | **Entregado; falta que lo pruebes con Postman**. Detalle en `03-BACK.md` G15 y `docs/adr/0011` |
 | 6 | Gastos recurrentes y su job diario | Pendiente |
 | 7 | Compras en cuotas | Pendiente |
 | 8 | Proyectos, áreas, trabajos y pagos | Pendiente |
@@ -33,9 +33,9 @@ Plantilla de mensaje:
 | 12 | Auditoría | Pendiente |
 | 13 | Cierre del backend: endurecimiento y operación | Pendiente |
 
-Endpoints del contrato: **101**; implementados (pasos 1, 1b, 2, 3 y 4): **42**; pendientes: **59**.
+Endpoints del contrato: **101**; implementados (pasos 1, 1b, 2, 3, 4 y 5): **44**; pendientes: **57**.
 
-**Qué se verificó y cómo.** Los pasos 0 y 1 se ejecutaron en tu entorno (arranque, Postman y pruebas). Los entregables se preparan en un entorno sin acceso a Maven Central: la lógica de dominio y de casos de uso se prueba allí con un Reactor simulado, pero el cableado con Spring, R2DBC y Spring Security se valida recién cuando tú ejecutas `./gradlew test` y `bootRun`. Por eso cada paquete incluye una nota de lo verificado y lo no verificado.
+**Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`tools/verificacion/run-postman.sh`) se ejecutan antes de entregar. El paso se marca «Hecho» cuando tú lo confirmas.
 
 **Decisiones vigentes (no se reabren sin motivo):**
 
@@ -48,13 +48,14 @@ Endpoints del contrato: **101**; implementados (pasos 1, 1b, 2, 3 y 4): **42**; 
 - Seguridad: JWT **RS256** de 15 minutos ligado a una sesión revocable; refresh token opaco con rotación y detección de reutilización; tokens de invitación y recuperación **siempre en el cuerpo**; autenticación **global** (solo 7 rutas públicas).
 - Trazabilidad: `X-Request-Id` en toda petición, en errores (`requestId`), en todos los logs y en `audit_log.request_id`; errores `application/problem+json` con `code` estable (catálogo de 46 códigos en `02-API.md`).
 - Movimientos: el dinero solo se escribe por ledger (`LedgerFacade`); idempotencia por `Idempotency-Key`; foto del tipo de cambio al registrar; cursor por claves `(fecha, creación, id)`; saldos en una consulta SQL; `TransactionPostedEvent` tras confirmar la transacción (ADR 0010).
+- Reportes: `reports` solo lee, con SQL directo; semanas completas aunque crucen de mes; el criterio de tarjetas se aplica en la consulta (ADR 0011).
 - Cuentas y categorías: borrar = archivar si hay movimientos; otros módulos impiden borrar una cuenta implementando `AccountUsageContributor`; un nivel de subcategorías; categorías iniciales por evento, arranque y red de seguridad al listar (ADR 0009).
 - Permisos: los endpoints de negocio toman el espacio de `X-Workspace-Id` (filtro que comprueba la membresía y entrega un `WorkspaceAccess` con `@CurrentWorkspace`); los de `/workspaces/{id}/…` lo comprueban en el caso de uso. `RoleGuard`/`WorkspaceRole` están en `identity.api`. `WorkspaceCreatedEvent` se publica después de confirmar la transacción.
 - Base de datos creada con el script manual `db/finanzas-schema.sql`; las migraciones inmutables `V1…V8` están en el repo; Flyway se adopta en el paso 13 con `baseline-version: 8`.
 
 ## 3. Reglas de trabajo (valen para todos los pasos)
 
-**Cómo se entrega un paso:** un paquete con solo los archivos nuevos o modificados, listo para copiar sobre la raíz del repo; un `PASO-N-LEEME.md` con qué trae, cómo probarlo y los commits sugeridos; una colección de Postman con pruebas automáticas; y la documentación actualizada.
+**Cómo se entrega un paso:** los cambios quedan hechos en la carpeta del repositorio, sin commit; un `PASO-N-LEEME.md` en la raíz (solo local, ignorado por git) con qué trae, cómo probarlo y los commits sugeridos; una colección de Postman con pruebas automáticas; y la documentación actualizada.
 
 **Definición de terminado:**
 
@@ -793,7 +794,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 
 ## 8. Cómo cerrar un paso
 
-1. Copiar el paquete sobre la raíz del repo, `./gradlew test`, `./gradlew bootRun` y la colección de Postman.
+1. Revisar los cambios (`git status`, `git diff`), `./gradlew test`, `./gradlew bootRun` y la colección de Postman.
 2. Revisar los commits sugeridos, subir la rama y hacer el merge a `main`.
 3. Anotar en este documento (sección 2) el paso como hecho y cualquier decisión nueva, y actualizar `03-BACK.md`.
 4. Pedir el siguiente paso en un mensaje nuevo con la plantilla de la sección 1.

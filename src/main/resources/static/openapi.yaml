@@ -6657,6 +6657,14 @@ paths:
 
         - Las transferencias entre cuentas propias no cuentan como ingreso ni egreso
 
+        - Las semanas salen completas aunque crucen de mes: la primera puede empezar en el mes anterior y la última
+        terminar en el siguiente. El total del mes exacto sale de `/reports/monthly`
+
+        - `days` trae todos los días de esas semanas, también los que no tienen movimientos (lista vacía), e incluye los
+        movimientos PLANNED con su `status`
+
+        - Los totales están en la moneda base del espacio
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403).
@@ -6736,6 +6744,12 @@ paths:
         - Mismo criterio de tarjetas y exclusión de transferencias que el reporte semanal
 
         - `accountId` limita a una cuenta
+
+        - Sin `to`, hasta hoy; sin `from`, 6 meses contando el de `to`. El rango admite hasta 120 meses
+
+        - Hay una fila por cada mes del rango, también los que no tienen movimientos, y todos cuentan en los promedios
+
+        - `savingsRate` no aparece en un mes sin ingresos
 
 
         **Errores de negocio:**
