@@ -26,15 +26,18 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
 
     private final LedgerContext context;
     private final TransactionAssembler assembler;
+    private final ProjectLinks projectLinks;
     private final TransactionRepository transactions;
     private final TransactionRunner txRunner;
     private final DomainEventPublisher events;
     private final Clock clock;
 
-    UpdateTransactionService(LedgerContext context, TransactionAssembler assembler, TransactionRepository transactions,
-                             TransactionRunner txRunner, DomainEventPublisher events, Clock clock) {
+    UpdateTransactionService(LedgerContext context, TransactionAssembler assembler, ProjectLinks projectLinks,
+                             TransactionRepository transactions, TransactionRunner txRunner,
+                             DomainEventPublisher events, Clock clock) {
         this.context = context;
         this.assembler = assembler;
+        this.projectLinks = projectLinks;
         this.transactions = transactions;
         this.txRunner = txRunner;
         this.events = events;
@@ -55,7 +58,8 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
                                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
                                     .flatMap(current -> assembler.draft(access, command, TransactionAssembler.Keep.of(current), ctx).flatMap(draft -> {
                                         Transaction revised = current.revise(draft, ctx.today(), ctx.base());
-                                        return transactions.update(revised).thenReturn(new Change(current, revised));
+                                        return projectLinks.check(revised).then(Mono.defer(() -> transactions.update(revised)))
+                                                .thenReturn(new Change(current, revised));
                                     }))))
                     .onErrorMap(DataIntegrityViolationException.class, TransactionConstraints::translate)
                     .doOnSuccess(change -> {

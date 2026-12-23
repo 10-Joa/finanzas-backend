@@ -1,27 +1,32 @@
 package com.finanzas.ledger.application.service;
 
-import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.RoleGuard;
+import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
-import com.finanzas.ledger.application.port.in.RegisterTransactionUseCase;
-import com.finanzas.ledger.application.port.in.TransactionCommand;
 import com.finanzas.ledger.application.port.in.CategoryCommand;
 import com.finanzas.ledger.application.port.in.ListCategoriesQuery;
 import com.finanzas.ledger.application.port.in.ManageCategoriesUseCase;
+import com.finanzas.ledger.application.port.in.RegisterTransactionUseCase;
+import com.finanzas.ledger.application.port.in.TransactionCommand;
 import com.finanzas.ledger.application.port.out.AccountRepository;
 import com.finanzas.ledger.application.port.out.TransactionRepository;
 import com.finanzas.ledger.domain.Category;
 import com.finanzas.ledger.domain.Transaction;
+import com.finanzas.ledger.domain.TransactionFilter;
+import com.finanzas.ledger.domain.TransactionStatus;
+import com.finanzas.ledger.domain.TransactionType;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.Currency;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /** La puerta por la que otros módulos registran dinero: usa exactamente el mismo caso de uso que {@code POST /transactions}. */
@@ -94,6 +99,17 @@ class LedgerFacadeService implements LedgerFacade {
         });
     }
 
+    @Override
+    public Flux<RegisteredTransaction> plannedExpensesOfProject(WorkspaceAccess access, UUID projectId) {
+        return Flux.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.VIEWER);
+            return transactions.findPage(access.workspaceId(), new TransactionFilter(null, null, null, null, projectId,
+                            TransactionType.EXPENSE, TransactionStatus.PLANNED), null, Integer.MAX_VALUE)
+                    .sort(Comparator.comparing(Transaction::date).thenComparing(Transaction::createdAt).thenComparing(Transaction::id))
+                    .map(LedgerFacadeService::toRegistered);
+        });
+    }
+
     private static TransactionCommand toCommand(NewTransaction t) {
         return new TransactionCommand(t.type(), t.date(), t.amount(), t.accountId(), t.status(), t.toAccountId(),
                 t.toAmount(), t.exchangeRate(), t.categoryId(), t.note(), t.projectId(), t.projectItemId());
@@ -101,6 +117,7 @@ class LedgerFacadeService implements LedgerFacade {
 
     private static RegisteredTransaction toRegistered(Transaction t) {
         return new RegisteredTransaction(t.id(), t.type().name(), t.status().name(), t.date(), t.amount().amount(),
-                t.amount().currency().getCurrencyCode(), t.amountBase());
+                t.amount().currency().getCurrencyCode(), t.exchangeRate(), t.amountBase(), t.accountId(), t.categoryId(), t.note(),
+                t.projectId(), t.projectItemId(), t.createdBy().value(), t.createdAt(), t.version());
     }
 }

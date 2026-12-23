@@ -27,15 +27,18 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
 
     private final LedgerContext context;
     private final TransactionAssembler assembler;
+    private final ProjectLinks projectLinks;
     private final TransactionRepository transactions;
     private final TransactionRunner txRunner;
     private final DomainEventPublisher events;
     private final Clock clock;
 
-    RegisterTransactionService(LedgerContext context, TransactionAssembler assembler, TransactionRepository transactions,
-                               TransactionRunner txRunner, DomainEventPublisher events, Clock clock) {
+    RegisterTransactionService(LedgerContext context, TransactionAssembler assembler, ProjectLinks projectLinks,
+                               TransactionRepository transactions, TransactionRunner txRunner,
+                               DomainEventPublisher events, Clock clock) {
         this.context = context;
         this.assembler = assembler;
+        this.projectLinks = projectLinks;
         this.transactions = transactions;
         this.txRunner = txRunner;
         this.events = events;
@@ -80,7 +83,7 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
         return context.forWorkspace(workspaceId).flatMap(ctx -> assembler.draft(access, command, keep, ctx).flatMap(draft -> {
                     Transaction movement = Transaction.register(draft, workspaceId, access.userId(), clock.instant(),
                             ctx.today(), ctx.base(), idempotency);
-                    return txRunner.inTransaction(transactions.save(movement));
+                    return txRunner.inTransaction(projectLinks.check(movement).then(Mono.defer(() -> transactions.save(movement))));
                 }))
                 .onErrorMap(DataIntegrityViolationException.class, TransactionConstraints::translate)
                 .doOnSuccess(saved -> log.info("Movimiento registrado user={} workspace={} movimiento={} tipo={} estado={}",
