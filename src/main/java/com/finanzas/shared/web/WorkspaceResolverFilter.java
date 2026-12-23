@@ -2,6 +2,7 @@ package com.finanzas.shared.web;
 
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceAccessResolver;
+import com.finanzas.shared.application.RequestIdContext;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.security.Principal;
@@ -51,7 +52,7 @@ class WorkspaceResolverFilter implements WebFilter {
         if (HttpMethod.OPTIONS.equals(exchange.getRequest().getMethod())) {
             return chain.filter(exchange);
         }
-        String path = exchange.getRequest().getPath().value();
+        String path = RequestPaths.decoded(exchange);
         boolean business = requiresActiveWorkspace(path);
         return currentUser(exchange).map(Optional::of).defaultIfEmpty(Optional.empty()).flatMap(user -> {
             if (user.isEmpty()) {

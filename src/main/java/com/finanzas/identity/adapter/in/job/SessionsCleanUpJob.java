@@ -1,7 +1,7 @@
 package com.finanzas.identity.adapter.in.job;
 
 import com.finanzas.identity.application.port.in.CleanUpSessionsUseCase;
-import com.finanzas.shared.web.RequestIdContext;
+import com.finanzas.shared.application.RequestIdContext;
 import java.time.Duration;
 import java.util.UUID;
 import org.slf4j.Logger;

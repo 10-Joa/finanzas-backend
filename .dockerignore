@@ -3,3 +3,5 @@ build
 .idea
 .git
 .env
+keys
+**/*.pem

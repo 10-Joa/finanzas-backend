@@ -1,5 +1,6 @@
 package com.finanzas.imports.adapter.out.parser;
 
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.finanzas.identity.support.Expect;
@@ -11,6 +12,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -56,6 +58,39 @@ class DetectingImportParserTest {
         assertThat(table.header()).containsExactly("fecha", "monto", "nota");
         assertThat(table.rows()).containsExactly(List.of("2026-12-07", "5", "a" + s + " \"b\"\nc"));
         assertThat(table.excelDates()).isFalse();
+    }
+
+    @Test
+    void una_celda_repetida_o_enorme_no_multiplica_la_memoria() {
+        byte[] file = zip("xl/worksheets/sheet1.xml", sheet("<row><c t=\"s\">" + "<v>0</v>".repeat(5000) + "</c><c t=\"inlineStr\"><is>"
+                        + ("<t>" + "y".repeat(700) + "</t>").repeat(50) + "</is></c><c><v>" + "9".repeat(3_000_000) + "</v></c></row>"),
+                "xl/sharedStrings.xml", "<sst><si><t>" + "x".repeat(1_000_000) + "</t></si></sst>");
+        SourceTable table = assertTimeoutPreemptively(Duration.ofSeconds(3), () -> parser.parse(file));
+        assertThat(table.header()).hasSize(3).allMatch(cell -> cell.length() == SourceTable.MAX_CELL_CHARS);
+    }
+
+    @Test
+    void el_limite_al_descomprimir_es_de_todo_el_archivo() throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        byte[] block = new byte[1024 * 1024];
+        try (ZipOutputStream zip = new ZipOutputStream(out)) {
+            for (int i = 0; i < 4; i++) {
+                zip.putNextEntry(new ZipEntry("xl/media/" + i));
+                for (long written = 0; written < XlsxReader.MAX_UNZIPPED / 3; written += block.length) {
+                    zip.write(block);
+                }
+            }
+            zip.putNextEntry(new ZipEntry("xl/worksheets/sheet1.xml"));
+        }
+        rejected("FILE_TOO_LARGE", out.toByteArray());
+    }
+
+    @Test
+    void demasiados_textos_compartidos_se_rechazan() {
+        rejected("FILE_TOO_LARGE", zip("xl/worksheets/sheet1.xml", sheet("<row><c t=\"s\"><v>0</v></c></row>"),
+                "xl/sharedStrings.xml", "<sst>" + "<si/>".repeat(300_001) + "</sst>"));
+        rejected("FILE_TOO_LARGE", zip("xl/worksheets/sheet1.xml", sheet("<row><c t=\"s\"><v>0</v></c></row>"),
+                "xl/sharedStrings.xml", "<sst>" + ("<si><t>" + "x".repeat(1000) + "</t></si>").repeat(10_001) + "</sst>"));
     }
 
     @Test

@@ -72,6 +72,11 @@ public class FakeInstallmentLedger implements LedgerFacade {
     }
 
     @Override
+    public Mono<RegisteredTransaction> findByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
+        throw new UnsupportedOperationException("Este módulo no lo usa");
+    }
+
+    @Override
     public Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
         return Mono.fromRunnable(() -> deletedKeys.add(idempotencyKey));
     }

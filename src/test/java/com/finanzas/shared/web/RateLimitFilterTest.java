@@ -3,6 +3,7 @@ package com.finanzas.shared.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.InetSocketAddress;
+import java.net.URI;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -18,9 +19,16 @@ class RateLimitFilterTest {
     private final TestClock clock = new TestClock();
     private final RateLimitFilter filter = new RateLimitFilter(clock, 2, Duration.ofMinutes(10));
 
+    private int status(URI uri, String ip) {
+        return status(MockServerHttpRequest.method(HttpMethod.POST, uri), ip);
+    }
+
     private int status(HttpMethod method, String path, String ip) {
-        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.method(method, path)
-                .remoteAddress(new InetSocketAddress(ip, 1234)));
+        return status(MockServerHttpRequest.method(method, path), ip);
+    }
+
+    private int status(MockServerHttpRequest.BaseBuilder<?> request, String ip) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(request.remoteAddress(new InetSocketAddress(ip, 1234)));
         filter.filter(exchange, e -> {
             e.getResponse().setStatusCode(HttpStatus.OK);
             return Mono.empty();
@@ -39,6 +47,14 @@ class RateLimitFilterTest {
         assertThat(status(HttpMethod.POST, "/api/v1/auth/register", "10.0.0.1")).isEqualTo(200);
         clock.advance(Duration.ofMinutes(10));
         assertThat(login("10.0.0.1")).isEqualTo(200);
+    }
+
+    @Test
+    void escribir_la_ruta_de_otra_forma_no_evita_el_limite() {
+        URI encoded = URI.create("/api/v1/auth/%6Cogin");
+        URI matrix = URI.create("/api/v1/auth/login;x=1");
+        assertThat(List.of(login("10.0.0.1"), status(encoded, "10.0.0.1"), status(matrix, "10.0.0.1"), status(encoded, "10.0.0.1")))
+                .containsExactly(200, 200, 429, 429);
     }
 
     @Test

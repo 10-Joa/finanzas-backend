@@ -48,7 +48,8 @@ class R2dbcRefreshTokenRepository implements RefreshTokenRepository {
 
     @Override
     public Mono<Boolean> isActive(UUID id) {
-        return db.sql("SELECT 1 AS one FROM refresh_tokens WHERE id = :id AND revoked_at IS NULL AND expires_at > now()")
+        return db.sql("SELECT 1 AS one FROM refresh_tokens t JOIN users u ON u.id = t.user_id "
+                        + "WHERE t.id = :id AND t.revoked_at IS NULL AND t.expires_at > now() AND u.disabled_at IS NULL")
                 .bind("id", id)
                 .map((row, metadata) -> 1)
                 .first()

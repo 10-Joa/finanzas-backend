@@ -668,7 +668,7 @@ Más allá de `java/`:
 src/main/resources/
 ├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
 ├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
-└── db/migration/                   migraciones Flyway V1..V10 (se aplican al arrancar)
+└── db/migration/                   migraciones Flyway V1..V11 (se aplican al arrancar)
 src/test/java/com/finanzas/
 ├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
 ├── shared/domain/                  pruebas de Money y del kernel
@@ -1598,7 +1598,7 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 | Filas | Cada una por separado, con las reglas de `POST /transactions` (`TransactionImporter` en `ledger.api`). El error de una no afecta a las demás |
 | Confirmar | Bloquea el lote, vuelve a comprobar las filas y crea todas las válidas o ninguna |
 | Deshacer | Borra lógicamente lo creado; un lote sin confirmar solo se descarta. Los no confirmados se borran a los 30 días |
-| Seguridad del Excel | Lector propio en streaming: sin DTD ni entidades externas y con tope de 100 MB descomprimidos por archivo interno |
+| Seguridad del Excel | Lector propio en streaming: sin DTD ni entidades externas y con tope de 50 MB descomprimidos en total (G26) |
 
 ## G23. Paso 12 implementado: historial de cambios (audit)
 
@@ -1611,7 +1611,7 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 
 ## G24. Paso 13 implementado: cierre del backend
 
-**Estado:** hecho; probado con Postman y con la pila de `deploy/` en contenedores temporales. Decisiones en `docs/adr/0020`.
+**Estado:** hecho; probado con Postman. Decisiones en `docs/adr/0020`.
 
 | Tema | Qué hay |
 |---|---|
@@ -1622,8 +1622,8 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 | Límites | `RateLimitFilter`: 30 peticiones por IP y ruta cada 10 min en registro, login, recuperación e invitaciones. Además, 5 correos de recuperación por hora a una misma dirección. En memoria: vale para **una** instancia |
 | Navegador | CORS solo para `FRONTEND_URL`; `Referrer-Policy: no-referrer`, HSTS, `nosniff`, `X-Frame-Options: DENY` |
 | Limpieza | Cada 24 h: sesiones y enlaces vencidos, importaciones sin confirmar. **Los movimientos borrados nunca se purgan** |
-| Producción | Perfil `prod`: secretos obligatorios, claves JWT sin autogenerar, logs JSON, Swagger apagado, salud y métricas (Prometheus) en el puerto interno 8081 |
-| Despliegue | `deploy/`: Compose con PostgreSQL, API y Caddy (HTTPS automático), `backup.sh` y `restore.sh` |
+| Producción | El perfil `prod` se retiró junto con el despliegue: se rehace al publicar |
+| Despliegue | Se probó una primera versión y se retiró: se rehace al publicar (`06-CONTINUAR.md`, sección 6) |
 | CI | `.github/workflows/ci.yml`: pruebas y las 14 colecciones |
 
 ### G24.1 Verificación (pasos 11 a 13)
@@ -1644,6 +1644,33 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - **Configuración:** copiar `.env.example` como `.env`. Las variables `MAIL_*` sirven para Gmail, Resend o cualquier SMTP.
 - **Vigencia del enlace de recuperación:** `app.identity.reset-token-ttl`, 15 minutos. Se cambia con `RESET_TOKEN_TTL` (por ejemplo `10m`) y el texto del correo usa ese mismo valor.
 - **Regresión:** `run-postman.sh` y las pruebas nunca leen `.env`.
+
+## G26. Paso 15 implementado: correcciones de la revisión
+
+**Estado:** hecho; probado con Postman. Informe en `docs/revision-backend-2026-12-23.md` y decisiones en `docs/adr/0022`.
+
+| Tema | Qué cambió |
+|---|---|
+| Inicio de sesión | `LoginAttemptTracker.tryAcquire` cuenta el intento antes de comprobar la contraseña |
+| Límite por IP | `RequestPaths.decoded`: escribir la ruta codificada ya no lo evita. Todo filtro que compare rutas debe usarlo |
+| Contraseña | Los enlaces se consumen una sola vez y se anulan al cambiarla. 10 intentos de cambio cada 15 minutos |
+| Sesiones | Deshabilitar una cuenta corta también sus access tokens |
+| Correos | Límite de invitaciones por correo; el log no guarda direcciones completas |
+| Montos y fechas | `Money` rechaza exponentes enormes; año entre 1900 y 2200; lo que PostgreSQL no admite responde 400 y no 500 |
+| Importación | Topes de memoria y de lecturas simultáneas (`XlsxReader`, `ImportsService`) |
+| Simultaneidad | `findByIdForUpdate` y `findByIdForShare`: **todo caso de uso que lea un movimiento o una cuenta para cambiarlos debe usarlos dentro de la transacción** |
+| Reintentos | Un pago de proyecto sin fecha conserva la del primer envío |
+| Historial | El borrado del egreso de intereses de una cuota queda anotado |
+| Cuotas | La compra de un plan activo no se puede borrar (`InstallmentsLedgerHooks`) |
+| Base de datos | V11: cuatro índices |
+| CI | gitleaks, Trivy y Dependabot |
+
+### G26.1 Verificación
+
+- `./gradlew test`: 682 pruebas, con simultaneidad contra PostgreSQL. Las 15 colecciones de Postman.
+- Los ataques del informe repetidos contra el API con 300 MB de memoria: ninguno funciona.
+- 9 correcciones quitadas a propósito, todas detectadas por las pruebas.
+- Una base V10 con datos se actualiza a V11.
 
 # PARTE II · Referencia
 

@@ -52,7 +52,7 @@ class ProjectPaymentsService implements ProjectPaymentsUseCase {
     @Override
     public Mono<RegisteredTransaction> pay(WorkspaceAccess access, UUID projectId, ProjectPaymentCommand c, String idempotencyKey) {
         return payable(access, projectId, c.projectItemId()).then(Mono.defer(() -> category(access)))
-                .flatMap(category -> date(access, c.date()).flatMap(date -> ledger.registerScheduled(access,
+                .flatMap(category -> date(access, c.date(), idempotencyKey).flatMap(date -> ledger.registerScheduled(access,
                         expense(date, c.amount(), c.accountId(), category, c.note(), projectId, c.projectItemId(), c.status()),
                         idempotencyKey)));
     }
@@ -88,8 +88,14 @@ class ProjectPaymentsService implements ProjectPaymentsUseCase {
         return ledger.expenseCategoryNamed(access, CATEGORY);
     }
 
-    private Mono<LocalDate> date(WorkspaceAccess access, LocalDate given) {
-        return given != null ? Mono.just(given) : settings.find(access.workspaceId())
+    /** Sin fecha es hoy; en un reintento, la del primer envío: si no, al día siguiente parecería otro pago con la misma clave. */
+    private Mono<LocalDate> date(WorkspaceAccess access, LocalDate given, String idempotencyKey) {
+        return given != null ? Mono.just(given)
+                : ledger.findByIdempotencyKey(access, idempotencyKey).map(RegisteredTransaction::date).switchIfEmpty(Mono.defer(() -> today(access)));
+    }
+
+    private Mono<LocalDate> today(WorkspaceAccess access) {
+        return settings.find(access.workspaceId())
                 .switchIfEmpty(Mono.error(() -> new NotFoundException("El espacio")))
                 .map(ws -> clock.instant().atZone(ws.timezone()).toLocalDate());
     }

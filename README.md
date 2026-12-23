@@ -34,7 +34,7 @@ Las colecciones de Postman están en `postman/`. `bash postman/run-postman.sh 6`
 | Contrato OpenAPI | http://localhost:8080/openapi.yaml |
 | Salud | http://localhost:8080/actuator/health |
 
-El contrato describe los 108 endpoints, todos implementados. Los archivos para publicarlo (`deploy/`) se subirán más adelante.
+El contrato describe los 108 endpoints, todos implementados. El despliegue se preparará más adelante.
 
 ## Estructura
 

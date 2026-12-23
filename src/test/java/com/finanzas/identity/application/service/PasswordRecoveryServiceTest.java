@@ -18,6 +18,7 @@ import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class PasswordRecoveryServiceTest {
     private final ForgotPasswordService forgot = new ForgotPasswordService(users, resetTokens, opaque, email, TestProperties.defaults(), clock);
     private final ResetPasswordService reset = new ResetPasswordService(resetTokens, users, refreshTokens, hasher, opaque,
             new PassThroughTransactionRunner(), clock);
-    private final ChangePasswordService change = new ChangePasswordService(users, refreshTokens, hasher, new PassThroughTransactionRunner(), clock);
+    private final ChangePasswordService change = new ChangePasswordService(resetTokens, users, refreshTokens, hasher, new PassThroughTransactionRunner(), clock);
 
     private User existingUser() {
         User user = User.register(new EmailAddress("ana@correo.com"), FakePasswordHasher.hashOf("MiClave2026"), "Ana Torres");
@@ -45,7 +46,11 @@ class PasswordRecoveryServiceTest {
     }
 
     private String tokenFromEmail() {
-        String body = email.sent().get(0).text();
+        return tokenIn(email.sent().get(0));
+    }
+
+    private static String tokenIn(EmailMessage message) {
+        String body = message.text();
         int start = body.indexOf("#token=") + "#token=".length();
         int end = body.indexOf('\n', start);
         return body.substring(start, end);
@@ -115,6 +120,30 @@ class PasswordRecoveryServiceTest {
         assertThat(refreshTokens.activeCount(user.id())).isEqualTo(0L);
         NotFoundException reused = Expect.thrown(NotFoundException.class, () -> reset.reset(token, "OtraClave2026").block());
         assertThat(reused.code()).isEqualTo("TOKEN_INVALID_OR_EXPIRED");
+    }
+
+    @Test
+    void al_cambiar_la_contrasena_los_enlaces_pendientes_dejan_de_servir() {
+        User user = existingUser();
+        forgot.requestReset("ana@correo.com").block();
+        String first = tokenFromEmail();
+        change.change(user.id(), "MiClave2026", "NuevaClave2026").block();
+        Expect.thrown(NotFoundException.class, () -> reset.reset(first, "Intruso2026").block());
+
+        forgot.requestReset("ana@correo.com").block();
+        forgot.requestReset("ana@correo.com").block();
+        String second = tokenIn(email.sent().get(1));
+        reset.reset(tokenIn(email.sent().get(2)), "OtraClave2026").block();
+        Expect.thrown(NotFoundException.class, () -> reset.reset(second, "Intruso2026").block());
+    }
+
+    @Test
+    void no_deja_adivinar_la_contrasena_actual() {
+        User user = existingUser();
+        for (int i = 0; i < 10; i++) {
+            Expect.thrown(BusinessRuleException.class, () -> change.change(user.id(), "Otra12345", "NuevaClave2026").block());
+        }
+        Expect.thrown(TooManyRequestsException.class, () -> change.change(user.id(), "MiClave2026", "NuevaClave2026").block());
     }
 
     @Test

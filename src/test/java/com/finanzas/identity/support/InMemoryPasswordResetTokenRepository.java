@@ -2,6 +2,7 @@ package com.finanzas.identity.support;
 
 import com.finanzas.identity.application.port.out.PasswordResetTokenRepository;
 import com.finanzas.identity.domain.PasswordResetToken;
+import com.finanzas.shared.domain.UserId;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -28,9 +29,19 @@ public class InMemoryPasswordResetTokenRepository implements PasswordResetTokenR
     }
 
     @Override
-    public Mono<Void> markUsed(UUID id, Instant at) {
+    public Mono<Boolean> consume(UUID id, Instant at) {
         PasswordResetToken t = byId.get(id);
+        if (!t.isUsable(at)) {
+            return Mono.just(false);
+        }
         byId.put(id, new PasswordResetToken(t.id(), t.userId(), t.tokenHash(), t.expiresAt(), at));
+        return Mono.just(true);
+    }
+
+    @Override
+    public Mono<Void> revokeAllForUser(UserId userId, Instant at) {
+        byId.values().stream().filter(t -> t.userId().equals(userId) && t.usedAt() == null).toList()
+                .forEach(t -> byId.put(t.id(), new PasswordResetToken(t.id(), t.userId(), t.tokenHash(), t.expiresAt(), at)));
         return Mono.empty();
     }
 

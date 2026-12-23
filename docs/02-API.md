@@ -367,6 +367,7 @@ Cada error de negocio responde `application/problem+json` con un `code` estable;
 | `ALREADY_MEMBER` | 409 | Esa persona ya es miembro del espacio. |
 | `INVITATION_PENDING` | 409 | Ya hay una invitación pendiente para ese correo. |
 | `ACCOUNT_IN_USE` | 409 | La cuenta se usa en recurrentes, cuotas o metas activos. |
+| `TRANSACTION_IN_USE` | 409 | El movimiento es la compra de un plan de cuotas activo. |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | La `Idempotency-Key` ya se usó con un cuerpo distinto. |
 | `RATE_ALREADY_EXISTS` | 409 | Ya hay un tipo de cambio manual para ese par y día. |
 | `PLAN_HAS_PAYMENTS` | 409 | El plan de cuotas ya tiene cuotas pagadas. |

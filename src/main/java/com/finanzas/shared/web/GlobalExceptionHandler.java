@@ -1,5 +1,6 @@
 package com.finanzas.shared.web;
 
+import com.finanzas.shared.application.RequestIdContext;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
@@ -7,6 +8,7 @@ import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UnauthorizedException;
 import com.finanzas.shared.domain.ValidationException;
+import io.r2dbc.spi.R2dbcException;
 import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -113,10 +115,24 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpected(Exception e, ServerWebExchange exchange) {
+        if (isInvalidData(e)) {
+            logWith(exchange, () -> log.warn("La base de datos rechazó un valor", e));
+            return problem(HttpStatus.BAD_REQUEST, "Solicitud inválida", "Algún dato tiene un valor que no se puede guardar", "BAD_REQUEST", exchange);
+        }
         logWith(exchange, () -> log.error("Error inesperado", e));
         String requestId = RequestIdContext.from(exchange);
         String detail = "Ocurrió un error inesperado. Indica este código de soporte: " + (requestId == null ? "sin-id" : requestId);
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Error interno", detail, "INTERNAL_ERROR", exchange);
+    }
+
+    /** PostgreSQL, clase 22: número fuera de rango, fecha imposible o un carácter nulo dentro de un texto. */
+    private static boolean isInvalidData(Throwable error) {
+        for (Throwable e = error; e != null; e = e.getCause()) {
+            if (e instanceof R2dbcException r2dbc && r2dbc.getSqlState() != null && r2dbc.getSqlState().startsWith("22")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static ProblemDetail problem(HttpStatus status, String title, String detail, String code, ServerWebExchange exchange) {

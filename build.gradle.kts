@@ -32,6 +32,11 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
 	runtimeOnly("org.postgresql:r2dbc-postgresql")
 	runtimeOnly("org.postgresql:postgresql")
+	constraints {
+		// CVE-2026-53712. Quitar cuando r2dbc-postgresql traiga ya la 3.3 o posterior
+		runtimeOnly("com.ongres.scram:scram-client:3.3")
+		runtimeOnly("com.ongres.scram:scram-common:3.3")
+	}
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	runtimeOnly("org.flywaydb:flyway-database-postgresql")
 

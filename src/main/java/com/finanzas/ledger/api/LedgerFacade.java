@@ -44,6 +44,9 @@ public interface LedgerFacade {
     /** Borra (lógicamente) el movimiento registrado con esa clave de idempotencia; si no existe o ya se borró, nada. */
     Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey);
 
+    /** El movimiento registrado con esa clave, borrado o no; vacío si no hay ninguno o la clave viene vacía. */
+    Mono<RegisteredTransaction> findByIdempotencyKey(WorkspaceAccess access, String idempotencyKey);
+
     /** Los egresos programados de un proyecto, del más próximo al más lejano. */
     Flux<RegisteredTransaction> plannedExpensesOfProject(WorkspaceAccess access, UUID projectId);
 

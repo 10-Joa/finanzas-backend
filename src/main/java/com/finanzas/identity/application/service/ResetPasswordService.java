@@ -52,15 +52,20 @@ class ResetPasswordService implements ResetPasswordUseCase {
             Instant now = clock.instant();
             return resetTokens.findByHash(opaqueTokens.hash(token))
                     .filter(found -> found.isUsable(now))
-                    .switchIfEmpty(Mono.error(new NotFoundException("TOKEN_INVALID_OR_EXPIRED", "El enlace no es válido o venció")))
+                    .switchIfEmpty(Mono.error(ResetPasswordService::invalidLink))
                     .flatMap(found -> hasher.hash(newPassword).flatMap(hash -> tx.inTransaction(apply(found, hash, now))));
         });
     }
 
     private Mono<Void> apply(PasswordResetToken found, String hash, Instant now) {
-        return users.updatePasswordHash(found.userId(), hash)
-                .then(resetTokens.markUsed(found.id(), now))
+        return resetTokens.consume(found.id(), now)
+                .flatMap(consumed -> consumed ? users.updatePasswordHash(found.userId(), hash) : Mono.<Void>error(invalidLink()))
+                .then(Mono.defer(() -> resetTokens.revokeAllForUser(found.userId(), now)))
                 .then(refreshTokens.revokeAllForUser(found.userId(), now))
                 .doOnSuccess(done -> log.info("Contraseña restablecida user={}", found.userId().value()));
+    }
+
+    private static NotFoundException invalidLink() {
+        return new NotFoundException("TOKEN_INVALID_OR_EXPIRED", "El enlace no es válido o venció");
     }
 }

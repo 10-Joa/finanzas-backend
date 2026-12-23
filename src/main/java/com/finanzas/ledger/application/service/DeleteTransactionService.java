@@ -42,7 +42,7 @@ class DeleteTransactionService implements DeleteTransactionUseCase {
     public Mono<Void> delete(WorkspaceAccess access, UUID transactionId) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
-            return txRunner.inTransaction(transactions.findById(access.workspaceId(), transactionId)
+            return txRunner.inTransaction(transactions.findByIdForUpdate(access.workspaceId(), transactionId)
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
                             .flatMap(movement -> transactions.markDeleted(access.workspaceId(), transactionId, clock.instant())
                                     .then(Mono.defer(() -> changes.deleted(access, "transaction", transactionId, movement))))

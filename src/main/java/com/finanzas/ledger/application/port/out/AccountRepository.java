@@ -17,6 +17,12 @@ public interface AccountRepository {
     /** La cuenta, o vacío si no existe en el espacio o fue borrada. */
     Mono<Account> findById(WorkspaceId workspaceId, UUID id);
 
+    /** Como {@link #findById}, y hasta terminar la transacción nadie puede borrarla ni cambiarla: para registrar en ella. */
+    Mono<Account> findByIdForShare(WorkspaceId workspaceId, UUID id);
+
+    /** Como {@link #findById}, y hasta terminar la transacción nadie puede registrar en ella: para borrarla o cambiarla. */
+    Mono<Account> findByIdForUpdate(WorkspaceId workspaceId, UUID id);
+
     /** En el orden de creación; nunca las borradas. */
     Flux<Account> findAll(WorkspaceId workspaceId, boolean includeArchived);
 

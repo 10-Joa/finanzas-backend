@@ -2,6 +2,7 @@ package com.finanzas;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.net.URI;
 import java.util.TreeSet;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -100,6 +101,8 @@ class FinanzasApiApplicationTests {
         for (int i = 0; i < 3; i++) {
             decline().expectStatus().isNotFound();
         }
+        client().post().uri(URI.create("http://localhost:" + port + API + "/invitations/declin%65")).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{\"token\":\"no-existe\"}").exchange().expectStatus().isEqualTo(429);
         decline().expectStatus().isEqualTo(429)
                 .expectHeader().exists("Retry-After")
                 .expectHeader().valueEquals("Access-Control-Allow-Origin", "https://finanzas.ejemplo.pe")

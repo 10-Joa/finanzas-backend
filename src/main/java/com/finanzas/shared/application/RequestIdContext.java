@@ -1,4 +1,4 @@
-package com.finanzas.shared.web;
+package com.finanzas.shared.application;
 
 import io.micrometer.context.ContextRegistry;
 import org.slf4j.MDC;

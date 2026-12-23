@@ -1,4 +1,4 @@
-package com.finanzas.shared.web;
+package com.finanzas.shared.application;
 
 import reactor.util.context.Context;
 import java.util.Optional;
@@ -12,7 +12,7 @@ public final class ClientDevice {
     private ClientDevice() {
     }
 
-    static Context write(Context context, String userAgent) {
+    public static Context write(Context context, String userAgent) {
         if (userAgent == null || userAgent.isBlank()) {
             return context;
         }

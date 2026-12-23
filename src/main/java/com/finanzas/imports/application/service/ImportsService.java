@@ -20,8 +20,10 @@ import com.finanzas.ledger.api.LedgerCatalog;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.TransactionImporter;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
@@ -31,10 +33,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Scheduler;
 import reactor.core.scheduler.Schedulers;
 
 @Service
@@ -43,6 +47,11 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
     private static final Logger log = LoggerFactory.getLogger(ImportsService.class);
     private static final Duration KEEP_UNCONFIRMED = Duration.ofDays(30);
 
+    /** Leer un archivo cuesta CPU y memoria: pocos a la vez, y sin quitarle hilos al inicio de sesión. */
+    private static final Scheduler PARSING = Schedulers.newBoundedElastic(2, 50, "importaciones", 60, true);
+    private static final int MAX_UPLOADS = 20;
+
+    private final RequestLimiter uploads;
     private final ImportRepository imports;
     private final ImportParser parser;
     private final LedgerCatalog catalog;
@@ -53,6 +62,7 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
 
     ImportsService(ImportRepository imports, ImportParser parser, LedgerCatalog catalog, TransactionImporter importer,
                    TransactionRunner tx, ChangeLog changes, Clock clock) {
+        this.uploads = new RequestLimiter(clock, MAX_UPLOADS, Duration.ofMinutes(10));
         this.imports = imports;
         this.parser = parser;
         this.catalog = catalog;
@@ -67,9 +77,13 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
     public Mono<ImportBatch> upload(WorkspaceAccess access, Mono<UploadedFile> file) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
+            uploads.use(access.userId().value().toString()).ifPresent(wait -> {
+                throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
+                        "Demasiadas importaciones seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
+            });
             return file.switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta el archivo")))
                     .flatMap(uploaded -> Mono.fromCallable(() -> parser.parse(uploaded.content()))
-                            .subscribeOn(Schedulers.boundedElastic())
+                            .subscribeOn(PARSING)
                             .flatMap(table -> analyze(access, table))
                             .flatMap(rows -> {
                                 ImportBatch batch = ImportBatch.previewed(access.workspaceId(), uploaded.name(), access.userId(), rows);
@@ -144,11 +158,16 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
     private Mono<List<ImportRow>> analyze(WorkspaceAccess access, SourceTable table) {
         Map<Integer, ImportColumn> columns = ImportColumn.locate(table.header());
         List<ImportRow> rows = new ArrayList<>();
+        AtomicLong chars = new AtomicLong();
         for (List<String> cells : table.rows()) {
             Map<String, String> data = new LinkedHashMap<>();
             columns.forEach((position, column) -> {
                 if (position < cells.size() && !cells.get(position).isBlank()) {
-                    String value = cells.get(position);
+                    String cell = cells.get(position);
+                    String value = cell.length() > SourceTable.MAX_CELL_CHARS ? cell.substring(0, SourceTable.MAX_CELL_CHARS) : cell;
+                    if (chars.addAndGet(value.length()) > SourceTable.MAX_CHARS) {
+                        throw SourceTable.tooLarge();
+                    }
                     data.put(column.key(), table.excelDates() && column == ImportColumn.DATE ? RowValues.fromExcelDate(value) : value);
                 }
             });

@@ -13,4 +13,5 @@ USER app
 WORKDIR /app
 COPY --from=build /app/build/libs/*.jar app.jar
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Usa hasta el 65 % de la memoria del contenedor (por defecto, el 25 %) y, si se agota, termina para que se reinicie limpio
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=65", "-XX:+ExitOnOutOfMemoryError", "-jar", "app.jar"]

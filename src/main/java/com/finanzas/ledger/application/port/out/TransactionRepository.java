@@ -22,6 +22,9 @@ public interface TransactionRepository {
     /** El movimiento, o vacío si no existe en el espacio o está borrado. */
     Mono<Transaction> findById(WorkspaceId workspaceId, UUID id);
 
+    /** Como {@link #findById}, y lo reserva hasta terminar la transacción: para cambiarlo sin pisar lo que haga otra persona. */
+    Mono<Transaction> findByIdForUpdate(WorkspaceId workspaceId, UUID id);
+
     /** El movimiento de esa clave de idempotencia, BORRADO O NO (la clave sigue consumida), o vacío. */
     Mono<Transaction> findByIdempotencyKey(WorkspaceId workspaceId, String key);
 
@@ -31,7 +34,7 @@ public interface TransactionRepository {
     /** Borrado lógico de varios a la vez. */
     Mono<Void> markAllDeleted(WorkspaceId workspaceId, List<UUID> ids, Instant at);
 
-    /** Un movimiento borrado, o vacío si no existe en el espacio o no está borrado. */
+    /** Un movimiento borrado (y lo reserva hasta terminar la transacción), o vacío si no existe en el espacio o no está borrado. */
     Mono<Transaction> findDeleted(WorkspaceId workspaceId, UUID id);
 
     /** Deshace el borrado lógico. */

@@ -1,6 +1,5 @@
 package com.finanzas.imports.application.service;
 
-import java.util.function.Predicate;
 import com.finanzas.imports.domain.ImportColumn;
 import com.finanzas.imports.domain.RowValues;
 import com.finanzas.imports.domain.Texts;
@@ -14,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 

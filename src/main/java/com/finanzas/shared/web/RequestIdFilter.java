@@ -1,5 +1,7 @@
 package com.finanzas.shared.web;
 
+import com.finanzas.shared.application.ClientDevice;
+import com.finanzas.shared.application.RequestIdContext;
 import java.util.UUID;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;

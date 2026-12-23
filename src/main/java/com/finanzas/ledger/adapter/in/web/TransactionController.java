@@ -14,6 +14,7 @@ import com.finanzas.ledger.application.port.in.TransactionCommand;
 import com.finanzas.ledger.application.port.in.TransactionQuery;
 import com.finanzas.ledger.application.port.in.UpdateTransactionUseCase;
 import com.finanzas.shared.web.CurrentWorkspace;
+import com.finanzas.shared.web.IdempotencyKeys;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -79,7 +80,7 @@ class TransactionController {
     Mono<TransactionResponse> create(@CurrentWorkspace WorkspaceAccess access,
                                      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
                                      @Valid @RequestBody TransactionRequest body) {
-        return register.register(access, toCommand(body), idempotencyKey).map(LedgerWebMapper::toResponse);
+        return register.register(access, toCommand(body), IdempotencyKeys.fromClient(idempotencyKey)).map(LedgerWebMapper::toResponse);
     }
 
     @GetMapping("/{transactionId}")

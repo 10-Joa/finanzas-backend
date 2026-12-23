@@ -2,7 +2,6 @@ package com.finanzas.shared.application;
 
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
-import com.finanzas.shared.web.RequestIdContext;
 import org.slf4j.MDC;
 import reactor.util.context.Context;
 

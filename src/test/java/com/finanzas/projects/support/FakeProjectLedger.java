@@ -99,6 +99,11 @@ public class FakeProjectLedger implements LedgerFacade, ProjectPaymentsQueryPort
     }
 
     @Override
+    public Mono<RegisteredTransaction> findByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
+        return Mono.fromSupplier(() -> idempotencyKey == null || !keys.contains(idempotencyKey) ? null : movements.get(keys.indexOf(idempotencyKey)));
+    }
+
+    @Override
     public Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
         throw unused();
     }

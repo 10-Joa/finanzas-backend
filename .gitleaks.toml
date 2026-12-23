@@ -1,0 +1,20 @@
+# Secretos que nunca deben llegar al repositorio. Lo usa la CI; en tu equipo (Git Bash), antes del commit:
+#   MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --staged --config /repo/.gitleaks.toml --redact=100
+[extend]
+useDefault = true
+
+[[rules]]
+id = "clave-de-correo"
+description = "MAIL_PASSWORD con un valor: va solo en .env"
+regex = '''(?m)^[ \t]*MAIL_PASSWORD[ \t]*=[ \t]*([^\s#$]{8,})'''
+secretGroup = 1
+keywords = ["mail_password"]
+
+[[allowlists]]
+description = "La prueba genera su propia clave al ejecutarse; solo contiene la cabecera"
+paths = ['''src/test/java/com/finanzas/identity/adapter/out/security/JwtKeyProviderTest\.java''']
+
+[[allowlists]]
+description = "El informe cita opciones de Java que parecen claves; la regla del correo sí se aplica"
+targetRules = ["generic-api-key"]
+paths = ['''docs/revision-backend-.*\.md''']

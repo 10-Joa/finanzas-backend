@@ -94,6 +94,21 @@ class InvitationServicesTest {
     }
 
     @Test
+    void no_llena_el_buzon_de_nadie_pero_el_enlace_se_crea_igual() {
+        for (int i = 0; i < 3; i++) {
+            s.manageInvitations.revoke(ana.id(), ws.id(), invite("nueva@correo.com", "VIEWER").invitation().id()).block();
+        }
+        InvitationView fourth = invite("nueva@correo.com", "VIEWER");
+        assertThat(fourth.emailSent()).isFalse();
+        assertThat(fourth.link()).contains("#token=");
+        assertThat(s.emails.sent()).hasSize(3);
+        for (int i = 0; i < 20; i++) {
+            invite("p" + i + "@correo.com", "VIEWER");
+        }
+        assertThat(s.emails.sent()).hasSize(19);   // 20 al día por persona, contando el omitido
+    }
+
+    @Test
     void solo_se_invita_como_editor_o_visualizador_con_un_correo_valido() {
         assertThat(Expect.thrown(ValidationException.class, () -> invite("nueva@correo.com", "OWNER")).field()).isEqualTo("role");
         assertThat(Expect.thrown(ValidationException.class, () -> invite("nueva@correo.com", null)).field()).isEqualTo("role");

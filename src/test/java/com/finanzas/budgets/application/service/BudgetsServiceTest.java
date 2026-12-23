@@ -143,7 +143,7 @@ class BudgetsServiceTest {
 
     @ParameterizedTest
     @CsvSource(nullValues = "null", value = {"2026-13,1,month", "2026-1,1,month", "null,1,month", "2026-12,-1,limitAmount", "2026-12,null,limitAmount",
-            "2026-12,1000000000000,limitAmount"})
+            "2026-12,1000000000000,limitAmount", "2026-12,1E100000000,limitAmount"})
     void valida_mes_y_limite(String month, String limit, String field) {
         UUID food = category("EXPENSE", false);
         assertThat(Expect.thrown(ValidationException.class, () -> set(food, month, limit)).field()).isEqualTo(field);

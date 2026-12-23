@@ -6,6 +6,7 @@ import com.finanzas.ledger.api.AccountUsageContributor;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.TransactionDeletionParticipant;
 import com.finanzas.ledger.api.TransactionOwner;
+import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -13,7 +14,8 @@ import reactor.core.publisher.Mono;
 
 /**
  * Lo que ledger pregunta o avisa a este módulo: una tarjeta con planes activos no se puede borrar, y si se borra el
- * movimiento con que se pagó una cuota, la cuota vuelve a pendiente y su egreso de intereses se borra también.
+ * movimiento con que se pagó una cuota, la cuota vuelve a pendiente y su egreso de intereses se borra también. La compra de
+ * un plan activo no se puede borrar: quedarían cuotas de algo que ya no figura como comprado.
  */
 @Component
 class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDeletionParticipant,
@@ -39,6 +41,13 @@ class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDel
 
     @Override
     public Mono<Void> onTransactionDeleted(WorkspaceAccess access, UUID transactionId) {
+        return plans.existsActiveWithPurchase(access.workspaceId(), transactionId).flatMap(isPurchase -> isPurchase
+                ? Mono.error(new ConflictException("TRANSACTION_IN_USE",
+                        "Es la compra de un plan de cuotas activo. Si fue un error, borra primero el plan"))
+                : reopen(access, transactionId));
+    }
+
+    private Mono<Void> reopen(WorkspaceAccess access, UUID transactionId) {
         return plans.reopenPaidWith(access.workspaceId(), transactionId)
                 .flatMap(reopened -> reopened
                         ? ledger.deleteByIdempotencyKey(access, PayInstallmentService.interestKey(transactionId))

@@ -1,13 +1,23 @@
 package com.finanzas.shared.domain;
 
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.finanzas.identity.support.Expect;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class MoneyTest {
+
+    @Test
+    void un_exponente_enorme_se_rechaza_sin_intentar_redondearlo() {
+        for (String huge : new String[] {"1E100000000", "1E-100000000"}) {
+            assertTimeoutPreemptively(Duration.ofSeconds(2), () -> Expect.thrown(ValidationException.class, () -> Money.of(huge, "PEN")));
+        }
+    }
 
     @Test
     void redondea_a_los_decimales_de_la_moneda() {

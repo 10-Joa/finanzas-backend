@@ -65,6 +65,7 @@ class SmtpEmailAdapter implements SendEmailPort {
                                     Masks.email(message.to()), signal.failure().getClass().getSimpleName()))
                             .onRetryExhaustedThrow((spec, signal) -> signal.failure()))
                     .timeout(MAX_TOTAL)
+                    .onErrorMap(e -> new EmailNotSentException(e.getClass().getSimpleName() + ": " + Masks.emailsIn(e.getMessage())))
                     .then(Mono.fromCallable(() -> {
                         log.info("Correo enviado para={}", Masks.email(message.to()));
                         return true;

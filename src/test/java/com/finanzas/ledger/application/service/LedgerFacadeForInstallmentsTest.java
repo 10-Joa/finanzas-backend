@@ -44,6 +44,8 @@ class LedgerFacadeForInstallmentsTest {
         RegisteredTransaction one = s.facade.registerScheduled(s.editor(), t, "interes:1").block();
         RegisteredTransaction two = s.facade.registerScheduled(s.editor(), t, "interes:2").block();
         s.facade.deleteByIdempotencyKey(s.editor(), "interes:1").block();
+        s.facade.deleteByIdempotencyKey(s.editor(), "interes:1").block();   // ya borrado: no se anota otra vez
+        assertThat(s.changeEvents.published()).filteredOn("action", "DELETE").singleElement().extracting("entityId").isEqualTo(one.id());
         s.facade.deleteByIdempotencyKey(s.editor(), "no existe").block();
         assertThat(s.transactions.findById(s.ws1, one.id()).block()).isNull();
         assertThat(s.transactions.findById(s.ws1, two.id()).block()).isNotNull();

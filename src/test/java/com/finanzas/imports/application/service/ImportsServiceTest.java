@@ -21,9 +21,11 @@ import com.finanzas.ledger.api.LedgerCatalog;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.TransactionImporter;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
@@ -173,6 +175,25 @@ class ImportsServiceTest {
 
     private List<ImportRow> rows(ImportBatch batch) {
         return service.preview(viewer, batch.id()).block().rows();
+    }
+
+    @Test
+    void limita_cuantas_se_suben_y_cuanto_se_guarda() {
+        expense("36", "n".repeat(5000));
+        assertThat(rows(upload()).getFirst().data().get("note")).hasSize(SourceTable.MAX_CELL_CHARS);
+        file.clear();
+        for (int i = 0; i < SourceTable.MAX_ROWS; i++) {
+            expense("36", "n".repeat(SourceTable.MAX_CELL_CHARS));
+        }
+        assertThat(Expect.thrown(BusinessRuleException.class, this::upload).code()).isEqualTo("FILE_TOO_LARGE");
+        file.clear();
+        expense("36", "Pan");
+        for (int i = 0; i < 18; i++) {
+            upload();
+        }
+        Expect.thrown(TooManyRequestsException.class, this::upload);
+        clock.advance(Duration.ofMinutes(10));
+        upload();
     }
 
     @Test

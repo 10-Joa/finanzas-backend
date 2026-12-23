@@ -52,7 +52,21 @@ class R2dbcAccountRepository implements AccountRepository {
 
     @Override
     public Mono<Account> findById(WorkspaceId workspaceId, UUID id) {
-        return db.sql("SELECT " + COLUMNS + " FROM accounts WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL")
+        return find(workspaceId, id, "");
+    }
+
+    @Override
+    public Mono<Account> findByIdForShare(WorkspaceId workspaceId, UUID id) {
+        return find(workspaceId, id, " FOR SHARE");
+    }
+
+    @Override
+    public Mono<Account> findByIdForUpdate(WorkspaceId workspaceId, UUID id) {
+        return find(workspaceId, id, " FOR UPDATE");
+    }
+
+    private Mono<Account> find(WorkspaceId workspaceId, UUID id, String lock) {
+        return db.sql("SELECT " + COLUMNS + " FROM accounts WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL" + lock)
                 .bind("id", id)
                 .bind("ws", workspaceId.value())
                 .map((row, metadata) -> toAccount(workspaceId, row))

@@ -15,10 +15,12 @@ import com.finanzas.ledger.application.port.in.TransactionCommand;
 import com.finanzas.ledger.application.port.out.AccountRepository;
 import com.finanzas.ledger.application.port.out.TransactionRepository;
 import com.finanzas.ledger.domain.Category;
+import com.finanzas.ledger.domain.Idempotency;
 import com.finanzas.ledger.domain.Transaction;
 import com.finanzas.ledger.domain.TransactionFilter;
 import com.finanzas.ledger.domain.TransactionStatus;
 import com.finanzas.ledger.domain.TransactionType;
+import com.finanzas.shared.application.ChangeLog;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -41,10 +43,11 @@ class LedgerFacadeService implements LedgerFacade {
     private final ManageCategoriesUseCase manageCategories;
     private final TransactionRepository transactions;
     private final Clock clock;
+    private final ChangeLog changes;
 
     LedgerFacadeService(RegisterTransactionUseCase register, TransactionAssembler assembler, AccountRepository accounts,
                         ExchangeRateLookup rates, ListCategoriesQuery listCategories,
-                        ManageCategoriesUseCase manageCategories, TransactionRepository transactions, Clock clock) {
+                        ManageCategoriesUseCase manageCategories, TransactionRepository transactions, Clock clock, ChangeLog changes) {
         this.register = register;
         this.assembler = assembler;
         this.accounts = accounts;
@@ -53,6 +56,7 @@ class LedgerFacadeService implements LedgerFacade {
         this.manageCategories = manageCategories;
         this.transactions = transactions;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -95,7 +99,19 @@ class LedgerFacadeService implements LedgerFacade {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             return transactions.findByIdempotencyKey(access.workspaceId(), idempotencyKey)
-                    .flatMap(t -> transactions.markDeleted(access.workspaceId(), t.id(), clock.instant()));
+                    .flatMap(found -> transactions.findByIdForUpdate(access.workspaceId(), found.id()))   // vacío si ya se borró
+                    .flatMap(t -> transactions.markDeleted(access.workspaceId(), t.id(), clock.instant())
+                            .then(Mono.defer(() -> changes.deleted(access, "transaction", t.id(), t))));
+        });
+    }
+
+    @Override
+    public Mono<RegisteredTransaction> findByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.VIEWER);
+            String key = Idempotency.cleanKey(idempotencyKey);
+            return key == null ? Mono.empty()
+                    : transactions.findByIdempotencyKey(access.workspaceId(), key).map(LedgerFacadeService::toRegistered);
         });
     }
 

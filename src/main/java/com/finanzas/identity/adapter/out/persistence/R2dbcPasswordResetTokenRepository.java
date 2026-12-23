@@ -41,10 +41,20 @@ class R2dbcPasswordResetTokenRepository implements PasswordResetTokenRepository 
     }
 
     @Override
-    public Mono<Void> markUsed(UUID id, Instant at) {
-        return db.sql("UPDATE password_reset_tokens SET used_at = :at WHERE id = :id")
+    public Mono<Boolean> consume(UUID id, Instant at) {
+        return db.sql("UPDATE password_reset_tokens SET used_at = :at WHERE id = :id AND used_at IS NULL AND expires_at > :now")
                 .bind("at", RowMapping.timestamp(at))
+                .bind("now", RowMapping.timestamp(at))
                 .bind("id", id)
+                .fetch().rowsUpdated()
+                .map(rows -> rows > 0);
+    }
+
+    @Override
+    public Mono<Void> revokeAllForUser(UserId userId, Instant at) {
+        return db.sql("UPDATE password_reset_tokens SET used_at = :at WHERE user_id = :user AND used_at IS NULL")
+                .bind("at", RowMapping.timestamp(at))
+                .bind("user", userId.value())
                 .fetch().rowsUpdated()
                 .then();
     }

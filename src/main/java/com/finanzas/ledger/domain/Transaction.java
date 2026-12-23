@@ -29,6 +29,8 @@ public record Transaction(UUID id, WorkspaceId workspaceId, LocalDate date, Tran
                           UserId createdBy, Instant createdAt, int version, Idempotency idempotency) {
 
     public static final int MAX_NOTE_LENGTH = 500;
+    private static final int MIN_YEAR = 1900;
+    private static final int MAX_YEAR = 2200;
     private static final int RATE_SCALE = 8;
     private static final BigDecimal MAX_RATE = new BigDecimal("9999999999");
 
@@ -90,6 +92,9 @@ public record Transaction(UUID id, WorkspaceId workspaceId, LocalDate date, Tran
         if (d.date() == null) {
             throw new ValidationException("date", "La fecha es obligatoria");
         }
+        if (d.date().getYear() < MIN_YEAR || d.date().getYear() > MAX_YEAR) {
+            throw new ValidationException("date", "El año debe estar entre " + MIN_YEAR + " y " + MAX_YEAR);
+        }
         TransactionStatus status = d.status() == null ? TransactionStatus.POSTED : d.status();
         if (status == TransactionStatus.POSTED && d.date().isAfter(today)) {
             throw new ValidationException("date", "Un movimiento ya realizado no puede tener fecha futura; márcalo como pendiente");
@@ -146,6 +151,9 @@ public record Transaction(UUID id, WorkspaceId workspaceId, LocalDate date, Tran
             }
             rate = cleanRate(d.exchangeRate());
             amountBase = amount.convertTo(base, rate).amount();
+            if (amountBase.compareTo(Account.MAX_AMOUNT) > 0) {
+                throw new ValidationException("amount", "El monto es demasiado grande en la moneda del espacio");
+            }
         }
         return new Built(status, amount, toAccountId, toAmount, rate, amountBase, categoryId, note);
     }

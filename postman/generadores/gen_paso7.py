@@ -90,6 +90,10 @@ create = {"name": "01 · Crear un plan sin interés", "item": [
     balances("2", "La compra es un solo egreso en la tarjeta", {"Visa": -3400, "Banco": 10000}),
     req("3. Detalle (Beto, VIEWER)", "GET", "installment-plans/{{planId}}", "viewer", status(200) + check("6 cuotas", "b.installments.length === 6")),
     req("4. Listar", "GET", "installment-plans", "viewer", status(200) + check("Un plan", "b.length === 1 && b[0].description === 'Laptop'")),
+    req("5. Buscar el movimiento de la compra (200)", "GET", "transactions?accountId={{visaId}}&limit=200", "owner", status(200) + "\n" + setvar("purchaseId", "pm.response.json().items[0].id")
+        + check("Un egreso de 3400", "b.items.length === 1 && b.items[0].type === 'EXPENSE' && b.items[0].amount === 3400")),
+    req("6. No se puede borrar con el plan activo (409)", "DELETE", "transactions/{{purchaseId}}", "owner", problem(409, "TRANSACTION_IN_USE")),
+    balances("7", "La compra sigue contando (200)", {"Visa": -3400, "Banco": 10000}),
 ]}
 
 payments = {"name": "02 · Pagar, equivocarse y deshacer", "item": [
@@ -140,9 +144,12 @@ usage = {"name": "04 · Tarjeta en uso y otra moneda", "item": [
     pay("4", "Pagar 102 USD desde soles sin tipo de cambio (422)", "usdPlanId", 1, 102, problem(422, "EXCHANGE_RATE_REQUIRED")),
     pay("5", "Con tipo de cambio 3.75", "usdPlanId", 1, 102, status(200) + "\n" + setvar("usdPaymentId", "pm.response.json().paymentTransactionId"), exchangeRate=3.75),
     req("6. Salen 375 PEN y entran 100 USD", "GET", "transactions/{{usdPaymentId}}", "owner", status(200) + check("375 → 100", "b.amount === 375 && b.toAmount === 100")),
-    req("7. Plan sin pagos", "POST", "installment-plans", "owner", status(201) + "\n" + setvar("freshPlanId", "pm.response.json().id"), body=plan(amount=90, count=3, description="Audífonos")),
+    req("7. Plan sin pagos, registrando la compra (201)", "POST", "installment-plans", "owner", status(201) + "\n" + setvar("freshPlanId", "pm.response.json().id"), body=plan(amount=90, count=3, description="Audífonos", registerPurchase=True, categoryId=V("shopId"))),
     req("8. Borrarlo (204)", "DELETE", "installment-plans/{{freshPlanId}}", "owner", status(204)),
     req("9. Ya no existe (404)", "GET", "installment-plans/{{freshPlanId}}", "owner", problem(404, "NOT_FOUND")),
+    req("10. Su compra se conserva (200)", "GET", "transactions?accountId={{visaId}}&limit=200", "owner", status(200)
+        + "\n" + setvar("freshPurchaseId", "pm.response.json().items.find(t => t.type === 'EXPENSE' && t.amount === 90).id")),
+    req("11. Sin el plan, la compra ya se puede borrar (204)", "DELETE", "transactions/{{freshPurchaseId}}", "owner", status(204)),
 ]}
 
 def bad(n, label, tests, body, who="owner", **kw): return req("%s. %s" % (n, label), "POST", "installment-plans", who, tests, body=body, **kw)
@@ -187,7 +194,7 @@ GUARD = r'''
 })();
 '''
 names = ["runId", "ownerEmail", "ownerToken", "viewerEmail", "viewerToken", "wsId", "viewerPersonalWsId", "inviteToken", "shopId", "interestId",
-         "bankId", "visaId", "masterId", "usdCardId", "planId", "paymentId", "ratePlanId", "fee1", "fee2", "fee3", "approxPlanId", "usdPlanId", "usdPaymentId", "freshPlanId"]
+         "bankId", "visaId", "masterId", "usdCardId", "planId", "purchaseId", "freshPurchaseId", "paymentId", "ratePlanId", "fee1", "fee2", "fee3", "approxPlanId", "usdPlanId", "usdPaymentId", "freshPlanId"]
 coll = {
   "info": {"name": "Finanzas API · Paso 7: Compras en cuotas",
            "description": "Crea planes con y sin interés, paga cuotas, deshace un pago y comprueba los saldos al céntimo. Ejecútala EN ORDEN, con el Collection Runner o enviando las peticiones una a una.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo.",

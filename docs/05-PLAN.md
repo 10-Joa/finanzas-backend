@@ -34,6 +34,7 @@ Plantilla de mensaje:
 | 12 | Auditoría | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G23 y `docs/adr/0019` |
 | 13 | Cierre del backend: endurecimiento y operación | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G24 y `docs/adr/0020` |
 | 14 | Envío real de correos (Gmail para probar; Resend con dominio propio) | **Hecho; probado con Mailpit**. Detalle en `03-BACK.md` G25 y `docs/adr/0021` |
+| 15 | Correcciones de la revisión de seguridad | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G26 y `docs/adr/0022` |
 
 Endpoints del contrato: **108** (dos agregados en el paso 9B, uno en el 10 y cuatro en el 13); **todos implementados**.
 
@@ -765,7 +766,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 **Reglas y decisiones:**
 
-- **Flyway:** adoptar con `baseline-on-migrate: true` y `baseline-version: 9`; las migraciones nuevas son `V10…`
+- **Flyway:** adoptar con `baseline-on-migrate: true` y `baseline-version: 9`; las migraciones nuevas son `V12…`
 - **Correo real:** hecho en el paso 14 (ADR 0021)
 - **Límites de pedidos** en `register`, `forgot-password`, `reset-password` y en la aceptación de invitaciones (por IP y por correo); mover el contador de intentos de login a un almacén compartido si habrá más de una instancia
 - **CORS** solo para el origen del frontend; cabeceras de seguridad (HSTS, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`); actuator público solo en `health`
@@ -827,7 +828,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 - **Abandonar un espacio:** resuelto en el paso 13. **Transferir la propiedad** sigue fuera del contrato.
 - **Categorías iniciales:** la lista propuesta en el paso 3 está pendiente de tu aprobación.
 - **Rotación de claves JWT con JWKS** y caché de la comprobación de sesión: descartadas por ahora (ADR 0020).
-- **Despliegue:** falta elegir servidor y dominio. La carpeta `deploy/` y `application-prod.yaml` aún no están en el repositorio: se revisan y se suben al preparar la publicación.
+- **Despliegue:** falta elegir servidor y dominio. Los archivos de despliegue y el perfil de producción se crean entonces (requisitos en `06-CONTINUAR.md`, sección 6).
 
 ## 8. Cómo cerrar un paso
 

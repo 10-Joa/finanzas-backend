@@ -4,18 +4,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.finanzas.ledger.domain.MovementKey;
 import com.finanzas.ledger.domain.Transaction;
+import com.finanzas.shared.domain.Money;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import com.finanzas.support.PostgresDatabase;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.r2dbc.connection.R2dbcTransactionManager;
 import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.transaction.reactive.TransactionalOperator;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 @Testcontainers(disabledWithoutDocker = true)
 class R2dbcTransactionRepositoryTest {
@@ -48,6 +56,49 @@ class R2dbcTransactionRepositoryTest {
                 + id + "', '" + w.value() + "', '" + user.value() + "', 'EXPENSE', '" + date + "', " + amount + ", '" + id + "', '" + id + "', 1, "
                 + amount + ", " + (note == null ? "NULL" : "'" + note + "'") + ")");
         return id;
+    }
+
+    private final TransactionalOperator tx = TransactionalOperator.create(new R2dbcTransactionManager(DB.getConnectionFactory()));
+
+    private static Transaction withAmount(Transaction t, String amount) {
+        return new Transaction(t.id(), t.workspaceId(), t.date(), t.type(), t.status(), Money.of(amount, "PEN"), t.accountId(), t.toAccountId(),
+                t.toAmount(), t.exchangeRate(), t.amountBase(), t.categoryId(), t.note(), t.projectId(), t.projectItemId(), t.createdBy(),
+                t.createdAt(), t.version(), t.idempotency());
+    }
+
+    @Test
+    void dos_cambios_a_la_vez_no_se_pisan() {
+        UUID id = insert(ws, "2026-12-01", "100", "a");
+        CountDownLatch reserved = new CountDownLatch(1);
+        Mono<Transaction> edit = tx.transactional(repository.findByIdForUpdate(ws, id).doOnNext(t -> reserved.countDown())
+                .delayElement(Duration.ofMillis(400)).flatMap(t -> repository.update(withAmount(t, "150"))));
+        Mono<Transaction> second = Mono.fromCallable(() -> reserved.await(10, TimeUnit.SECONDS)).subscribeOn(Schedulers.boundedElastic())
+                .then(Mono.defer(() -> tx.transactional(repository.findByIdForUpdate(ws, id))));
+        assertThat(Mono.zip(edit, second).block().getT2().amount()).isEqualTo(Money.of("150", "PEN"));
+    }
+
+    @Test
+    void lo_que_otra_persona_acaba_de_borrar_ya_no_se_puede_cambiar() {
+        UUID id = insert(ws, "2026-12-01", "100", "a");
+        CountDownLatch reserved = new CountDownLatch(1);
+        Mono<Boolean> delete = tx.transactional(repository.findByIdForUpdate(ws, id).doOnNext(t -> reserved.countDown())
+                .delayElement(Duration.ofMillis(400)).flatMap(t -> repository.markDeleted(ws, id, Instant.now()))).thenReturn(true);
+        Mono<Boolean> late = Mono.fromCallable(() -> reserved.await(10, TimeUnit.SECONDS)).subscribeOn(Schedulers.boundedElastic())
+                .then(Mono.defer(() -> tx.transactional(repository.findByIdForUpdate(ws, id)))).hasElement();
+        assertThat(Mono.zip(delete, late).block().getT2()).isFalse();
+        assertThat(repository.findByIdForUpdate(other, insert(ws, "2026-12-01", "1", "b")).block()).isNull();
+    }
+
+    @Test
+    void no_se_registra_en_una_cuenta_que_se_esta_borrando() {
+        UUID id = insert(ws, "2026-12-01", "100", "a");   // la cuenta tiene el mismo id
+        R2dbcAccountRepository accounts = new R2dbcAccountRepository(DB);
+        CountDownLatch reserved = new CountDownLatch(1);
+        Mono<Boolean> delete = tx.transactional(accounts.findByIdForUpdate(ws, id).doOnNext(a -> reserved.countDown())
+                .delayElement(Duration.ofMillis(400)).flatMap(a -> accounts.markDeleted(ws, id, Instant.now()))).thenReturn(true);
+        Mono<Boolean> register = Mono.fromCallable(() -> reserved.await(10, TimeUnit.SECONDS)).subscribeOn(Schedulers.boundedElastic())
+                .then(Mono.defer(() -> tx.transactional(accounts.findByIdForShare(ws, id)))).hasElement();
+        assertThat(Mono.zip(delete, register).block().getT2()).isFalse();
     }
 
     @Test
