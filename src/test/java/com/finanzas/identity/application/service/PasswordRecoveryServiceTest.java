@@ -21,6 +21,7 @@ import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 
 class PasswordRecoveryServiceTest {
 
@@ -44,7 +45,7 @@ class PasswordRecoveryServiceTest {
     }
 
     private String tokenFromEmail() {
-        String body = email.sent().get(0).body();
+        String body = email.sent().get(0).text();
         int start = body.indexOf("#token=") + "#token=".length();
         int end = body.indexOf('\n', start);
         return body.substring(start, end);
@@ -58,7 +59,7 @@ class PasswordRecoveryServiceTest {
         assertThat(email.sent()).hasSize(1);
         EmailMessage message = email.sent().get(0);
         assertThat(message.to()).isEqualTo("ana@correo.com");
-        assertThat(message.body()).contains("http://localhost:4200/reset-password#token=");
+        assertThat(message.text()).contains("http://localhost:4200/reset-password#token=");
         assertThat(resetTokens.count()).isEqualTo(1);
     }
 
@@ -69,6 +70,24 @@ class PasswordRecoveryServiceTest {
         forgot.requestReset("no-es-correo").block();
         assertThat(email.sent()).isEmpty();
         assertThat(resetTokens.count()).isEqualTo(0);
+    }
+
+    /** Esperar al correo haría que la respuesta tardara más cuando la cuenta existe. */
+    @Test
+    void forgot_responde_sin_esperar_a_que_salga_el_correo() {
+        existingUser();
+        ForgotPasswordService slow = new ForgotPasswordService(users, resetTokens, opaque, message -> Mono.never(), TestProperties.defaults(), clock);
+        slow.requestReset("ana@correo.com").block(Duration.ofSeconds(2));
+        assertThat(resetTokens.count()).isEqualTo(1);
+    }
+
+    @Test
+    void forgot_no_revela_que_el_correo_fallo() {
+        existingUser();
+        ForgotPasswordService broken = new ForgotPasswordService(users, resetTokens, opaque, message -> Mono.error(new IllegalStateException("smtp caído")),
+                TestProperties.defaults(), clock);
+        broken.requestReset("ana@correo.com").block();
+        assertThat(resetTokens.count()).isEqualTo(1);
     }
 
     @Test
@@ -103,7 +122,7 @@ class PasswordRecoveryServiceTest {
         existingUser();
         forgot.requestReset("ana@correo.com").block();
         String token = tokenFromEmail();
-        clock.advance(Duration.ofMinutes(61));
+        clock.advance(Duration.ofMinutes(16));
 
         assertThat(Expect.thrown(NotFoundException.class, () -> reset.reset(token, "NuevaClave2026").block()).code()).isEqualTo("TOKEN_INVALID_OR_EXPIRED");
         assertThat(Expect.thrown(NotFoundException.class, () -> reset.reset("inventado", "NuevaClave2026").block()).code()).isEqualTo("TOKEN_INVALID_OR_EXPIRED");

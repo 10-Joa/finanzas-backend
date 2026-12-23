@@ -26,7 +26,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.recurring.job-enabled=false",
-        "app.cleanup.job-enabled=false", "app.frontend-url=https://finanzas.ejemplo.pe", "app.rate-limit.max-requests=3"})
+        "app.cleanup.job-enabled=false", "app.mail.enabled=false", "app.frontend-url=https://finanzas.ejemplo.pe", "app.rate-limit.max-requests=3"})
 class FinanzasApiApplicationTests {
 
     private static final String API = "/api/v1";

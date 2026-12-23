@@ -63,13 +63,13 @@ class InvitationServicesTest {
 
     @Test
     void envia_el_correo_con_el_enlace_quien_invita_y_el_espacio() {
-        invite("nueva@correo.com", "EDITOR");
+        assertThat(invite("nueva@correo.com", "EDITOR").emailSent()).isTrue();
 
         assertThat(s.emails.sent()).hasSize(1);
         EmailMessage mail = s.emails.sent().get(0);
         assertThat(mail.to()).isEqualTo("nueva@correo.com");
         assertThat(mail.subject()).contains("Ana Torres").contains("Hogar");
-        assertThat(mail.body()).contains("http://localhost:4200/invitations#token=tok-1").contains("Editor");
+        assertThat(mail.text()).contains("http://localhost:4200/invitations#token=tok-1").contains("Editor");
     }
 
     @Test
@@ -78,6 +78,7 @@ class InvitationServicesTest {
 
         assertThat(view.link()).isEqualTo("http://localhost:4200/invitations#token=tok-1");
         assertThat(s.invitations.all()).hasSize(1);
+        assertThat(view.emailSent()).isFalse();
         assertThat(s.emails.sent()).isEmpty();
         assertThat(s.preview.preview(token(view)).block().workspaceName()).isEqualTo("Hogar");
     }
@@ -88,6 +89,7 @@ class InvitationServicesTest {
                 .invite(ana.id(), ws.id(), new InviteMemberCommand("nueva@correo.com", "VIEWER")).block();
 
         assertThat(view.link()).contains("#token=");
+        assertThat(view.emailSent()).isFalse();
         assertThat(s.invitations.all()).hasSize(1);
     }
 
