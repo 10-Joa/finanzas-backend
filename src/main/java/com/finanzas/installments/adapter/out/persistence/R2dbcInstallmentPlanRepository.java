@@ -169,6 +169,16 @@ class R2dbcInstallmentPlanRepository implements InstallmentPlanRepository {
     }
 
     @Override
+    public Mono<Boolean> existsActiveWithPurchase(WorkspaceId workspaceId, UUID transactionId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM installment_plans WHERE workspace_id = :ws AND purchase_transaction_id = :purchase "
+                        + "AND status = 'ACTIVE' AND deleted_at IS NULL) AS found")
+                .bind("ws", workspaceId.value())
+                .bind("purchase", transactionId)
+                .map(row -> Boolean.TRUE.equals(row.get("found", Boolean.class)))
+                .one();
+    }
+
+    @Override
     public Mono<Boolean> existsActiveWithCard(WorkspaceId workspaceId, UUID accountId) {
         return db.sql("SELECT EXISTS (SELECT 1 FROM installment_plans WHERE workspace_id = :ws AND card_account_id = :card "
                         + "AND status = 'ACTIVE' AND deleted_at IS NULL) AS found")

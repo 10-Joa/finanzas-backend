@@ -30,4 +30,7 @@ public interface InstallmentPlanRepository {
     Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at);
 
     Mono<Boolean> existsActiveWithCard(WorkspaceId workspaceId, UUID accountId);
+
+    /** Si ese movimiento es la compra de un plan activo. */
+    Mono<Boolean> existsActiveWithPurchase(WorkspaceId workspaceId, UUID transactionId);
 }
