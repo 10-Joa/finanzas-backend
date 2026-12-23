@@ -242,3 +242,16 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - `pendingPrincipal` es solo capital, sin intereses futuros.
 - Borrar un plan no borra la compra: ofrece borrar también ese movimiento desde Semana.
 - Una tarjeta con un plan activo no se puede borrar ni cambiar de moneda (409 `ACCOUNT_IN_USE`).
+
+### Notas del paso 8 (proyectos)
+
+- `budget` y `remaining` no vienen si el proyecto no tiene presupuesto: muestra «Sin presupuesto», no 0. `remaining` tampoco viene en un trabajo sin presupuesto.
+- `remaining` negativo es lo pagado de más.
+- El total manual (`budgetTotal`) deja de usarse en cuanto un trabajo tiene presupuesto: avísalo al agregar el primero.
+- Lo pagado sin trabajo = `paid` del proyecto − la suma de `paid` de los trabajos.
+- Presupuestos y pagado están en la moneda base; `amount` de cada pago, en la de su cuenta.
+- El pago es un movimiento normal: se edita, se borra y se confirma en `/transactions/{id}`, y los estados se recalculan. Al editarlo con `PUT` envía también `projectId` y `projectItemId`, o se desvincula.
+- «Pago 3 de 4» se deduce del orden por fecha; la lista de pagos hechos sale de `GET /transactions?projectId=…`.
+- `POST …/payment-plan` guarda todos los pagos o ninguno (máximo 60). No acepta `Idempotency-Key`: desactiva el botón mientras responde.
+- `PUT` reemplaza los datos: lo que no envíes se borra, menos el estado del proyecto y `sortOrder`, que se conservan.
+- Un proyecto con pagos, aunque solo sean programados, no se borra (409 `PROJECT_HAS_PAYMENTS`): ofrece cancelarlo.

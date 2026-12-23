@@ -26,14 +26,14 @@ Plantilla de mensaje:
 | 5 | Reportes del Resumen y la Semana (reports A) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G15 y `docs/adr/0011` |
 | 6 | Gastos recurrentes y su job diario | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G16 y `docs/adr/0012` |
 | 7 | Compras en cuotas | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G17 y `docs/adr/0013` |
-| 8 | Proyectos, áreas, trabajos y pagos | Pendiente |
+| 8 | Proyectos, áreas, trabajos y pagos | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G18 y `docs/adr/0014` |
 | 9 | Metas de ahorro, ficha y aportes | Pendiente |
 | 10 | Reportes completos y exportación (reports B) | Pendiente |
 | 11 | Presupuestos e importación CSV | Pendiente |
 | 12 | Auditoría | Pendiente |
 | 13 | Cierre del backend: endurecimiento y operación | Pendiente |
 
-Endpoints del contrato: **101**; implementados (pasos 1 a 7): **53**; pendientes: **48**.
+Endpoints del contrato: **101**; implementados (pasos 1 a 8): **67**; pendientes: **34**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -51,6 +51,7 @@ Endpoints del contrato: **101**; implementados (pasos 1 a 7): **53**; pendientes
 - Reportes: `reports` solo lee, con SQL directo; semanas completas aunque crucen de mes; el criterio de tarjetas se aplica en la consulta (ADR 0011).
 - Recurrentes: cada regla genera un movimiento por mes a través de `LedgerFacade`, con una clave de idempotencia por regla y mes; sin bloqueos; a nombre del dueño del espacio (ADR 0012).
 - Cuotas: a la tarjeta va el capital y el interés es un egreso aparte; la cuota y sus movimientos se guardan juntos; borrar el pago reabre la cuota (ADR 0013).
+- Proyectos: el pago es el movimiento; `ledger` pregunta a `projects` antes de vincular (ADR 0014).
 - Cuentas y categorías: borrar = archivar si hay movimientos; otros módulos impiden borrar una cuenta implementando `AccountUsageContributor`; un nivel de subcategorías; categorías iniciales por evento, arranque y red de seguridad al listar (ADR 0009).
 - Permisos: los endpoints de negocio toman el espacio de `X-Workspace-Id` (filtro que comprueba la membresía y entrega un `WorkspaceAccess` con `@CurrentWorkspace`); los de `/workspaces/{id}/…` lo comprueban en el caso de uso. `RoleGuard`/`WorkspaceRole` están en `identity.api`. `WorkspaceCreatedEvent` se publica después de confirmar la transacción.
 - Base de datos creada con el script manual `db/finanzas-schema.sql`; las migraciones inmutables `V1…V8` están en el repo; Flyway se adopta en el paso 13 con `baseline-version: 8`.
@@ -512,17 +513,18 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 **Reglas y decisiones:**
 
 - Solo el nombre es obligatorio; estado por defecto `IDEA`; `endDate` no antes de `startDate`
-- **Presupuesto** = suma de los trabajos; sin trabajos, `budgetTotal` manual. **Pagado** = movimientos `POSTED` vinculados al proyecto (con o sin trabajo)
-- **Estado de un trabajo** calculado en `ProjectProgressCalculator`: `PENDING` (nada pagado), `PARTIAL` (menos que el presupuesto), `PAID` (igual), `OVER_BUDGET` (más)
+- **Presupuesto** = suma de los trabajos; mientras ninguno tenga presupuesto, `budgetTotal` manual. **Pagado** = egresos `POSTED` vinculados al proyecto (con o sin trabajo), en la moneda base
+- **Estado de un trabajo** calculado en `ItemStatus`: `PENDING` (nada pagado), `PARTIAL` (menos que el presupuesto), `PAID` (igual, o pagado sin presupuesto), `OVER_BUDGET` (más)
 - `createPayment`: un solo movimiento (egreso `POSTED`, o `PLANNED` si se pide) con `projectId`/`projectItemId` y la categoría «Proyectos»; el trabajo debe ser del proyecto (422 `ITEM_NOT_IN_PROJECT`); acepta `Idempotency-Key`
 - `createPaymentPlan`: crea movimientos `PLANNED` con las fechas; «Pago 3 de 4» se deduce por el orden de fecha
-- Borrados: proyecto con pagos 409 `PROJECT_HAS_PAYMENTS` (se cancela); área con trabajos 409 `AREA_NOT_EMPTY`; trabajo con pagos 409 `ITEM_HAS_PAYMENTS`
+- Borrados: proyecto con pagos 409 `PROJECT_HAS_PAYMENTS` (se cancela); área con trabajos 409 `AREA_NOT_EMPTY`; trabajo con pagos 409 `ITEM_HAS_PAYMENTS`. Los pagos programados también cuentan
+- Todo movimiento vinculado, también desde `/transactions`, exige un proyecto sin borrar y un trabajo de ese proyecto
 - `projectSummary`: `durationWeeks` desde las fechas del proyecto o de sus trabajos
 
 **Piezas a crear:**
 
-- Dominio: `Project`, `ProjectArea`, `ProjectItem`, `ProjectStatus`, `ItemStatus`, `ProjectProgressCalculator`
-- Puertos: casos de uso de proyectos/áreas/trabajos/pagos, `ProjectRepository`, `ProjectSummaryQueryPort` (SQL con agregación por trabajo y pagos programados)
+- Dominio: `Project`, `ProjectArea`, `ProjectItem`, `ProjectStatus`, `ItemStatus`, `ProjectProgress`, `ProjectProgressCalculator`
+- Puertos: casos de uso de proyectos/áreas/trabajos/pagos, `ProjectRepository`, `ProjectPaymentsQueryPort` (SQL con lo pagado por trabajo)
 - Adaptadores: `ProjectController`, repositorios R2DBC
 
 **Trampas a evitar:**

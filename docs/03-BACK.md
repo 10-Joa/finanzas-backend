@@ -497,22 +497,22 @@ src/main/java/com/finanzas/
 │   │   ├── ProjectItem.java
 │   │   ├── ProjectStatus.java
 │   │   ├── ItemStatus.java
+│   │   ├── ProjectProgress.java
 │   │   └── ProjectProgressCalculator.java
 │   ├── application/                          
 │   │   ├── port/                             
 │   │   │   ├── in/                             Casos de uso (interfaces)
-│   │   │   │   ├── CreateProjectUseCase.java
+│   │   │   │   ├── ManageProjectsUseCase.java
+│   │   │   │   ├── ProjectsQuery.java
 │   │   │   │   ├── ManageAreasAndItemsUseCase.java
-│   │   │   │   ├── RegisterProjectPaymentUseCase.java
-│   │   │   │   ├── SchedulePaymentsUseCase.java
-│   │   │   │   └── GetProjectSummaryQuery.java
+│   │   │   │   └── ProjectPaymentsUseCase.java
 │   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
 │   │   │       ├── ProjectRepository.java
-│   │   │       └── ProjectSummaryQueryPort.java
+│   │   │       └── ProjectPaymentsQueryPort.java
 │   │   └── service/                            Implementa los casos de uso
-│   │       ├── CreateProjectService.java
-│   │       ├── RegisterProjectPaymentService.java
-│   │       └── GetProjectSummaryService.java
+│   │       ├── ProjectsService.java
+│   │       ├── AreasAndItemsService.java
+│   │       └── ProjectPaymentsService.java
 │   └── adapter/                              
 │       ├── in/                               
 │       │   └── web/                            Controladores HTTP
@@ -522,7 +522,8 @@ src/main/java/com/finanzas/
 │       └── out/                              
 │           └── persistence/                    Repositorios R2DBC
 │               ├── R2dbcProjectRepository.java
-│               ├── R2dbcProjectSummaryQuery.java
+│               ├── R2dbcProjectPaymentsQuery.java
+│               ├── R2dbcProjectLinkValidator.java
 │               ├── row/                        Filas de tablas
 │               └── mapper/                     Fila a dominio y dominio a fila
 ├── savings/                                    Metas de ahorro: ficha, lugares, rubros, aportes, proyecciones y opciones por plazo
@@ -1485,6 +1486,38 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - Colecciones 1 a 7 con `postman/run-postman.sh`.
 - 27 mutaciones de las reglas: todas detectadas.
 
+## G18. Paso 8 implementado: proyectos, áreas, trabajos y pagos
+
+**Estado:** hecho; probado con Postman. Cubre los 14 endpoints de `/projects`. **Base de datos:** sin cambios. **Contrato:** sin campos nuevos; solo aclaraciones de texto y códigos de error del catálogo. Decisiones en `docs/adr/0014`.
+
+### G18.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Pagos | Son egresos de `ledger` con `projectId` y `projectItemId`; el módulo no guarda dinero |
+| Resumen | `ProjectProgressCalculator` (dominio puro) sobre las áreas, los trabajos y lo pagado por trabajo |
+| Presupuesto | Suma de los trabajos; si ninguno tiene presupuesto, el total manual |
+| Trabajo sin presupuesto | Guardado como 0; con algo pagado es `PAID`, nunca `OVER_BUDGET` |
+| Duración | Semanas empezadas, contando los dos extremos; la fecha que falte en el proyecto sale de sus trabajos |
+| Plan de pagos | Entre 1 y 60 movimientos `PLANNED` en una sola transacción |
+| Vínculos | `ledger` llama a `ProjectLinkValidator` al registrar y al editar: proyecto y trabajo sin borrar (400) y trabajo de ese proyecto (422) |
+| Borrar y pagar a la vez | Borrar bloquea el proyecto (`FOR UPDATE`) y vincular lo comparte (`FOR KEY SHARE`): el segundo espera |
+
+### G18.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `projects/domain` | `Project`, `ProjectArea`, `ProjectItem`, `ProjectDraft`, `ItemDraft`, `ProjectStatus`, `ItemStatus`, `ProjectProgress`, `ProjectProgressCalculator` |
+| `projects/application` | `ManageProjectsUseCase`, `ProjectsQuery`, `ManageAreasAndItemsUseCase`, `ProjectPaymentsUseCase`; `ProjectRepository`, `ProjectPaymentsQueryPort`; `ProjectsService`, `AreasAndItemsService`, `ProjectPaymentsService` |
+| `projects/adapter` | `ProjectController` y DTOs, `R2dbcProjectRepository`, `R2dbcProjectPaymentsQuery`, `R2dbcProjectLinkValidator` |
+| `ledger` | `ProjectLinkValidator`, `ProjectLinks`; `LedgerFacade.plannedExpensesOfProject`; `RegisteredTransaction` con todos los datos del movimiento |
+
+### G18.3 Verificación
+
+- `./gradlew test` completo: 459 pruebas, con el repositorio y un borrado simultáneo a un pago contra PostgreSQL 17.
+- Colecciones 1 a 8 con `postman/run-postman.sh`.
+- 24 mutaciones de las reglas: todas detectadas.
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
@@ -1717,9 +1750,9 @@ Reglas derivadas (se calculan):
 | Dato | Regla |
 |---|---|
 | Pagado de un trabajo | suma de egresos `POSTED` con ese `project_item_id` |
-| Estado de un trabajo | 0 → Pendiente · menor al presupuesto → Adelanto · igual o mayor → Pagado (si excede, marca "sobre presupuesto") |
-| Presupuesto de el proyecto | si hay trabajos: suma de sus presupuestos; si no: `budget_total` manual; si no: sin presupuesto |
-| Pagado de el proyecto | suma de egresos `POSTED` con ese `project_id` (con o sin trabajo) |
+| Estado de un trabajo | 0 → Pendiente · menor al presupuesto → Adelanto · igual → Pagado · mayor → Sobre presupuesto. Sin presupuesto (0), con algo pagado → Pagado |
+| Presupuesto del proyecto | suma de los presupuestos de los trabajos; si ninguno tiene: `budget_total` manual; si no: sin presupuesto |
+| Pagado del proyecto | suma de egresos `POSTED` con ese `project_id` (con o sin trabajo), en la moneda base |
 | Falta pagar | presupuesto − pagado (solo si hay presupuesto) |
 | Duración | de `start_date` a `end_date`, o del primer al último trabajo con fechas |
 

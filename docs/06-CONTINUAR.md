@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 7 hecho.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 8 hecho.
 
 ## 1. Qué es y en qué punto está
 
@@ -15,7 +15,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 5 | Reportes del Resumen y la Semana (reports A) | Hecho (G15, ADR 0011) |
 | 6 | Gastos recurrentes y su job diario | Hecho (G16, ADR 0012) |
 | 7 | Compras en cuotas | Hecho (G17, ADR 0013) |
-| 8 en adelante | Ver `05-PLAN.md` (8 = proyectos, áreas, trabajos y pagos) | Pendiente |
+| 8 | Proyectos, áreas, trabajos y pagos | Hecho (G18, ADR 0014) |
+| 9 en adelante | Ver `05-PLAN.md` (9 = metas de ahorro, ficha y aportes) | Pendiente |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
 
@@ -32,7 +33,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 ## 3. Arquitectura y convenciones (resumen; detalle en `03-BACK.md`)
 
-- **Monolito modular hexagonal.** Paquetes `com.finanzas.<módulo>.{domain,api,application.{port.in,port.out,service},adapter.{in,out}}` y `shared.{domain,application,web}`; `bootstrap` ensambla. Módulos hoy: `identity`, `ledger`, `reports`, `recurring`, `installments`. `ArchitectureTest` (ArchUnit) impone: dominio puro (sin Spring ni Reactor), `application` no conoce adaptadores, los adaptadores de entrada solo usan puertos, y **los módulos solo se ven por su `api`** (ledger puede usar `identity.api`; los módulos nuevos de negocio no dependen entre sí salvo por `ledger.api`/`identity.api`).
+- **Monolito modular hexagonal.** Paquetes `com.finanzas.<módulo>.{domain,api,application.{port.in,port.out,service},adapter.{in,out}}` y `shared.{domain,application,web}`; `bootstrap` ensambla. Módulos hoy: `identity`, `ledger`, `reports`, `recurring`, `installments`, `projects`. `ArchitectureTest` (ArchUnit) impone: dominio puro (sin Spring ni Reactor), `application` no conoce adaptadores, los adaptadores de entrada solo usan puertos, y **los módulos solo se ven por su `api`** (ledger puede usar `identity.api`; los módulos nuevos de negocio no dependen entre sí salvo por `ledger.api`/`identity.api`).
 - **Un caso de uso = una interfaz en `port.in` + un servicio package-private `@Service`** (a veces agrupados: `Manage…UseCase`). Los servicios devuelven `Mono`/`Flux`, validan **dentro de `Mono.defer`** y usan `TransactionRunner.inTransaction(...)` para lo que escribe en varias tablas.
 - **Permisos:** los endpoints de negocio reciben `@CurrentWorkspace WorkspaceAccess access` (lo deja el filtro `WorkspaceResolverFilter` tras comprobar la membresía con `X-Workspace-Id`); cada caso de uso llama `RoleGuard.require(access, WorkspaceRole.EDITOR|VIEWER|OWNER)`. **El `workspaceId` nunca sale de un dato del cliente.** Toda sentencia SQL lleva `workspace_id`.
 - **Errores:** excepciones de dominio con código del catálogo de `02-API.md`: `ValidationException(campo, mensaje)` → 400 `VALIDATION_ERROR`; `BusinessRuleException(código, mensaje)` → 422; `ConflictException` → 409; `NotFoundException` → 404; `ForbiddenException` → 403. **No inventar códigos fuera del catálogo.** Los comandos de entrada llevan `String` para tipos/enums (así un valor inválido responde `VALIDATION_ERROR` con el campo, no un error de Jackson).
@@ -58,6 +59,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | `CategoryUsageContributor` | `ledger.api` | Igual que el anterior, para categorías: la que está en uso se archiva en vez de borrarse |
 | `LedgerFacade.checkReferences` y `registerScheduled` | `ledger.api` | Comprobar cuenta y categoría al programar dinero, y registrarlo aunque la categoría se haya archivado después |
 | `LedgerFacade.findAccount`, `findExchangeRate`, `expenseCategoryNamed` | `ledger.api` | Consultar una cuenta, un tipo de cambio o una categoría por nombre (la crea si falta) |
+| `ProjectLinkValidator` | `ledger.api` | Lo implementa projects: ledger lo llama antes de vincular un movimiento a un proyecto |
 | `TransactionDeletionParticipant` | `ledger.api` | Corregir lo propio cuando se borra el movimiento que lo pagó |
 | `TransactionRunner.afterCommit` | `shared.application` | Ejecutar algo solo si se confirma la transacción, aunque esté anidada |
 | `WorkspaceOwnerAccess` | `identity.api` | Actuar a nombre de la persona dueña del espacio en tareas programadas (nunca en una petición) |
@@ -87,21 +89,22 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 10. **Una regla recurrente que falla de forma permanente** (por ejemplo, cuenta en dólares sin tipo de cambio) solo se ve en el log; el contrato no tiene un campo para mostrarlo. Decisión abierta (cambio aditivo).
 11. **Correo real:** al terminar todo el backend, comparar un proveedor externo con un servidor SMTP propio. La persona lo dejó expresamente para el final.
 
-## 7. Cómo continuar con el siguiente paso (paso 8: proyectos, áreas, trabajos y pagos)
+## 7. Cómo continuar con el siguiente paso (paso 9: metas de ahorro, ficha y aportes)
 
-1. Leer la sección del paso en `05-PLAN.md`, sus rutas en `openapi.yaml` (`/projects…`; script de la sección 8) y G17.3 en `03-BACK.md`. Son 14 endpoints: avisar del alcance antes de empezar.
-2. El dinero se registra **solo con `LedgerFacade`**, con `projectId` y `projectItemId`; el pago y lo que guarde el módulo van en la misma transacción.
-3. La categoría «Proyectos» se obtiene con `LedgerFacade.expenseCategoryNamed`.
-4. Los estados de los trabajos se derivan de lo pagado; no se escriben a mano.
-5. Pruebas del repositorio con `PostgresDatabase` y colección `gen_paso8.py` a partir de `gen_paso7.py`.
-6. Entregar como dice la sección 2. Pasos 9–13: ver `05-PLAN.md`.
+1. Leer la sección del paso en `05-PLAN.md`, sus rutas en `openapi.yaml` (`/savings…`; script de la sección 8) y G17.3 en `03-BACK.md`. Son 21 endpoints, el paso más grande: conviene proponer dividirlo (metas, ficha y aportes primero; proyecciones y foto después).
+2. Decidir con la persona cómo se sirve la foto de la meta: el contrato no tiene endpoint para descargarla.
+3. Un aporte real es una transferencia de `LedgerFacade`; el aporte y su movimiento van en la misma transacción. Al borrar ese movimiento, `TransactionDeletionParticipant` debe corregir el aporte.
+4. `savings` debe implementar `AccountUsageContributor` por `linkedAccountId`.
+5. Las proyecciones son dominio puro: probarlas con los ejemplos del contrato.
+6. Pruebas del repositorio con `PostgresDatabase` y colección `gen_paso9.py` a partir de `gen_paso8.py`.
+7. Entregar como dice la sección 2. Pasos 10–13: ver `05-PLAN.md`.
 
 ## 8. Herramientas del repo (`postman/`)
 
 | Archivo | Uso |
 |---|---|
-| `run-postman.sh` | `bash postman/run-postman.sh 7` (o `1 2 3 4 5 6 7`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
-| `generadores/gen_paso{2,3,4,5,6,7}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso7.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
+| `run-postman.sh` | `bash postman/run-postman.sh 8` (o `1 2 3 4 5 6 7 8`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
+| `generadores/gen_paso{2,3,4,5,6,7,8}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso8.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.
 
@@ -111,7 +114,7 @@ La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http
 import yaml
 d = yaml.safe_load(open('src/main/resources/static/openapi.yaml', encoding='utf-8'))
 for p, ops in d['paths'].items():
-    if p.startswith('/projects'):   # cambiar el prefijo
+    if p.startswith('/savings'):   # cambiar el prefijo
         for m, op in ops.items():
             if m in ('get', 'put', 'post', 'delete'):
                 desc = op.get('description', ''); i = desc.find('**Reglas'); j = desc.find('**Cómo probarlo')
