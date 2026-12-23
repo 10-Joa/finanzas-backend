@@ -25,7 +25,7 @@ Plantilla de mensaje:
 | 4 | Movimientos, tipos de cambio y saldos (ledger B) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G14 y `docs/adr/0010` |
 | 5 | Reportes del Resumen y la Semana (reports A) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G15 y `docs/adr/0011` |
 | 6 | Gastos recurrentes y su job diario | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G16 y `docs/adr/0012` |
-| 7 | Compras en cuotas | Pendiente |
+| 7 | Compras en cuotas | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G17 y `docs/adr/0013` |
 | 8 | Proyectos, áreas, trabajos y pagos | Pendiente |
 | 9 | Metas de ahorro, ficha y aportes | Pendiente |
 | 10 | Reportes completos y exportación (reports B) | Pendiente |
@@ -33,7 +33,7 @@ Plantilla de mensaje:
 | 12 | Auditoría | Pendiente |
 | 13 | Cierre del backend: endurecimiento y operación | Pendiente |
 
-Endpoints del contrato: **101**; implementados (pasos 1 a 6): **48**; pendientes: **53**.
+Endpoints del contrato: **101**; implementados (pasos 1 a 7): **53**; pendientes: **48**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -50,6 +50,7 @@ Endpoints del contrato: **101**; implementados (pasos 1 a 6): **48**; pendientes
 - Movimientos: el dinero solo se escribe por ledger (`LedgerFacade`); idempotencia por `Idempotency-Key`; foto del tipo de cambio al registrar; cursor por claves `(fecha, creación, id)`; saldos en una consulta SQL; `TransactionPostedEvent` tras confirmar la transacción (ADR 0010).
 - Reportes: `reports` solo lee, con SQL directo; semanas completas aunque crucen de mes; el criterio de tarjetas se aplica en la consulta (ADR 0011).
 - Recurrentes: cada regla genera un movimiento por mes a través de `LedgerFacade`, con una clave de idempotencia por regla y mes; sin bloqueos; a nombre del dueño del espacio (ADR 0012).
+- Cuotas: a la tarjeta va el capital y el interés es un egreso aparte; la cuota y sus movimientos se guardan juntos; borrar el pago reabre la cuota (ADR 0013).
 - Cuentas y categorías: borrar = archivar si hay movimientos; otros módulos impiden borrar una cuenta implementando `AccountUsageContributor`; un nivel de subcategorías; categorías iniciales por evento, arranque y red de seguridad al listar (ADR 0009).
 - Permisos: los endpoints de negocio toman el espacio de `X-Workspace-Id` (filtro que comprueba la membresía y entrega un `WorkspaceAccess` con `@CurrentWorkspace`); los de `/workspaces/{id}/…` lo comprueban en el caso de uso. `RoleGuard`/`WorkspaceRole` están en `identity.api`. `WorkspaceCreatedEvent` se publica después de confirmar la transacción.
 - Base de datos creada con el script manual `db/finanzas-schema.sql`; las migraciones inmutables `V1…V8` están en el repo; Flyway se adopta en el paso 13 con `baseline-version: 8`.
@@ -450,21 +451,24 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 - Cuota = capital ÷ n redondeada; **la última absorbe el resto** (`Money.splitInto`: 3,400 en 6 = 566.67 × 5 y 566.65)
 - Con interés (`interestType=RATE`): cuota fija con la tasa mensual equivalente `i = (1 + TEA)^(1/12) − 1` y `cuota = P·i / (1 − (1+i)^−n)`; la última ajusta el redondeo
+- Sin conocer la tasa: `estimatedInstallment` (opcional) es la cuota aproximada del banco; el interés real sale de la resta al pagar
 - Vencimientos: el mismo día de cada mes desde `firstDueDate` (si el mes es corto, el último día)
 - `registerPurchase=true` crea el egreso de la compra en la tarjeta con `categoryId` (422 `NOT_A_CREDIT_CARD` si la cuenta no es tarjeta)
-- `payInstallment`: crea una **transferencia** desde `fromAccountId` hacia la tarjeta por el monto estimado y, si `actualAmount` lo supera, un **egreso** por la diferencia en la categoría «Intereses y comisiones»; marca la cuota `PAID` con el monto real; al pagar la última el plan pasa a `DONE`; todo en una transacción (409 `INSTALLMENT_ALREADY_PAID`)
-- Borrar el plan solo si no tiene cuotas pagadas (409 `PLAN_HAS_PAYMENTS`); implementa `AccountUsageContributor`
+- `payInstallment`: crea una **transferencia** desde `fromAccountId` hacia la tarjeta por el **capital** de la cuota (sin interés es el monto estimado; si se pagó menos, lo pagado) y, si `actualAmount` lo supera, un **egreso** desde la misma cuenta por la diferencia en la categoría «Intereses y comisiones»; marca la cuota `PAID` con el monto real; al pagar la última el plan pasa a `DONE`; todo en una transacción (409 `INSTALLMENT_ALREADY_PAID`)
+- Deshacer un pago: borrar su movimiento devuelve la cuota a pendiente y borra también el egreso de intereses
+- Tarjeta y cuenta en monedas distintas: `exchangeRate` opcional o el último guardado (422 `EXCHANGE_RATE_REQUIRED`)
+- Borrar el plan solo si no tiene cuotas pagadas (409 `PLAN_HAS_PAYMENTS`); el movimiento de la compra se conserva; implementa `AccountUsageContributor`
 
 **Piezas a crear:**
 
-- Dominio: `InstallmentPlan`, `Installment`, `ScheduleGenerator`, `InterestStrategy` (`NoInterest`, `FixedRateInterest`)
-- Puertos: `CreateInstallmentPlanUseCase`, `PayInstallmentUseCase`, `InstallmentPlanRepository`
+- Dominio: `InstallmentPlan`, `Installment`, `ScheduleGenerator` (con y sin interés)
+- Puertos: `ManageInstallmentPlansUseCase`, `InstallmentPlansQuery`, `PayInstallmentUseCase`, `InstallmentPlanRepository`
 - Adaptadores: `InstallmentPlanController`, repositorio R2DBC
 
 **Trampas a evitar:**
 
 - Una sola transacción de base de datos abarca la cuota y los movimientos que crea en `ledger`; usa `TransactionRunner`
-- La suma de las cuotas estimadas debe igualar siempre el capital (prueba de propiedades)
+- La suma del capital de las cuotas debe igualar siempre el del plan (prueba de propiedades)
 
 **Pruebas a escribir:**
 
@@ -804,7 +808,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 
 ## 7. Decisiones abiertas y huecos del contrato
 
-- **Correo real:** proveedor o SMTP (se decide en el paso 13; mientras tanto el enlace sale en el log).
+- **Correo real:** se decide al terminar todo el backend (paso 13), comparando un proveedor externo con un servidor SMTP propio. Mientras tanto el correo sale en el log o en Mailpit. El puerto `SendEmailPort` ya permite cambiarlo sin tocar los casos de uso.
 - **Almacenamiento de las fotos de metas:** disco local o almacenamiento tipo S3 (paso 9); falta el endpoint para servirlas.
 - **Mapeo de columnas de la importación** (paso 11) y **restaurar movimientos borrados** (paso 13): hoy no están en el contrato.
 - **Dónde guarda el frontend el refresh token** (F1): `sessionStorage`/`IndexedDB` o cookie `HttpOnly` (esto último cambia el contrato).

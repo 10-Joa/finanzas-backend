@@ -230,3 +230,15 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - Al pausar, los meses de la pausa no se recuperan. Editar o borrar una regla no toca los movimientos ya generados.
 - Borrar una cuenta que usa una regla activa responde 409 `ACCOUNT_IN_USE`: ofrece ir a la regla para cambiarla, pausarla o borrarla.
 - El movimiento lleva el nombre de la regla en `note`, y como autor (`createdBy`) a la persona dueña del espacio.
+
+### Notas del paso 7 (compras en cuotas)
+
+- `annualRate` va como decimal (0.24 = 24 %) y solo con `interestType: "RATE"`. Es la tasa efectiva anual.
+- **Lo más habitual es no conocer la tasa:** ofrece primero «Cuota aproximada (opcional)» y envíala en `estimatedInstallment`; deja la tasa como opción avanzada. No se pueden enviar las dos.
+- `registerPurchase: true` crea además el egreso de la compra y exige `categoryId`. Si la compra ya está registrada, envíalo en `false` para no duplicarla.
+- Al pagar, propón `estimatedAmount` como `actualAmount`. La parte que pasa del capital aparece como movimiento aparte en «Intereses y comisiones»: en un plan con interés, siempre.
+- Si la cuenta de origen y la tarjeta tienen monedas distintas, `actualAmount` va en la moneda de la tarjeta. Muestra el tipo de cambio editable y envíalo en `exchangeRate` (moneda de la cuenta por 1 de la tarjeta); sin él se usa el último guardado o responde 422 `EXCHANGE_RATE_REQUIRED`.
+- **Deshacer un pago:** `DELETE /transactions/{paymentTransactionId}`. La cuota vuelve a pendiente y sus intereses se borran. No hace falta borrar el movimiento de intereses a mano. Editar ese movimiento no cambia la cuota.
+- `pendingPrincipal` es solo capital, sin intereses futuros.
+- Borrar un plan no borra la compra: ofrece borrar también ese movimiento desde Semana.
+- Una tarjeta con un plan activo no se puede borrar ni cambiar de moneda (409 `ACCOUNT_IN_USE`).

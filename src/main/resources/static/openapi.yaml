@@ -3123,6 +3123,8 @@ paths:
 
         - Se conserva en la base para poder recuperarlo (la restauración se agregará después)
 
+        - Si con él se pagó una cuota, la cuota vuelve a PENDING
+
         - Su `Idempotency-Key`, si la tenía, sigue consumida: reintentar el registro devuelve el original y no crea otro
 
 
@@ -3730,6 +3732,8 @@ paths:
 
         - Con interés (`interestType=RATE`) se usa cuota fija con `annualRate`
 
+        - Si no conoces la tasa, envía `estimatedInstallment` con la cuota aproximada del banco
+
         - Cada cuota vence el mismo día de cada mes desde `firstDueDate`
 
         - Con `registerPurchase=true` también crea el egreso de la compra en la tarjeta (con `categoryId`)
@@ -3869,6 +3873,8 @@ paths:
 
         - Solo si no tiene cuotas pagadas
 
+        - El movimiento de la compra, si se registró, se conserva
+
 
         **Errores de negocio:**
 
@@ -3956,10 +3962,16 @@ paths:
 
         **Reglas de negocio:**
 
-        - Se crea una transferencia desde `fromAccountId` hacia la tarjeta por el monto estimado
+        - Se crea una transferencia desde `fromAccountId` hacia la tarjeta por el capital de la cuota (sin interés, el
+        monto estimado; si pagaste menos, lo pagado)
 
-        - Si `actualAmount` supera el estimado, la diferencia (interés, desgravamen) se registra como egreso en
+        - Lo que `actualAmount` supere al capital (interés, desgravamen) se registra como egreso desde la misma cuenta en
         la categoría «Intereses y comisiones»
+
+        - Si la cuenta y la tarjeta tienen monedas distintas se usa `exchangeRate` o, si no llega, el último guardado
+
+        - Para deshacer un pago, borra su movimiento (`DELETE /transactions/{paymentTransactionId}`): la cuota vuelve a
+        PENDING y su egreso de intereses se borra también
 
         - La cuota pasa a PAID y se guarda el monto real
 
@@ -3977,6 +3989,12 @@ paths:
 
         | `INSTALLMENT_ALREADY_PAID` | 409 | La cuota ya está pagada |
 
+        | `AMOUNT_MUST_BE_POSITIVE` | 422 | Monto cero o negativo |
+
+        | `EXCHANGE_RATE_REQUIRED` | 422 | Monedas distintas y no hay tipo de cambio |
+
+        | `TRANSFER_SAME_ACCOUNT` | 422 | La cuenta de origen es la propia tarjeta |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
@@ -3993,6 +4011,9 @@ paths:
       - Cuotas
       x-error-codes:
       - INSTALLMENT_ALREADY_PAID
+      - AMOUNT_MUST_BE_POSITIVE
+      - EXCHANGE_RATE_REQUIRED
+      - TRANSFER_SAME_ACCOUNT
   /projects:
     get:
       tags:
@@ -9136,6 +9157,12 @@ components:
           format: date
           description: Fecha de la compra, para el movimiento de compra cuando `registerPurchase` es true.
           example: '2026-12-07'
+        estimatedInstallment:
+          type: number
+          description: 'Opcional. Cuota aproximada que te dio el banco, si no conoces la tasa: será el `estimatedAmount` de
+            todas las cuotas. No puede ser menor que el capital dividido entre las cuotas ni usarse con `interestType`
+            RATE. El interés real se calcula al pagar.'
+          example: 603
       required:
       - cardAccountId
       - description
@@ -9154,7 +9181,8 @@ components:
         actualAmount:
           type: number
           description: Monto real que pagaste por esta cuota (el banco puede cobrar más que el estimado por interés
-            o desgravamen). Si supera el estimado, la diferencia se registra como egreso en «Intereses y comisiones».
+            o desgravamen). Va en la moneda de la tarjeta. Lo que supere el capital de la cuota se registra como
+            egreso en «Intereses y comisiones».
           example: 570.1
         date:
           type: string
@@ -9165,6 +9193,11 @@ components:
           type: string
           description: Nota libre.
           example: Pack royale
+        exchangeRate:
+          type: number
+          description: 'Opcional. Solo si la cuenta y la tarjeta tienen monedas distintas: unidades de la moneda de la cuenta
+            por 1 de la tarjeta. Si se omite, el último tipo de cambio guardado.'
+          example: 3.75
       required:
       - fromAccountId
       - actualAmount
