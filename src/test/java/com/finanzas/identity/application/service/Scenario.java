@@ -16,6 +16,7 @@ import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
+import com.finanzas.shared.application.ChangeLog;
 
 /** Cablea en memoria todo lo necesario para probar los casos de uso de espacios, miembros e invitaciones. */
 class Scenario {
@@ -34,20 +35,22 @@ class Scenario {
     final InvitationLookup lookup = new InvitationLookup(invitations, workspaces, users, tokens, clock);
 
     final CreateWorkspaceService createWorkspace = new CreateWorkspaceService(workspaces, memberships, tx, events, clock);
-    final UpdateWorkspaceSettingsService updateSettings = new UpdateWorkspaceSettingsService(access, workspaces, tx);
+    final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
+    final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
+    final UpdateWorkspaceSettingsService updateSettings = new UpdateWorkspaceSettingsService(access, workspaces, tx, changes);
     final ListWorkspacesService listWorkspaces = new ListWorkspacesService(workspaces);
     final GetWorkspaceService getWorkspace = new GetWorkspaceService(access, workspaces);
-    final ManageMembersService members = new ManageMembersService(access, memberships, tx);
+    final ManageMembersService members = new ManageMembersService(access, memberships, tx, changes);
     final InviteMemberService invite = invite(emails);
-    final ManageInvitationsService manageInvitations = new ManageInvitationsService(access, invitations, tx, clock);
+    final ManageInvitationsService manageInvitations = new ManageInvitationsService(access, invitations, tx, clock, changes);
     final PreviewInvitationService preview = new PreviewInvitationService(lookup);
-    final AcceptInvitationService accept = new AcceptInvitationService(lookup, users, memberships, invitations, workspaces, tx, clock);
-    final DeclineInvitationService decline = new DeclineInvitationService(lookup, invitations, tx, clock);
+    final AcceptInvitationService accept = new AcceptInvitationService(lookup, users, memberships, invitations, workspaces, tx, clock, changes);
+    final DeclineInvitationService decline = new DeclineInvitationService(lookup, invitations, tx, clock, changes);
     final ListMyInvitationsService myInvitations = new ListMyInvitationsService(users, invitations, memberships, lookup, clock);
 
     InviteMemberService invite(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {
         return new InviteMemberService(access, memberships, invitations, workspaces, users, tokens, emailPort, tx,
-                TestProperties.defaults(), clock);
+                TestProperties.defaults(), clock, changes);
     }
 
     User user(String name, String email) {

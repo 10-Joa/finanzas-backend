@@ -72,6 +72,18 @@ class PasswordRecoveryServiceTest {
     }
 
     @Test
+    void forgot_no_llena_el_correo_de_nadie() {
+        existingUser();
+        for (int i = 0; i < 8; i++) {
+            forgot.requestReset("ANA@correo.com").block();
+        }
+        assertThat(resetTokens.count()).isEqualTo(5);
+        clock.advance(Duration.ofHours(1));
+        forgot.requestReset("ana@correo.com").block();
+        assertThat(resetTokens.count()).isEqualTo(6);
+    }
+
+    @Test
     void reset_cambia_la_contrasena_anula_el_token_y_cierra_las_sesiones() {
         User user = existingUser();
         sessions.open(user).block();

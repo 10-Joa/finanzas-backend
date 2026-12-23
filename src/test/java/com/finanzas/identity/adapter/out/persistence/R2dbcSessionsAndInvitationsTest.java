@@ -1,0 +1,113 @@
+package com.finanzas.identity.adapter.out.persistence;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.temporal.ChronoUnit;
+import org.springframework.dao.DuplicateKeyException;
+import com.finanzas.identity.domain.ActiveSession;
+import com.finanzas.identity.domain.EmailAddress;
+import com.finanzas.identity.domain.Invitation;
+import com.finanzas.identity.domain.RefreshToken;
+import com.finanzas.identity.domain.Role;
+import com.finanzas.identity.support.Expect;
+import com.finanzas.shared.domain.UserId;
+import com.finanzas.shared.domain.WorkspaceId;
+import com.finanzas.support.PostgresDatabase;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@Testcontainers(disabledWithoutDocker = true)
+class R2dbcSessionsAndInvitationsTest {
+
+    private static final DatabaseClient DB = PostgresDatabase.client();
+
+    private final WorkspaceId ws = new WorkspaceId(UUID.randomUUID());
+    private final WorkspaceId other = new WorkspaceId(UUID.randomUUID());
+    private final UserId user = new UserId(UUID.randomUUID());
+
+    private static void sql(String statement) {
+        DB.sql(statement).fetch().rowsUpdated().block();
+    }
+
+    @BeforeEach
+    void seed() {
+        for (WorkspaceId w : List.of(ws, other)) {
+            sql("INSERT INTO workspaces (id, name, base_currency, timezone) VALUES ('" + w.value() + "', 'Hogar', 'PEN', 'America/Lima')");
+        }
+        sql("INSERT INTO users (id, email, password_hash, name) VALUES ('" + user.value() + "', '" + user.value() + "@correo.com', 'h', 'Ana')");
+    }
+
+    private final R2dbcRefreshTokenRepository tokens = new R2dbcRefreshTokenRepository(DB);
+    private final R2dbcInvitationRepository invitations = new R2dbcInvitationRepository(DB);
+    private final Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+
+    private RefreshToken open(Instant expires, String device) {
+        UUID id = UUID.randomUUID();
+        RefreshToken token = new RefreshToken(id, user, id.toString(), expires, null, null, now.minusSeconds(60), device);
+        tokens.save(token).block();
+        return token;
+    }
+
+    private RefreshToken open() {
+        return open(now.plus(Duration.ofDays(30)), "Firefox");
+    }
+
+    private List<UUID> active() {
+        return tokens.findActive(user).map(ActiveSession::id).collectList().block();
+    }
+
+    @Test
+    void guarda_el_inicio_y_el_dispositivo_y_solo_se_anula_una_vez() {
+        RefreshToken token = open();
+        assertThat(tokens.findByHash(token.tokenHash()).block()).isEqualTo(token);
+        assertThat(tokens.findActive(user).blockFirst()).extracting(ActiveSession::device, ActiveSession::startedAt)
+                .containsExactly("Firefox", token.sessionStartedAt());
+        assertThat(tokens.revoke(token.id(), null, now).block()).isTrue();
+        assertThat(tokens.revoke(token.id(), null, now).block()).isFalse();
+        assertThat(active()).isEmpty();
+    }
+
+    @Test
+    void cierra_la_pedida_las_otras_o_las_que_sobran() {
+        RefreshToken a = open();
+        RefreshToken b = open();
+        RefreshToken c = open(now.plus(Duration.ofDays(1)), null);
+        assertThat(active()).containsExactly(c.id(), b.id(), a.id());
+        assertThat(tokens.close(new UserId(UUID.randomUUID()), a.id(), now).block()).isFalse();
+        tokens.closeOldest(user, 2, now).block();
+        assertThat(active()).containsExactly(c.id(), b.id());
+        assertThat(tokens.close(user, c.id(), now).block()).isTrue();
+        assertThat(tokens.close(user, c.id(), now).block()).isFalse();
+        RefreshToken d = open();
+        tokens.closeOthers(user, d.id(), now).block();
+        assertThat(active()).containsExactly(d.id());
+    }
+
+    @Test
+    void borra_las_vencidas_aunque_otra_las_cite() {
+        RefreshToken old = open(now.minus(Duration.ofDays(3)), null);
+        RefreshToken live = open();
+        tokens.revoke(old.id(), live.id(), now).block();
+        assertThat(tokens.deleteExpired(now.minus(Duration.ofDays(1))).block()).isGreaterThanOrEqualTo(1L);
+        assertThat(tokens.findByHash(old.tokenHash()).block()).isNull();
+        assertThat(active()).containsExactly(live.id());
+    }
+
+    @Test
+    void solo_cabe_una_invitacion_abierta_por_correo_y_las_vencidas_se_cierran() {
+        EmailAddress email = new EmailAddress("beto@correo.com");
+        invitations.save(Invitation.issue(ws, email, Role.EDITOR, UUID.randomUUID().toString(), user, now.minus(Duration.ofDays(8)))).block();
+        Invitation fresh = Invitation.issue(ws, email, Role.EDITOR, UUID.randomUUID().toString(), user, now);
+        Expect.thrown(DuplicateKeyException.class, () -> invitations.save(fresh).block());
+        invitations.revokeExpired(ws, email, now).block();
+        invitations.save(fresh).block();
+        invitations.revokeExpired(ws, email, now).block();
+        assertThat(invitations.listPending(ws, now).map(Invitation::id).collectList().block()).containsExactly(fresh.id());
+    }
+}

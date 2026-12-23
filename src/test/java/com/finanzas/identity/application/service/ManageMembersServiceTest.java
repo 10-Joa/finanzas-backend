@@ -102,6 +102,19 @@ class ManageMembersServiceTest {
     }
 
     @Test
+    void cualquiera_puede_salir_del_espacio_menos_el_dueno() {
+        s.members.remove(carla.id(), ws.id(), carla.id()).block();
+        assertThat(s.memberships.find(carla.id(), ws.id()).block()).isNull();
+        assertThat(Expect.thrown(ForbiddenException.class, () -> s.members.remove(carla.id(), ws.id(), carla.id()).block()).code())
+                .isEqualTo("NOT_A_MEMBER");
+        assertThat(Expect.thrown(ForbiddenException.class, () -> s.members.remove(beto.id(), ws.id(), ana.id()).block()).code())
+                .isEqualTo("ROLE_INSUFFICIENT");
+        assertThat(Expect.thrown(BusinessRuleException.class, () -> s.members.remove(ana.id(), ws.id(), ana.id()).block()).code())
+                .isEqualTo("CANNOT_REMOVE_OWNER");
+        assertThat(s.changeEvents.published()).singleElement().extracting("entity", "action").containsExactly("member", "DELETE");
+    }
+
+    @Test
     void el_duenio_quita_a_un_miembro_que_pierde_el_acceso() {
         s.members.remove(ana.id(), ws.id(), carla.id()).block();
 

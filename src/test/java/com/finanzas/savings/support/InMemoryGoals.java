@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -139,6 +140,13 @@ public class InMemoryGoals implements GoalRepository, ContributionRepository, Co
     public Mono<Contribution> findByTransaction(WorkspaceId workspaceId, UUID transactionId) {
         return Flux.defer(() -> Flux.fromIterable(List.copyOf(contributions.values())))
                 .filter(c -> transactionId.equals(c.transactionId())).next();
+    }
+
+    /** También los borrados, como en la base de datos. */
+    @Override
+    public Mono<Boolean> existsForTransaction(WorkspaceId workspaceId, UUID transactionId) {
+        return Mono.fromSupplier(() -> Stream.of(contributions, deleted).flatMap(m -> m.values().stream())
+                .anyMatch(c -> transactionId.equals(c.transactionId())));
     }
 
     @Override

@@ -1,0 +1,60 @@
+package com.finanzas.shared.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.net.InetSocketAddress;
+import org.springframework.http.HttpMethod;
+import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
+import org.springframework.mock.web.server.MockServerWebExchange;
+import com.finanzas.identity.support.TestClock;
+import java.time.Duration;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import reactor.core.publisher.Mono;
+
+class RateLimitFilterTest {
+
+    private final TestClock clock = new TestClock();
+    private final RateLimitFilter filter = new RateLimitFilter(clock, 2, Duration.ofMinutes(10));
+
+    private int status(HttpMethod method, String path, String ip) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.method(method, path)
+                .remoteAddress(new InetSocketAddress(ip, 1234)));
+        filter.filter(exchange, e -> {
+            e.getResponse().setStatusCode(HttpStatus.OK);
+            return Mono.empty();
+        }).block();
+        return exchange.getResponse().getStatusCode().value();
+    }
+
+    private int login(String ip) {
+        return status(HttpMethod.POST, "/api/v1/auth/login", ip);
+    }
+
+    @Test
+    void cuenta_por_direccion_y_ruta_y_se_libera_con_el_tiempo() {
+        assertThat(List.of(login("10.0.0.1"), login("10.0.0.1"), login("10.0.0.1"))).containsExactly(200, 200, 429);
+        assertThat(login("10.0.0.2")).isEqualTo(200);
+        assertThat(status(HttpMethod.POST, "/api/v1/auth/register", "10.0.0.1")).isEqualTo(200);
+        clock.advance(Duration.ofMinutes(10));
+        assertThat(login("10.0.0.1")).isEqualTo(200);
+    }
+
+    @Test
+    void las_demas_rutas_no_tienen_limite() {
+        for (int i = 0; i < 5; i++) {
+            assertThat(status(HttpMethod.POST, "/api/v1/auth/refresh", "10.0.0.1")).isEqualTo(200);
+            assertThat(status(HttpMethod.POST, "/api/v1/transactions", "10.0.0.1")).isEqualTo(200);
+            assertThat(status(HttpMethod.OPTIONS, "/api/v1/auth/login", "10.0.0.1")).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void en_ipv6_cuenta_la_red_entera() {
+        login("2001:db8:1:2::1");
+        login("2001:db8:1:2::2");
+        assertThat(login("2001:db8:1:2:ffff::9")).isEqualTo(429);
+        assertThat(login("2001:db8:1:3::1")).isEqualTo(200);
+    }
+}
