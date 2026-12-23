@@ -6,6 +6,7 @@ import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Currency;
@@ -13,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /** Ledger de mentira: guarda lo que se registra, con sus cuentas y un tipo de cambio opcional. */
@@ -36,7 +38,8 @@ public class FakeInstallmentLedger implements LedgerFacade {
         return Mono.fromSupplier(() -> {
             movements.add(t);
             keys.add(key);
-            return new RegisteredTransaction(UUID.randomUUID(), t.type(), "POSTED", t.date(), t.amount(), "PEN", null);
+            return new RegisteredTransaction(UUID.randomUUID(), t.type(), "POSTED", t.date(), t.amount(), "PEN", null, null, t.accountId(), t.categoryId(),
+                    t.note(), t.projectId(), t.projectItemId(), access.userId().value(), Instant.EPOCH, 0);
         });
     }
 
@@ -68,5 +71,10 @@ public class FakeInstallmentLedger implements LedgerFacade {
     @Override
     public Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
         return Mono.fromRunnable(() -> deletedKeys.add(idempotencyKey));
+    }
+
+    @Override
+    public Flux<RegisteredTransaction> plannedExpensesOfProject(WorkspaceAccess access, UUID projectId) {
+        throw new UnsupportedOperationException("Este módulo no lo usa");
     }
 }
