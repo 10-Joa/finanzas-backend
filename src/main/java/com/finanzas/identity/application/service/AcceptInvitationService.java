@@ -49,7 +49,10 @@ class AcceptInvitationService implements AcceptInvitationUseCase {
         this.changes = changes;
     }
 
-    /** El token por sí solo no basta: la cuenta que acepta debe tener el mismo correo al que se invitó. */
+    /**
+     * El token por sí solo no basta: la cuenta que acepta debe tener el mismo correo al que se invitó, y confirmado. Aceptar no
+     * lo confirma, porque quien invita también conoce el enlace.
+     */
     @Override
     public Mono<WorkspaceView> accept(UserId userId, String token) {
         return lookup.pendingByToken(token).flatMap(invitation ->
@@ -60,6 +63,7 @@ class AcceptInvitationService implements AcceptInvitationUseCase {
                                 return Mono.<WorkspaceView>error(new ForbiddenException("INVITATION_EMAIL_MISMATCH",
                                         "Tu cuenta no tiene el correo al que se envió la invitación"));
                             }
+                            user.requireVerifiedEmail();
                             return join(user, invitation);
                         }));
     }

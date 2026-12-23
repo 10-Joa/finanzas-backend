@@ -20,6 +20,14 @@ final class EmailTemplates {
                 "Cambiar mi contraseña", link, "Si no fuiste tú, ignora este mensaje: tu contraseña no cambia.");
     }
 
+    /** Sin el nombre de la cuenta: quien se registra con un correo ajeno podría usarlo para escribirle a su dueño. */
+    static EmailMessage verification(String to, String link, Duration validFor) {
+        return build(to, "Confirma tu correo", "Hola:",
+                "Alguien creó una cuenta en Finanzas Personales con este correo. Si fuiste tú, confírmalo con este enlace. Vale "
+                        + validFor.toHours() + " horas.",
+                "Confirmar mi correo", link, "Si no fuiste tú, ignora este mensaje y no pulses el botón.");
+    }
+
     static EmailMessage invitation(String to, String inviter, String workspace, Role role, String link) {
         String label = role == Role.EDITOR ? "Editor (puede registrar y editar)" : "Visualizador (solo consulta)";
         return build(to, inviter + " te invitó a «" + workspace + "»", "Hola:",

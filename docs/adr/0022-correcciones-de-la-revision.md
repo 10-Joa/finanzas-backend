@@ -1,6 +1,6 @@
 # ADR 0022: Correcciones de la revisión de seguridad
 
-- Estado: aceptada (paso 15). Origen: `docs/revision-backend-2026-12-23.md`.
+- Estado: aceptada (paso 15). Origen: revisión interna del 2026-12-23.
 - Decisión 1 (el intento de login se cuenta antes de comprobar la contraseña): contarlo después deja pasar cualquier cantidad de intentos simultáneos.
 - Decisión 2 (reservar la fila y no usar versión): editar, confirmar, borrar y restaurar un movimiento lo bloquean con `FOR UPDATE`. Comparar versiones obligaría al cliente a enviarla y cambiaría el contrato. Si dos personas editan el mismo movimiento, gana la última, pero ya no se mezclan ni se pierden cambios de otra operación.
 - Decisión 3 (cuentas): registrar reserva la cuenta con `FOR SHARE`, y borrarla o editarla con `FOR UPDATE`. Varios registros en la misma cuenta no se esperan entre sí.

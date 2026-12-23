@@ -12,6 +12,7 @@ import com.finanzas.identity.application.port.out.WorkspaceRepository;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.Invitation;
 import com.finanzas.identity.domain.Role;
+import com.finanzas.identity.domain.User;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.application.TransactionRunner;
@@ -73,7 +74,8 @@ class InviteMemberService implements InviteMemberUseCase {
 
     @Override
     public Mono<InvitationView> invite(UserId actor, WorkspaceId workspaceId, InviteMemberCommand command) {
-        return access.require(actor, workspaceId, Role.OWNER).flatMap(owner -> {
+        return access.require(actor, workspaceId, Role.OWNER).then(users.findById(actor)).flatMap(inviter -> {
+            inviter.requireVerifiedEmail();
             EmailAddress address = new EmailAddress(command.email());
             Role role = Role.parseAssignable(command.role(), "role");
             Instant now = clock.instant();
@@ -86,19 +88,18 @@ class InviteMemberService implements InviteMemberUseCase {
                     if (pending) {
                         return Mono.<InvitationView>error(pendingInvitation());
                     }
-                    return issue(actor, workspaceId, address, role, now, command.sendEmail());
+                    return issue(inviter, workspaceId, address, role, now, command.sendEmail());
                 });
             });
         });
     }
 
-    private Mono<InvitationView> issue(UserId actor, WorkspaceId workspaceId, EmailAddress address, Role role, Instant now,
+    private Mono<InvitationView> issue(User inviter, WorkspaceId workspaceId, EmailAddress address, Role role, Instant now,
                                        boolean sendEmail) {
+        UserId actor = inviter.id();
         return workspaces.findById(workspaceId)
                 .switchIfEmpty(Mono.error(() -> new NotFoundException("El espacio")))
-                .flatMap(workspace -> users.findById(actor)
-                        .switchIfEmpty(Mono.error(() -> new NotFoundException("El usuario")))
-                        .flatMap(inviter -> {
+                .flatMap(workspace -> {
                             String token = opaqueTokens.generate();
                             Invitation invitation = Invitation.issue(workspaceId, address, role,
                                     opaqueTokens.hash(token), actor, now);
@@ -117,7 +118,7 @@ class InviteMemberService implements InviteMemberUseCase {
                                             "Invitación creada user={} workspace={} invitación={} rol={} correo={} enviado={}",
                                             actor.value(), workspaceId.value(), invitation.id(), role,
                                             Masks.email(address.value()), view.emailSent()));
-                        }));
+                        });
     }
 
     /** Pasado el límite la invitación se crea igual y {@code emailSent} es {@code false}: queda el enlace para compartir. */

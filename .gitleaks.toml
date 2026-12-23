@@ -13,8 +13,3 @@ keywords = ["mail_password"]
 [[allowlists]]
 description = "La prueba genera su propia clave al ejecutarse; solo contiene la cabecera"
 paths = ['''src/test/java/com/finanzas/identity/adapter/out/security/JwtKeyProviderTest\.java''']
-
-[[allowlists]]
-description = "El informe cita opciones de Java que parecen claves; la regla del correo sí se aplica"
-targetRules = ["generic-api-key"]
-paths = ['''docs/revision-backend-.*\.md''']

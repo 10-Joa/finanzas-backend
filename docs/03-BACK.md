@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (75 rutas, 108 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 47 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (77 rutas, 110 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 47 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-api | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -668,7 +668,7 @@ Más allá de `java/`:
 src/main/resources/
 ├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
 ├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
-└── db/migration/                   migraciones Flyway V1..V11 (se aplican al arrancar)
+└── db/migration/                   migraciones Flyway V1..V12 (se aplican al arrancar)
 src/test/java/com/finanzas/
 ├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
 ├── shared/domain/                  pruebas de Money y del kernel
@@ -956,7 +956,7 @@ Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
 | Errores | El `ProblemDetail` incluye `requestId`; el frontend lo muestra como "código de soporte" |
 | Logs | Todas las líneas de esa petición llevan el id (vía MDC) |
 | Auditoría | `audit_log.request_id` (columna agregada a la base) une cada cambio con sus logs |
-| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 108 endpoints y como cabecera en todas las respuestas |
+| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 110 endpoints y como cabecera en todas las respuestas |
 
 ### G8.2 Piezas (carpeta `shared/web` y `bootstrap`)
 
@@ -1647,7 +1647,7 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 
 ## G26. Paso 15 implementado: correcciones de la revisión
 
-**Estado:** hecho; probado con Postman. Informe en `docs/revision-backend-2026-12-23.md` y decisiones en `docs/adr/0022`.
+**Estado:** hecho; probado con Postman. El informe es interno y no se publica. Decisiones en `docs/adr/0022`.
 
 | Tema | Qué cambió |
 |---|---|
@@ -1671,6 +1671,17 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - Los ataques del informe repetidos contra el API con 300 MB de memoria: ninguno funciona.
 - 9 correcciones quitadas a propósito, todas detectadas por las pruebas.
 - Una base V10 con datos se actualiza a V11.
+
+## G27. Paso 16 implementado: confirmar el correo
+
+**Estado:** hecho; probado con Postman y Mailpit. Decisiones en `docs/adr/0023`. **Base de datos:** V12.
+
+- `RegisterUserService` crea la cuenta sin confirmar y `EmailVerificationSender` envía el enlace en segundo plano, después de guardar.
+- `VerifyEmailService`: `POST /auth/verify-email` y `POST /auth/resend-verification`, los dos con sesión.
+- `User.requireVerifiedEmail()` responde 403 `EMAIL_NOT_VERIFIED`. **Todo caso de uso nuevo que relacione a una persona con otras debe llamarlo.**
+- `ResetPasswordService` también confirma el correo.
+- `emailVerified` va en `User` (registro, login, `GET /me`).
+- Con `EMAIL_VERIFICATION=false` las cuentas nacen confirmadas (solo pruebas). `run-postman.sh` lo usa en todas las colecciones menos la 16.
 
 # PARTE II · Referencia
 

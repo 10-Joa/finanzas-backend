@@ -5,6 +5,7 @@ import com.finanzas.identity.application.port.in.ListMyInvitationsQuery;
 import com.finanzas.identity.application.port.out.InvitationRepository;
 import com.finanzas.identity.application.port.out.MembershipRepository;
 import com.finanzas.identity.application.port.out.UserRepository;
+import com.finanzas.identity.domain.User;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import java.time.Clock;
@@ -34,6 +35,7 @@ class ListMyInvitationsService implements ListMyInvitationsQuery {
     public Flux<InvitationPreviewView> list(UserId userId) {
         return users.findById(userId)
                 .switchIfEmpty(Mono.error(() -> new NotFoundException("El usuario")))
+                .doOnNext(User::requireVerifiedEmail)
                 .flatMapMany(user -> invitations.findPendingByEmail(user.email(), clock.instant())
                         .concatMap(invitation -> memberships.find(userId, invitation.workspaceId()).hasElement()
                                 .flatMap(isMember -> isMember

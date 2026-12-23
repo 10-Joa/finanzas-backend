@@ -5,6 +5,7 @@ import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
 import com.finanzas.shared.domain.UserId;
 import io.r2dbc.spi.Row;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -15,7 +16,7 @@ import reactor.core.publisher.Mono;
 @Repository
 class R2dbcUserRepository implements UserRepository {
 
-    private static final String COLUMNS = "id, email, password_hash, name, locale, disabled_at";
+    private static final String COLUMNS = "id, email, password_hash, name, locale, disabled_at, email_verified_at";
 
     private final DatabaseClient db;
 
@@ -50,12 +51,13 @@ class R2dbcUserRepository implements UserRepository {
 
     @Override
     public Mono<User> save(User user) {
-        return db.sql("INSERT INTO users (id, email, password_hash, name, locale) VALUES (:id, :email, :hash, :name, :locale)")
+        var insert = db.sql("INSERT INTO users (id, email, password_hash, name, locale, email_verified_at) VALUES (:id, :email, :hash, :name, :locale, :verified)")
                 .bind("id", user.id().value())
                 .bind("email", user.email().value())
                 .bind("hash", user.passwordHash())
                 .bind("name", user.name())
-                .bind("locale", user.locale())
+                .bind("locale", user.locale());
+        return (user.isEmailVerified() ? insert.bind("verified", RowMapping.timestamp(user.emailVerifiedAt())) : insert.bindNull("verified", OffsetDateTime.class))
                 .fetch().rowsUpdated()
                 .thenReturn(user);
     }
@@ -69,6 +71,15 @@ class R2dbcUserRepository implements UserRepository {
                 .then();
     }
 
+    @Override
+    public Mono<Void> markEmailVerified(UserId id, Instant at) {
+        return db.sql("UPDATE users SET email_verified_at = :at, version = version + 1 WHERE id = :id AND email_verified_at IS NULL")
+                .bind("at", RowMapping.timestamp(at))
+                .bind("id", id.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
     private static User toUser(Row row) {
         return new User(
                 new UserId(row.get("id", UUID.class)),
@@ -76,6 +87,7 @@ class R2dbcUserRepository implements UserRepository {
                 row.get("password_hash", String.class),
                 row.get("name", String.class),
                 row.get("locale", String.class),
-                RowMapping.instant(row.get("disabled_at", OffsetDateTime.class)));
+                RowMapping.instant(row.get("disabled_at", OffsetDateTime.class)),
+                RowMapping.instant(row.get("email_verified_at", OffsetDateTime.class)));
     }
 }

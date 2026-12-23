@@ -13,6 +13,8 @@ public record IdentityProperties(
         Duration accessTokenTtl,
         Duration refreshTokenTtl,
         Duration resetTokenTtl,
+        boolean emailVerification,
+        Duration verificationTokenTtl,
         String defaultBaseCurrency,
         String defaultTimezone,
         int maxLoginAttempts,

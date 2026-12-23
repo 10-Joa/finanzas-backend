@@ -138,6 +138,16 @@ class PasswordRecoveryServiceTest {
     }
 
     @Test
+    void recuperar_la_contrasena_confirma_el_correo_pero_cambiarla_no() {
+        User user = existingUser();
+        change.change(user.id(), "MiClave2026", "NuevaClave2026").block();
+        assertThat(users.findById(user.id()).block().isEmailVerified()).isFalse();
+        forgot.requestReset("ana@correo.com").block();
+        reset.reset(tokenFromEmail(), "OtraClave2026").block();
+        assertThat(users.findById(user.id()).block().isEmailVerified()).isTrue();
+    }
+
+    @Test
     void no_deja_adivinar_la_contrasena_actual() {
         User user = existingUser();
         for (int i = 0; i < 10; i++) {

@@ -12,7 +12,7 @@ public final class AuthWebMapper {
     }
 
     public static UserResponse toResponse(UserView user) {
-        return new UserResponse(user.id().value(), user.email(), user.name(), user.locale());
+        return new UserResponse(user.id().value(), user.email(), user.name(), user.locale(), user.emailVerified());
     }
 
     public static TokenResponse toResponse(AuthSession session) {

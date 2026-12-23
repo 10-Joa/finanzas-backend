@@ -59,7 +59,9 @@ class ResetPasswordService implements ResetPasswordUseCase {
 
     private Mono<Void> apply(PasswordResetToken found, String hash, Instant now) {
         return resetTokens.consume(found.id(), now)
-                .flatMap(consumed -> consumed ? users.updatePasswordHash(found.userId(), hash) : Mono.<Void>error(invalidLink()))
+                .flatMap(consumed -> consumed ? users.updatePasswordHash(found.userId(), hash)
+                        // El enlace solo llega a ese buzón: usarlo prueba que el correo es suyo
+                        .then(Mono.defer(() -> users.markEmailVerified(found.userId(), now))) : Mono.<Void>error(invalidLink()))
                 .then(Mono.defer(() -> resetTokens.revokeAllForUser(found.userId(), now)))
                 .then(refreshTokens.revokeAllForUser(found.userId(), now))
                 .doOnSuccess(done -> log.info("Contraseña restablecida user={}", found.userId().value()));

@@ -15,7 +15,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      # Los archivos actuales. El historial conserva una clave que ya se eliminó (docs/revision-backend-2026-12-23.md, SEC-01)
+      # Los archivos actuales. El historial conserva una clave que ya se eliminó
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /repo --config /repo/.gitleaks.toml --redact=100 --no-banner --verbose
   pruebas:
     runs-on: ubuntu-latest
@@ -48,4 +48,4 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
-      - run: chmod +x gradlew && bash postman/run-postman.sh 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14
+      - run: chmod +x gradlew && bash postman/run-postman.sh 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 && SKIP_BUILD=1 bash postman/run-postman.sh 16

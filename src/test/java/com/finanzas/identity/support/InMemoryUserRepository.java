@@ -4,6 +4,7 @@ import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
 import com.finanzas.shared.domain.UserId;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -42,7 +43,13 @@ public class InMemoryUserRepository implements UserRepository {
     @Override
     public Mono<Void> updatePasswordHash(UserId id, String passwordHash) {
         User current = byId.get(id);
-        byId.put(id, new User(current.id(), current.email(), passwordHash, current.name(), current.locale(), current.disabledAt()));
+        byId.put(id, new User(current.id(), current.email(), passwordHash, current.name(), current.locale(), current.disabledAt(), current.emailVerifiedAt()));
+        return Mono.empty();
+    }
+
+    @Override
+    public Mono<Void> markEmailVerified(UserId id, Instant at) {
+        byId.computeIfPresent(id, (key, user) -> user.isEmailVerified() ? user : user.withEmailVerified(at));
         return Mono.empty();
     }
 }

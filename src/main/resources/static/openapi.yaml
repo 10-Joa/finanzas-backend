@@ -98,6 +98,8 @@ info:
 
     | `INVITATION_EMAIL_MISMATCH` | 403 | El correo de tu cuenta no es el de la invitación. |
 
+    | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar el correo de la cuenta. |
+
     | `NOT_FOUND` | 404 | El recurso no existe en el espacio actual. |
 
     | `TOKEN_INVALID_OR_EXPIRED` | 404 | Token de invitación o recuperación inexistente, vencido, usado o revocado.
@@ -242,6 +244,8 @@ info:
 
     | Nueva contraseña | `POST /auth/reset-password` |
 
+    | Confirmar correo | `POST /auth/verify-email`, `POST /auth/resend-verification` |
+
     | Nueva cuenta | `POST /accounts` |
 
     | Nuevo movimiento | `GET /accounts`, `GET /categories`, `POST /transactions`, `GET /exchange-rates`, `POST
@@ -305,6 +309,9 @@ info:
   - code: INVITATION_EMAIL_MISMATCH
     status: 403
     when: El correo de tu cuenta no es el de la invitación.
+  - code: EMAIL_NOT_VERIFIED
+    status: 403
+    when: Falta confirmar el correo de la cuenta.
   - code: NOT_FOUND
     status: 404
     when: El recurso no existe en el espacio actual.
@@ -539,6 +546,9 @@ paths:
 
         - Si no envías `baseCurrency` o `timezone`, el espacio usa los valores por defecto del servidor y se ajustan
         después en Ajustes
+
+        - Envía un correo para confirmar la dirección. Mientras tanto `emailVerified` es `false`: se pueden usar las
+        finanzas propias, pero no invitar ni ver o aceptar invitaciones
 
         - Es un endpoint público (no necesita token)
 
@@ -886,7 +896,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - El token es de un solo uso y vence a la hora
+        - El token es de un solo uso y vence a los 15 minutos
+
+        - También confirma el correo de la cuenta: ese enlace solo llega a su buzón
 
         - Al cambiarla se cierran todas las sesiones abiertas
 
@@ -921,6 +933,117 @@ paths:
       - Nueva contraseña
       x-error-codes:
       - TOKEN_INVALID_OR_EXPIRED
+  /auth/verify-email:
+    post:
+      tags:
+      - Auth
+      operationId: verifyEmail
+      summary: Confirmar mi correo con el token recibido
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+        description: Token del enlace «Confirma tu correo».
+      responses:
+        '204':
+          description: Correo confirmado.
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Confirma que el correo de la cuenta es de quien la usa.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Confirmar correo
+
+
+        **Reglas de negocio:**
+
+        - El token sale del enlace del correo (`/verify-email#token=…`), es de un solo uso y vence a las 24 horas
+
+        - Tiene que ser la sesión de **esa misma cuenta**: así nadie confirma por descuido la cuenta que otra persona creó con su correo
+
+        - Si ya estaba confirmado, responde 204 igual
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `TOKEN_INVALID_OR_EXPIRED` | 404 | Token inexistente, vencido, ya usado o de otra cuenta |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).'
+      x-screens:
+      - Confirmar correo
+      x-error-codes:
+      - TOKEN_INVALID_OR_EXPIRED
+  /auth/resend-verification:
+    post:
+      tags:
+      - Auth
+      operationId: resendVerification
+      summary: Enviarme otra vez el correo de confirmación
+      responses:
+        '200':
+          description: Si el correo salió.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailSent'
+          headers:
+            X-Request-Id: *id001
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Envía otro enlace para confirmar el correo de la cuenta.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Confirmar correo
+
+
+        **Reglas de negocio:**
+
+        - Los enlaces anteriores siguen sirviendo hasta que venzan
+
+        - Si ya estaba confirmado, no envía nada y `emailSent` es `false`
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 5 correos en un día |
+
+
+        **Siempre posibles:** `AUTH_TOKEN_INVALID` (401).'
+      x-screens:
+      - Confirmar correo
+      x-error-codes:
+      - AUTH_TOO_MANY_ATTEMPTS
   /auth/change-password:
     post:
       tags:
@@ -1637,6 +1760,8 @@ paths:
 
         | `ROLE_INSUFFICIENT` | 403 | No eres el dueño |
 
+        | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar tu correo |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
 
@@ -1678,6 +1803,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1688,6 +1815,7 @@ paths:
       x-screens:
       - Invitar miembro
       x-error-codes:
+      - EMAIL_NOT_VERIFIED
       - ALREADY_MEMBER
       - INVITATION_PENDING
       - ROLE_INSUFFICIENT
@@ -1912,6 +2040,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       description: 'Lista las invitaciones pendientes dirigidas al correo de tu cuenta.
@@ -1928,6 +2058,8 @@ paths:
         - Es informativo: sirve para avisar «tienes una invitación pendiente». No trae el token ni el id (en la base solo
         existe el hash), así que la invitación se acepta o rechaza con el enlace (`/invitations/accept` y `/decline`)
 
+        - Tu correo tiene que estar confirmado: si no, responde 403 `EMAIL_NOT_VERIFIED`
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
 
@@ -1937,6 +2069,8 @@ paths:
         1. Invita a tu correo desde otro usuario y ejecútalo'
       x-screens:
       - Cambiar de espacio
+      x-error-codes:
+      - EMAIL_NOT_VERIFIED
   /accounts:
     get:
       tags:
@@ -8206,6 +8340,8 @@ paths:
         - El correo de tu cuenta debe ser **el mismo** de la invitación (si alguien intercepta el token, no puede
         usarlo sin esa cuenta)
 
+        - Tu correo tiene que estar confirmado (`emailVerified`). Aceptar no lo confirma, porque quien invita también conoce el enlace
+
         - El token es de un solo uso
 
         - Conservas tu propio espacio
@@ -8219,6 +8355,8 @@ paths:
         |---|---|---|
 
         | `INVITATION_EMAIL_MISMATCH` | 403 | Tu cuenta no tiene el correo invitado |
+
+        | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar tu correo |
 
         | `TOKEN_INVALID_OR_EXPIRED` | 404 | Token inválido |
 
@@ -8264,6 +8402,7 @@ paths:
       x-screens:
       - Aceptar invitación
       x-error-codes:
+      - EMAIL_NOT_VERIFIED
       - INVITATION_EMAIL_MISMATCH
       - TOKEN_INVALID_OR_EXPIRED
       - ALREADY_MEMBER
@@ -8676,7 +8815,29 @@ components:
           type: string
           description: Idioma y región de la interfaz (BCP 47).
           example: es-PE
+        emailVerified:
+          type: boolean
+          description: Si confirmó su correo. En `false` no puede invitar, ver sus invitaciones ni aceptarlas.
+          example: true
       description: Datos básicos del usuario autenticado.
+    VerifyEmailRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Token del enlace «Confirma tu correo». Va en el cuerpo, nunca en la ruta.
+          example: Xk3f9QpLw2...
+      required:
+      - token
+      description: Token recibido por correo para confirmar la cuenta.
+    EmailSent:
+      type: object
+      properties:
+        emailSent:
+          type: boolean
+          description: Si el servidor de correo aceptó el mensaje.
+          example: true
+      description: Resultado de pedir un correo.
     RegisterRequest:
       type: object
       properties:
