@@ -12,6 +12,7 @@ import com.finanzas.identity.support.FakePasswordHasher;
 import com.finanzas.identity.support.FakeTokenIssuer;
 import com.finanzas.identity.support.InMemoryRefreshTokenRepository;
 import com.finanzas.identity.support.InMemoryUserRepository;
+import com.finanzas.identity.support.PassThroughTransactionRunner;
 import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
@@ -23,6 +24,7 @@ import com.finanzas.shared.domain.ValidationException;
 import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 
 class LoginServiceTest {
 
@@ -32,7 +34,7 @@ class LoginServiceTest {
     private final SessionIssuer sessions = new SessionIssuer(new FakeTokenIssuer(), new SequentialOpaqueTokens(),
             refreshTokens, TestProperties.defaults(), clock);
     private final LoginService service = new LoginService(users, new FakePasswordHasher(),
-            new InMemoryLoginAttemptTracker(TestProperties.defaults(), clock), sessions);
+            new InMemoryLoginAttemptTracker(TestProperties.defaults(), clock), sessions, new PassThroughTransactionRunner());
 
     private User existingUser() {
         User user = User.register(new EmailAddress("ana@correo.com"), FakePasswordHasher.hashOf("MiClave2026"), "Ana Torres");
@@ -90,6 +92,22 @@ class LoginServiceTest {
 
         clock.advance(Duration.ofMinutes(16));
         assertThat(service.login(new LoginCommand("ana@correo.com", "MiClave2026")).block().accessToken()).isNotNull();
+    }
+
+    @Test
+    void si_la_contrasena_cambia_mientras_se_comprueba_la_anterior_no_entra() {
+        User user = existingUser();
+        FakePasswordHasher slow = new FakePasswordHasher() {
+            @Override
+            public Mono<Boolean> matches(String raw, String hash) {
+                return super.matches(raw, hash).delayUntil(ok -> users.updatePasswordHash(user.id(), hashOf("NuevaClave2026")));
+            }
+        };
+        LoginService racing = new LoginService(users, slow, new InMemoryLoginAttemptTracker(TestProperties.defaults(), clock), sessions,
+                new PassThroughTransactionRunner());
+        assertThat(Expect.thrown(UnauthorizedException.class, () -> racing.login(new LoginCommand("ana@correo.com", "MiClave2026")).block()).code())
+                .isEqualTo("AUTH_INVALID_CREDENTIALS");
+        assertThat(refreshTokens.activeCount(user.id())).isZero();
     }
 
     @Test

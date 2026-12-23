@@ -12,6 +12,12 @@ public interface UserRepository {
 
     Mono<User> findById(UserId id);
 
+    /**
+     * Como {@link #findById}, y hasta terminar la transacción nadie más puede abrir, renovar ni cerrar sus sesiones o cambiar
+     * su contraseña. Se llama ANTES de tocar los refresh tokens: siempre en ese orden no hay interbloqueos.
+     */
+    Mono<User> findByIdForUpdate(UserId id);
+
     Mono<Boolean> existsByEmail(EmailAddress email);
 
     Mono<User> save(User user);

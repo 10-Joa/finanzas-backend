@@ -50,7 +50,7 @@ class Scenario {
 
     InviteMemberService invite(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {
         return new InviteMemberService(access, memberships, invitations, workspaces, users, tokens, emailPort, tx,
-                TestProperties.defaults(), clock, changes);
+                TestProperties.defaults(), clock, changes, new EmailQuota(TestProperties.defaults(), clock));
     }
 
     /** Con el correo ya confirmado. */

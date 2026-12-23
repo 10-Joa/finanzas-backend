@@ -30,6 +30,11 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public Mono<User> findByIdForUpdate(UserId id) {
+        return findById(id);
+    }
+
+    @Override
     public Mono<Boolean> existsByEmail(EmailAddress email) {
         return Mono.just(byId.values().stream().anyMatch(u -> u.email().equals(email)));
     }

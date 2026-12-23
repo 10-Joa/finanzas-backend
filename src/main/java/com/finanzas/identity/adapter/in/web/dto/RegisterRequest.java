@@ -8,6 +8,6 @@ public record RegisterRequest(
         @NotBlank @Size(max = 120) String name,
         @NotBlank @Size(max = 254) String email,
         @NotBlank @Size(min = 8, max = 72) String password,
-        String timezone,
-        String baseCurrency) {
+        @Size(max = 64) String timezone,
+        @Size(max = 3) String baseCurrency) {
 }

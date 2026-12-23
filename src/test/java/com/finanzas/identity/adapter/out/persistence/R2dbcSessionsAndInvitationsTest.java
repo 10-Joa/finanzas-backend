@@ -20,11 +20,17 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.r2dbc.connection.R2dbcTransactionManager;
 import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.transaction.reactive.TransactionalOperator;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 @Testcontainers(disabledWithoutDocker = true)
 class R2dbcSessionsAndInvitationsTest {
@@ -79,6 +85,26 @@ class R2dbcSessionsAndInvitationsTest {
         assertThat(links.consume(expired.id(), now).block()).isFalse();
         links.revokeAllForUser(user, now).block();
         assertThat(links.consume(pending.id(), now).block()).isFalse();
+    }
+
+    /** Una sesión que se abre o se renueva mientras cambia la contraseña: el cambio espera y también la cierra. */
+    @Test
+    void cambiar_la_contrasena_cierra_tambien_la_sesion_que_se_estaba_abriendo() {
+        R2dbcUserRepository users = new R2dbcUserRepository(DB);
+        TransactionalOperator tx = TransactionalOperator.create(new R2dbcTransactionManager(DB.getConnectionFactory()));
+        RefreshToken old = open();
+        UUID fresh = UUID.randomUUID();
+        CountDownLatch reserved = new CountDownLatch(1);
+        Mono<Boolean> rotate = tx.transactional(users.findByIdForUpdate(user).then(Mono.defer(() -> tokens.revoke(old.id(), fresh, now)))
+                .doOnNext(revoked -> reserved.countDown()).delayElement(Duration.ofMillis(400))
+                .flatMap(revoked -> tokens.save(new RefreshToken(fresh, user, fresh.toString(), now.plusSeconds(900), null, null, now, null))))
+                .thenReturn(true);
+        Mono<Boolean> change = Mono.fromCallable(() -> reserved.await(10, TimeUnit.SECONDS)).subscribeOn(Schedulers.boundedElastic())
+                .then(Mono.defer(() -> tx.transactional(users.updatePasswordHash(user, "nuevo")
+                        .then(Mono.defer(() -> tokens.revokeAllForUser(user, now)))))).thenReturn(true);
+        Mono.zip(rotate, change).block(Duration.ofSeconds(20));
+        assertThat(tokens.findByHash(fresh.toString()).block()).isNotNull();
+        assertThat(active()).isEmpty();
     }
 
     @Test

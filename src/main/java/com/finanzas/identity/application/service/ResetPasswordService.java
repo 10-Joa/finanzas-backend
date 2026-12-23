@@ -1,6 +1,7 @@
 package com.finanzas.identity.application.service;
 
 import com.finanzas.identity.application.port.in.ResetPasswordUseCase;
+import com.finanzas.identity.application.port.out.LoginAttemptTracker;
 import com.finanzas.identity.application.port.out.OpaqueTokens;
 import com.finanzas.identity.application.port.out.PasswordHasher;
 import com.finanzas.identity.application.port.out.PasswordResetTokenRepository;
@@ -30,9 +31,11 @@ class ResetPasswordService implements ResetPasswordUseCase {
     private final OpaqueTokens opaqueTokens;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final LoginAttemptTracker attempts;
 
     ResetPasswordService(PasswordResetTokenRepository resetTokens, UserRepository users, RefreshTokenRepository refreshTokens,
-                         PasswordHasher hasher, OpaqueTokens opaqueTokens, TransactionRunner tx, Clock clock) {
+                         PasswordHasher hasher, OpaqueTokens opaqueTokens, TransactionRunner tx, Clock clock,
+                         LoginAttemptTracker attempts) {
         this.resetTokens = resetTokens;
         this.users = users;
         this.refreshTokens = refreshTokens;
@@ -40,6 +43,7 @@ class ResetPasswordService implements ResetPasswordUseCase {
         this.opaqueTokens = opaqueTokens;
         this.tx = tx;
         this.clock = clock;
+        this.attempts = attempts;
     }
 
     @Override
@@ -57,6 +61,7 @@ class ResetPasswordService implements ResetPasswordUseCase {
         });
     }
 
+    /** Primero el usuario y después sus sesiones: espera a las que se estén abriendo y las cierra también. */
     private Mono<Void> apply(PasswordResetToken found, String hash, Instant now) {
         return resetTokens.consume(found.id(), now)
                 .flatMap(consumed -> consumed ? users.updatePasswordHash(found.userId(), hash)
@@ -64,6 +69,10 @@ class ResetPasswordService implements ResetPasswordUseCase {
                         .then(Mono.defer(() -> users.markEmailVerified(found.userId(), now))) : Mono.<Void>error(invalidLink()))
                 .then(Mono.defer(() -> resetTokens.revokeAllForUser(found.userId(), now)))
                 .then(refreshTokens.revokeAllForUser(found.userId(), now))
+                // Si alguien le bloqueó el inicio de sesión fallando a propósito, el dueño del buzón entra ya
+                .then(Mono.defer(() -> users.findById(found.userId())))
+                .doOnNext(user -> attempts.reset(user.email().value()))
+                .then()
                 .doOnSuccess(done -> log.info("Contraseña restablecida user={}", found.userId().value()));
     }
 

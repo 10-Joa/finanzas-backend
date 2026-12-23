@@ -41,7 +41,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;
+import reactor.core.Disposable;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -170,7 +172,7 @@ class ImportsServiceTest {
     }
 
     private ImportBatch upload() {
-        return service.upload(editor, Mono.just(new UploadedFile("a.csv", new byte[0]))).block();
+        return service.upload(editor, Mono.just(new UploadedFile("a.csv", Mono.just(new byte[0])))).block();
     }
 
     private List<ImportRow> rows(ImportBatch batch) {
@@ -194,6 +196,36 @@ class ImportsServiceTest {
         Expect.thrown(TooManyRequestsException.class, this::upload);
         clock.advance(Duration.ofMinutes(10));
         upload();
+    }
+
+    @Test
+    void solo_unos_pocos_archivos_en_memoria_a_la_vez_y_el_turno_siempre_se_devuelve() {
+        expense("36", "Pan");
+        Mono<UploadedFile> endless = Mono.just(new UploadedFile("a.csv", Mono.never()));
+        List<Disposable> busy = new ArrayList<>();
+        for (int i = 0; i < ImportsService.MAX_IN_MEMORY; i++) {
+            busy.add(service.upload(someone(), endless).subscribe());
+        }
+        AtomicBoolean loaded = new AtomicBoolean();
+        Mono<UploadedFile> extra = Mono.just(new UploadedFile("b.csv", Mono.fromSupplier(() -> {
+            loaded.set(true);
+            return new byte[0];
+        })));
+        Expect.thrown(TooManyRequestsException.class, () -> service.upload(someone(), extra).block());
+        assertThat(loaded).isFalse();
+
+        busy.forEach(Disposable::dispose);   // se cortó la conexión
+        for (int i = 0; i < ImportsService.MAX_IN_MEMORY + 1; i++) {
+            Expect.thrown(IllegalStateException.class, () -> service.upload(someone(),
+                    Mono.just(new UploadedFile("a.csv", Mono.error(new IllegalStateException("ilegible"))))).block());
+        }
+        for (int i = 0; i < ImportsService.MAX_IN_MEMORY + 1; i++) {
+            upload();
+        }
+    }
+
+    private WorkspaceAccess someone() {
+        return new WorkspaceAccess(ws, new UserId(UUID.randomUUID()), WorkspaceRole.EDITOR);
     }
 
     @Test

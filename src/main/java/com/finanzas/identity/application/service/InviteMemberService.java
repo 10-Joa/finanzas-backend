@@ -53,10 +53,12 @@ class InviteMemberService implements InviteMemberUseCase {
     private final IdentityProperties properties;
     private final Clock clock;
     private final ChangeLog changes;
+    private final EmailQuota quota;
 
     InviteMemberService(WorkspaceAccessService access, MembershipRepository memberships, InvitationRepository invitations,
                         WorkspaceRepository workspaces, UserRepository users, OpaqueTokens opaqueTokens,
-                        SendEmailPort email, TransactionRunner tx, IdentityProperties properties, Clock clock, ChangeLog changes) {
+                        SendEmailPort email, TransactionRunner tx, IdentityProperties properties, Clock clock, ChangeLog changes,
+                        EmailQuota quota) {
         this.perInviter = new RequestLimiter(clock, MAX_PER_INVITER, Duration.ofDays(1));
         this.perRecipient = new RequestLimiter(clock, MAX_PER_RECIPIENT, Duration.ofDays(1));
         this.access = access;
@@ -70,6 +72,7 @@ class InviteMemberService implements InviteMemberUseCase {
         this.properties = properties;
         this.clock = clock;
         this.changes = changes;
+        this.quota = quota;
     }
 
     @Override
@@ -123,7 +126,8 @@ class InviteMemberService implements InviteMemberUseCase {
 
     /** Pasado el límite la invitación se crea igual y {@code emailSent} es {@code false}: queda el enlace para compartir. */
     private boolean mayEmail(UserId actor, EmailAddress address) {
-        boolean allowed = perInviter.use(actor.value().toString()).isEmpty() && perRecipient.use(address.value()).isEmpty();
+        boolean allowed = perInviter.use(actor.value().toString()).isEmpty() && perRecipient.use(address.value()).isEmpty()
+                && quota.tryUse();
         if (!allowed) {
             log.warn("Correo de invitación omitido: demasiados envíos user={} correo={}", actor.value(), Masks.email(address.value()));
         }

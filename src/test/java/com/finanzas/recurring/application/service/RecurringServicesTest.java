@@ -50,7 +50,7 @@ class RecurringServicesTest {
     private final WorkspaceOwnerAccess owners = id -> Mono.just(new WorkspaceAccess(id, ownerId, WorkspaceRole.OWNER));
     private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
     private final ChangeLog changes = new ChangeLog(changeEvents, new PassThroughTransactionRunner(), clock);
-    private final RecurringRulesService service = new RecurringRulesService(rules, ledger, settings, clock, changes);
+    private final RecurringRulesService service = new RecurringRulesService(rules, ledger, settings, clock, changes, new PassThroughTransactionRunner());
     private final GenerateDueTransactionsService job = new GenerateDueTransactionsService(rules, ledger, settings, owners, clock);
     private final RecurringUsage usage = new RecurringUsage(rules);
 

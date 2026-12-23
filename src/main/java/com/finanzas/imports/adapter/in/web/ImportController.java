@@ -36,9 +36,8 @@ class ImportController {
     @ResponseStatus(HttpStatus.CREATED)
     Mono<ImportBatchResponse> upload(@CurrentWorkspace WorkspaceAccess access,
                                      @RequestPart(name = "file", required = false) Mono<FilePart> file) {
-        Mono<FilePart> part = file.cache();
-        Mono<UploadedFile> uploaded = Uploads.read(part, SourceTable.MAX_BYTES, SourceTable::tooLarge)
-                .flatMap(content -> part.map(p -> new UploadedFile(p.filename(), content)));
+        Mono<UploadedFile> uploaded = Uploads.received(file, SourceTable::tooLarge)
+                .map(part -> new UploadedFile(part.filename(), Uploads.read(Mono.just(part), SourceTable.MAX_BYTES, SourceTable::tooLarge)));
         return imports.upload(access, uploaded).map(ImportBatchResponse::of);
     }
 

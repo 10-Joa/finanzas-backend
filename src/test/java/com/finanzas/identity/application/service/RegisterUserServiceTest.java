@@ -38,7 +38,7 @@ class RegisterUserServiceTest {
     private final RecordingEventPublisher events = new RecordingEventPublisher();
     private final RecordingEmailPort emails = new RecordingEmailPort();
     private final EmailVerificationSender verification = new EmailVerificationSender(new InMemoryEmailVerificationTokenRepository(),
-            new SequentialOpaqueTokens(), emails, TestProperties.defaults(), new TestClock());
+            new SequentialOpaqueTokens(), emails, TestProperties.defaults(), new TestClock(), new EmailQuota(TestProperties.defaults(), new TestClock()));
     private final RegisterUserService service = new RegisterUserService(users, workspaces, memberships,
             new FakePasswordHasher(), sessions, new PassThroughTransactionRunner(), TestProperties.defaults(),
             events, new TestClock(), verification);
@@ -101,10 +101,21 @@ class RegisterUserServiceTest {
     @Test
     void si_el_correo_no_sale_la_cuenta_se_crea_igual() {
         EmailVerificationSender broken = new EmailVerificationSender(new InMemoryEmailVerificationTokenRepository(), new SequentialOpaqueTokens(),
-                message -> Mono.error(new IllegalStateException("sin servidor")), TestProperties.defaults(), new TestClock());
+                message -> Mono.error(new IllegalStateException("sin servidor")), TestProperties.defaults(), new TestClock(),
+                new EmailQuota(TestProperties.defaults(), new TestClock()));
         RegisterUserService unlucky = new RegisterUserService(users, workspaces, memberships, new FakePasswordHasher(), sessions,
                 new PassThroughTransactionRunner(), TestProperties.defaults(), events, new TestClock(), broken);
         assertThat(unlucky.register(command("ana@correo.com", "MiClave2026", null, null)).block().accessToken()).isNotNull();
+    }
+
+    @Test
+    void agotado_el_cupo_del_dia_la_cuenta_se_crea_pero_no_sale_el_correo() {
+        int quota = TestProperties.defaults().dailyEmails();
+        for (int i = 0; i < quota + 3; i++) {
+            assertThat(service.register(command("ana" + i + "@correo.com", "MiClave2026", null, null)).block().accessToken()).isNotNull();
+        }
+        assertThat(users.all()).hasSize(quota + 3);
+        assertThat(emails.sent()).hasSize(quota);
     }
 
     @Test
@@ -112,7 +123,7 @@ class RegisterUserServiceTest {
         IdentityProperties d = TestProperties.defaults();
         IdentityProperties off = new IdentityProperties(d.jwtPrivateKeyLocation(), d.jwtPublicKeyLocation(), false, d.jwtIssuer(), d.accessTokenTtl(),
                 d.refreshTokenTtl(), d.resetTokenTtl(), false, d.verificationTokenTtl(), d.defaultBaseCurrency(), d.defaultTimezone(),
-                d.maxLoginAttempts(), d.lockDuration(), d.maxSessions(), d.frontendUrl());
+                d.maxLoginAttempts(), d.lockDuration(), d.maxSessions(), d.dailyEmails(), d.frontendUrl());
         RegisterUserService testing = new RegisterUserService(users, workspaces, memberships, new FakePasswordHasher(), sessions,
                 new PassThroughTransactionRunner(), off, events, new TestClock(), verification);
         assertThat(testing.register(command("ana@correo.com", "MiClave2026", null, null)).block().user().emailVerified()).isTrue();

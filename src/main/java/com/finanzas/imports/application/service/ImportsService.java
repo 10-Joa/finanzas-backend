@@ -33,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -50,7 +51,10 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
     /** Leer un archivo cuesta CPU y memoria: pocos a la vez, y sin quitarle hilos al inicio de sesión. */
     private static final Scheduler PARSING = Schedulers.newBoundedElastic(2, 50, "importaciones", 60, true);
     private static final int MAX_UPLOADS = 20;
+    /** Archivos en memoria a la vez, entre todas las personas. */
+    static final int MAX_IN_MEMORY = 4;
 
+    private final Semaphore inMemory = new Semaphore(MAX_IN_MEMORY);
     private final RequestLimiter uploads;
     private final ImportRepository imports;
     private final ImportParser parser;
@@ -82,15 +86,25 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
                         "Demasiadas importaciones seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
             });
             return file.switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta el archivo")))
-                    .flatMap(uploaded -> Mono.fromCallable(() -> parser.parse(uploaded.content()))
-                            .subscribeOn(PARSING)
+                    .flatMap(uploaded -> withTurn(uploaded.content()
+                            .flatMap(content -> Mono.fromCallable(() -> parser.parse(content)).subscribeOn(PARSING))
                             .flatMap(table -> analyze(access, table))
                             .flatMap(rows -> {
                                 ImportBatch batch = ImportBatch.previewed(access.workspaceId(), uploaded.name(), access.userId(), rows);
                                 return tx.inTransaction(imports.save(batch, rows)).thenReturn(batch);
-                            }));
+                            })));
         }).doOnSuccess(batch -> log.info("Archivo analizado user={} workspace={} lote={} filas={} válidas={}",
                 access.userId().value(), access.workspaceId().value(), batch.id(), batch.totalRows(), batch.okRows()));
+    }
+
+    /** El turno se pide con el archivo ya recibido, así una conexión lenta no lo ocupa, y se devuelve pase lo que pase. */
+    private <T> Mono<T> withTurn(Mono<T> work) {
+        return Mono.defer(() -> {
+            if (!inMemory.tryAcquire()) {
+                throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS", "Hay varias importaciones en curso. Prueba en unos segundos", 10);
+            }
+            return work.doFinally(signal -> inMemory.release());
+        });
     }
 
     @Override

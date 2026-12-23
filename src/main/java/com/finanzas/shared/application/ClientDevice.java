@@ -1,10 +1,10 @@
 package com.finanzas.shared.application;
 
-import reactor.util.context.Context;
 import java.util.Optional;
 import reactor.core.publisher.Mono;
+import reactor.util.context.Context;
 
-/** El navegador o la app de la petición en curso, para mostrarlo en la lista de sesiones. Lo deja {@link RequestIdFilter}. */
+/** El navegador o la app de la petición en curso, para mostrarlo en la lista de sesiones. Lo deja {@code RequestIdFilter}. */
 public final class ClientDevice {
 
     private static final int MAX_LENGTH = 200;

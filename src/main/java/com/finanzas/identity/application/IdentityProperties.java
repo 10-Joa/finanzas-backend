@@ -20,5 +20,18 @@ public record IdentityProperties(
         int maxLoginAttempts,
         Duration lockDuration,
         int maxSessions,
+        int dailyEmails,
         String frontendUrl) {
+
+    /** Un valor mal escrito detiene el arranque, en vez de crear enlaces que nacen vencidos. */
+    public IdentityProperties {
+        for (Duration duration : new Duration[] {accessTokenTtl, refreshTokenTtl, resetTokenTtl, verificationTokenTtl, lockDuration}) {
+            if (duration == null || duration.compareTo(Duration.ofMinutes(1)) < 0) {
+                throw new IllegalArgumentException("app.identity: las duraciones deben ser de un minuto o más, y una es " + duration);
+            }
+        }
+        if (maxLoginAttempts < 1 || maxSessions < 1 || dailyEmails < 1) {
+            throw new IllegalArgumentException("app.identity: max-login-attempts, max-sessions y daily-emails deben ser 1 o más");
+        }
+    }
 }

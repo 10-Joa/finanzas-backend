@@ -7,6 +7,7 @@ import com.finanzas.identity.application.port.out.PasswordHasher;
 import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.Masks;
 import com.finanzas.shared.domain.TooManyRequestsException;
@@ -30,12 +31,15 @@ class LoginService implements LoginUseCase {
     private final PasswordHasher hasher;
     private final LoginAttemptTracker attempts;
     private final SessionIssuer sessions;
+    private final TransactionRunner tx;
 
-    LoginService(UserRepository users, PasswordHasher hasher, LoginAttemptTracker attempts, SessionIssuer sessions) {
+    LoginService(UserRepository users, PasswordHasher hasher, LoginAttemptTracker attempts, SessionIssuer sessions,
+                 TransactionRunner tx) {
         this.users = users;
         this.hasher = hasher;
         this.attempts = attempts;
         this.sessions = sessions;
+        this.tx = tx;
     }
 
     @Override
@@ -62,15 +66,25 @@ class LoginService implements LoginUseCase {
                                 log.warn("Credenciales inválidas correo={}", Masks.email(key));
                                 return Mono.<AuthSession>error(invalidCredentials());
                             }
-                            User user = found.get();
-                            if (!user.isEnabled()) {
-                                return Mono.<AuthSession>error(new ForbiddenException("AUTH_ACCOUNT_DISABLED", "La cuenta está deshabilitada"));
-                            }
-                            attempts.reset(key);
-                            return sessions.open(user).doOnSuccess(s -> log.info("Inicio de sesión user={}", user.id().value()));
+                            return tx.inTransaction(open(found.get(), key))
+                                    .doOnSuccess(s -> log.info("Inicio de sesión user={}", found.get().id().value()));
                         });
                     });
         });
+    }
+
+    /** Comprobar la contraseña tarda: si mientras tanto cambió, la anterior ya no abre sesión. */
+    private Mono<AuthSession> open(User checked, String key) {
+        return users.findByIdForUpdate(checked.id())
+                .filter(user -> user.passwordHash().equals(checked.passwordHash()))
+                .switchIfEmpty(Mono.error(LoginService::invalidCredentials))
+                .flatMap(user -> {
+                    if (!user.isEnabled()) {
+                        return Mono.<AuthSession>error(new ForbiddenException("AUTH_ACCOUNT_DISABLED", "La cuenta está deshabilitada"));
+                    }
+                    attempts.reset(key);
+                    return sessions.open(user);
+                });
     }
 
     private static EmailAddress parseEmail(String raw) {

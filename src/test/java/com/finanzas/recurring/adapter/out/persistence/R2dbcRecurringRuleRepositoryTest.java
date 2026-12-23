@@ -8,14 +8,21 @@ import com.finanzas.recurring.domain.RuleType;
 import com.finanzas.shared.domain.WorkspaceId;
 import com.finanzas.support.PostgresDatabase;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.r2dbc.connection.R2dbcTransactionManager;
 import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.transaction.reactive.TransactionalOperator;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 @Testcontainers(disabledWithoutDocker = true)
 class R2dbcRecurringRuleRepositoryTest {
@@ -57,6 +64,19 @@ class R2dbcRecurringRuleRepositoryTest {
     private List<String> due(String limit) {
         return repository.findDue(LocalDate.parse(limit)).filter(r -> r.workspaceId().equals(ws)).map(RecurringRule::name)
                 .collectList().block();
+    }
+
+    @Test
+    void dos_ediciones_a_la_vez_van_en_fila() {
+        RecurringRule rule = save("Gimnasio", 5, null, true);
+        TransactionalOperator tx = TransactionalOperator.create(new R2dbcTransactionManager(db.getConnectionFactory()));
+        CountDownLatch reserved = new CountDownLatch(1);
+        Mono<RecurringRule> first = tx.transactional(repository.findByIdForUpdate(ws, rule.id()).doOnNext(r -> reserved.countDown())
+                .delayElement(Duration.ofMillis(400)).flatMap(r -> repository.update(r.revise(draft("Luz", 9, null, true), TODAY))));
+        Mono<RecurringRule> second = Mono.fromCallable(() -> reserved.await(10, TimeUnit.SECONDS)).subscribeOn(Schedulers.boundedElastic())
+                .then(Mono.defer(() -> tx.transactional(repository.findByIdForUpdate(ws, rule.id()))));
+        assertThat(Mono.zip(first, second).block(Duration.ofSeconds(20)).getT2().name()).isEqualTo("Luz");
+        assertThat(repository.findByIdForUpdate(other, rule.id()).block()).isNull();
     }
 
     @Test

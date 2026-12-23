@@ -32,7 +32,10 @@ public interface LedgerFacade {
      */
     Mono<Void> checkReferences(WorkspaceAccess access, String type, UUID accountId, UUID categoryId, UUID currentCategoryId);
 
-    /** Una cuenta del espacio (también archivada), o vacío si no existe. */
+    /**
+     * Una cuenta del espacio (también archivada), o vacío si no existe. Dentro de una transacción nadie puede borrarla ni
+     * cambiarla hasta que termine: lo que se guarde sobre ella debe ir en la misma. Vale también para {@link #checkReferences}.
+     */
     Mono<AccountInfo> findAccount(WorkspaceAccess access, UUID accountId);
 
     /** Unidades de {@code to} por 1 de {@code from}: el último tipo de cambio guardado hasta ese día, o vacío si no hay. */

@@ -17,7 +17,7 @@ import reactor.core.publisher.Mono;
 class RateLimitFilterTest {
 
     private final TestClock clock = new TestClock();
-    private final RateLimitFilter filter = new RateLimitFilter(clock, 2, Duration.ofMinutes(10));
+    private final RateLimitFilter filter = new RateLimitFilter(clock, 2, Duration.ofMinutes(10), 1);
 
     private int status(URI uri, String ip) {
         return status(MockServerHttpRequest.method(HttpMethod.POST, uri), ip);
@@ -47,6 +47,16 @@ class RateLimitFilterTest {
         assertThat(status(HttpMethod.POST, "/api/v1/auth/register", "10.0.0.1")).isEqualTo(200);
         clock.advance(Duration.ofMinutes(10));
         assertThat(login("10.0.0.1")).isEqualTo(200);
+    }
+
+    @Test
+    void crear_cuentas_tiene_su_propio_limite_por_hora() {
+        assertThat(status(HttpMethod.POST, "/api/v1/auth/register", "10.0.0.1")).isEqualTo(200);
+        clock.advance(Duration.ofMinutes(59));
+        assertThat(status(HttpMethod.POST, "/api/v1/auth/register", "10.0.0.1")).isEqualTo(429);
+        assertThat(status(HttpMethod.POST, "/api/v1/auth/register", "10.0.0.2")).isEqualTo(200);
+        clock.advance(Duration.ofMinutes(1));
+        assertThat(status(HttpMethod.POST, "/api/v1/auth/register", "10.0.0.1")).isEqualTo(200);
     }
 
     @Test

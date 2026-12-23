@@ -13,10 +13,11 @@ final class EmailTemplates {
     private EmailTemplates() {
     }
 
-    static EmailMessage passwordReset(String to, String name, String link, Duration validFor) {
-        return build(to, "Recupera tu contraseña", "Hola " + name + ":",
+    /** Sin el nombre de la cuenta, por lo mismo que {@link #verification}. */
+    static EmailMessage passwordReset(String to, String link, Duration validFor) {
+        return build(to, "Recupera tu contraseña", "Hola:",
                 "Recibimos una solicitud para cambiar tu contraseña. Elige una nueva con este enlace. Vale "
-                        + validFor.toMinutes() + " minutos y se usa una sola vez.",
+                        + text(validFor) + " y se usa una sola vez.",
                 "Cambiar mi contraseña", link, "Si no fuiste tú, ignora este mensaje: tu contraseña no cambia.");
     }
 
@@ -24,7 +25,7 @@ final class EmailTemplates {
     static EmailMessage verification(String to, String link, Duration validFor) {
         return build(to, "Confirma tu correo", "Hola:",
                 "Alguien creó una cuenta en Finanzas Personales con este correo. Si fuiste tú, confírmalo con este enlace. Vale "
-                        + validFor.toHours() + " horas.",
+                        + text(validFor) + ".",
                 "Confirmar mi correo", link, "Si no fuiste tú, ignora este mensaje y no pulses el botón.");
     }
 
@@ -34,6 +35,14 @@ final class EmailTemplates {
                 inviter + " te invitó al espacio «" + workspace + "» de Finanzas Personales como " + label
                         + ". Acepta o rechaza la invitación con este enlace. Vale 7 días y se usa una sola vez.",
                 "Ver la invitación", link, "Si no esperabas esta invitación, ignora este mensaje: no pasa nada.");
+    }
+
+    private static String text(Duration validFor) {
+        long minutes = validFor.toMinutes();
+        if (minutes % 60 != 0) {
+            return minutes == 1 ? "1 minuto" : minutes + " minutos";
+        }
+        return minutes == 60 ? "1 hora" : minutes / 60 + " horas";
     }
 
     private static EmailMessage build(String to, String subject, String greeting, String body, String action, String link, String note) {

@@ -13,6 +13,7 @@ import com.finanzas.recurring.domain.RecurringRule;
 import com.finanzas.recurring.domain.RuleDraft;
 import com.finanzas.recurring.domain.RuleType;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Clock;
@@ -34,13 +35,16 @@ class RecurringRulesService implements ManageRecurringRulesUseCase, ListRecurrin
     private final WorkspaceSettingsProvider settings;
     private final Clock clock;
     private final ChangeLog changes;
+    private final TransactionRunner tx;
 
-    RecurringRulesService(RecurringRuleRepository rules, LedgerFacade ledger, WorkspaceSettingsProvider settings, Clock clock, ChangeLog changes) {
+    RecurringRulesService(RecurringRuleRepository rules, LedgerFacade ledger, WorkspaceSettingsProvider settings, Clock clock, ChangeLog changes,
+                          TransactionRunner tx) {
         this.rules = rules;
         this.ledger = ledger;
         this.settings = settings;
         this.clock = clock;
         this.changes = changes;
+        this.tx = tx;
     }
 
     @Override
@@ -56,9 +60,9 @@ class RecurringRulesService implements ManageRecurringRulesUseCase, ListRecurrin
             RuleDraft draft = draft(command, false, true);
             return today(access).flatMap(today -> {
                 RecurringRule rule = RecurringRule.create(access.workspaceId(), draft, today);
-                return ledger.checkReferences(access, rule.type().name(), rule.accountId(), rule.categoryId(), null)
+                return tx.inTransaction(ledger.checkReferences(access, rule.type().name(), rule.accountId(), rule.categoryId(), null)
                         .then(Mono.defer(() -> rules.save(rule)))
-                        .flatMap(saved -> changes.created(access, "recurring_rule", saved.id(), saved).thenReturn(saved));
+                        .flatMap(saved -> changes.created(access, "recurring_rule", saved.id(), saved).thenReturn(saved)));
             }).doOnSuccess(saved -> log.info("Regla recurrente creada user={} workspace={} regla={} próxima={}",
                     access.userId().value(), access.workspaceId().value(), saved.id(), saved.nextRun()));
         });
@@ -68,13 +72,13 @@ class RecurringRulesService implements ManageRecurringRulesUseCase, ListRecurrin
     public Mono<RecurringRule> update(WorkspaceAccess access, UUID ruleId, RecurringRuleCommand command) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
-            return load(access, ruleId).flatMap(current -> today(access).flatMap(today -> {
+            return tx.inTransaction(load(access, ruleId).flatMap(current -> today(access).flatMap(today -> {
                 RecurringRule revised = current.revise(draft(command, current.estimated(), current.active()), today);
                 return ledger.checkReferences(access, revised.type().name(), revised.accountId(), revised.categoryId(),
                                 current.categoryId())
                         .then(Mono.defer(() -> rules.update(revised)))
                         .flatMap(saved -> changes.updated(access, "recurring_rule", ruleId, current, saved).thenReturn(saved));
-            })).doOnSuccess(saved -> log.info("Regla recurrente actualizada user={} workspace={} regla={} próxima={}",
+            }))).doOnSuccess(saved -> log.info("Regla recurrente actualizada user={} workspace={} regla={} próxima={}",
                     access.userId().value(), access.workspaceId().value(), ruleId, saved.nextRun()));
         });
     }
@@ -83,16 +87,16 @@ class RecurringRulesService implements ManageRecurringRulesUseCase, ListRecurrin
     public Mono<Void> delete(WorkspaceAccess access, UUID ruleId) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
-            return load(access, ruleId)
+            return tx.inTransaction(load(access, ruleId)
                     .flatMap(rule -> rules.markDeleted(access.workspaceId(), ruleId, clock.instant())
-                            .then(Mono.defer(() -> changes.deleted(access, "recurring_rule", ruleId, rule))))
+                            .then(Mono.defer(() -> changes.deleted(access, "recurring_rule", ruleId, rule)))))
                     .doOnSuccess(done -> log.info("Regla recurrente borrada user={} workspace={} regla={}",
                             access.userId().value(), access.workspaceId().value(), ruleId));
         });
     }
 
     private Mono<RecurringRule> load(WorkspaceAccess access, UUID ruleId) {
-        return rules.findById(access.workspaceId(), ruleId)
+        return rules.findByIdForUpdate(access.workspaceId(), ruleId)
                 .switchIfEmpty(Mono.error(() -> new NotFoundException("La regla recurrente")));
     }
 
