@@ -48,6 +48,9 @@ logging:
     com.finanzas: INFO
 
 app:
+  recurring:
+    job-enabled: ${RECURRING_JOB_ENABLED:true}
+    job-interval: ${RECURRING_JOB_INTERVAL:1m}   # cada cuánto se buscan reglas que ya tocan (cada una genera una vez al mes)
   frontend-url: ${FRONTEND_URL:http://localhost:4200}   # base de los enlaces de invitación y recuperación
   mail:
     enabled: ${MAIL_ENABLED:false}        # false: los correos solo se escriben en el log (desarrollo). true: se envían por SMTP
