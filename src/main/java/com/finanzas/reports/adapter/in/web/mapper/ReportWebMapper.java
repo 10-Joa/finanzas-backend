@@ -1,9 +1,15 @@
 package com.finanzas.reports.adapter.in.web.mapper;
 
+import com.finanzas.reports.adapter.in.web.dto.CategoryReportResponse;
+import com.finanzas.reports.adapter.in.web.dto.CommitmentsReportResponse;
 import com.finanzas.reports.adapter.in.web.dto.MonthlyReportResponse;
+import com.finanzas.reports.adapter.in.web.dto.NetSavingsReportResponse;
 import com.finanzas.reports.adapter.in.web.dto.ReportTransactionResponse;
 import com.finanzas.reports.adapter.in.web.dto.WeeklyReportResponse;
+import com.finanzas.reports.application.readmodel.CategoryReport;
+import com.finanzas.reports.application.readmodel.CommitmentsReport;
 import com.finanzas.reports.application.readmodel.MonthlyReport;
+import com.finanzas.reports.application.readmodel.NetSavingsReport;
 import com.finanzas.reports.application.readmodel.ReportTransaction;
 import com.finanzas.reports.application.readmodel.WeeklyReport;
 import java.time.YearMonth;
@@ -29,6 +35,24 @@ public final class ReportWebMapper {
                         .map(m -> new MonthlyReportResponse.Month(YearMonth.from(m.start()).toString(), m.income(), m.expense(),
                                 m.net(), MonthlyReport.savingsRate(m))).toList(),
                 report.averageIncome(), report.averageExpense());
+    }
+
+    public static CategoryReportResponse toResponse(CategoryReport report) {
+        return new CategoryReportResponse(report.rows().stream()
+                .map(r -> new CategoryReportResponse.Row(r.categoryId(), r.name(), r.amount(), r.average(), r.variationPct())).toList());
+    }
+
+    public static NetSavingsReportResponse toResponse(NetSavingsReport report) {
+        return new NetSavingsReportResponse(
+                report.months().stream()
+                        .map(m -> new NetSavingsReportResponse.Month(YearMonth.from(m.start()).toString(), m.net())).toList(),
+                report.average(), report.savingsRate());
+    }
+
+    public static CommitmentsReportResponse toResponse(CommitmentsReport report) {
+        return new CommitmentsReportResponse(report.months().stream()
+                .map(m -> new CommitmentsReportResponse.Month(YearMonth.from(m.start()).toString(), m.installments(),
+                        m.plannedPayments(), m.recurring(), m.total())).toList());
     }
 
     private static ReportTransactionResponse toResponse(ReportTransaction t) {
