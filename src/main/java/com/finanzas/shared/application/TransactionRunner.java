@@ -6,4 +6,10 @@ import reactor.core.publisher.Mono;
 public interface TransactionRunner {
 
     <T> Mono<T> inTransaction(Mono<T> action);
+
+    /**
+     * Ejecuta {@code action} cuando se confirme la transacción en curso (la de fuera, si hay varias anidadas); si no hay
+     * ninguna, enseguida. Si la transacción se deshace, no se ejecuta.
+     */
+    Mono<Void> afterCommit(Runnable action);
 }

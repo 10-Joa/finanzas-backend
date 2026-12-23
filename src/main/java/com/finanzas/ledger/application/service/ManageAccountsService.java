@@ -81,7 +81,12 @@ class ManageAccountsService implements ManageAccountsUseCase {
                                         AccountInputs.money(command.creditLimit(), currency));
                                 Mono<Boolean> hasMovements = current.changesCurrencyOrType(updated)
                                         ? usage.hasTransactions(workspaceId, accountId) : Mono.just(false);
-                                return hasMovements
+                                Mono<Boolean> inUse = current.changesCurrencyOrType(updated)
+                                        ? usageGuard.isInUse(workspaceId, accountId) : Mono.just(false);
+                                return inUse.flatMap(used -> used
+                                                ? Mono.<Boolean>error(new ConflictException("ACCOUNT_IN_USE",
+                                                "No se puede cambiar la moneda ni el tipo de una cuenta con reglas recurrentes, planes de cuotas o metas activos"))
+                                                : hasMovements)
                                         .flatMap(has -> has
                                                 ? Mono.<Boolean>error(new BusinessRuleException("ACCOUNT_HAS_TRANSACTIONS",
                                                 "No se puede cambiar la moneda ni el tipo de una cuenta que ya tiene movimientos"))

@@ -466,18 +466,17 @@ src/main/java/com/finanzas/
 │   │   ├── InstallmentPlan.java
 │   │   ├── Installment.java
 │   │   ├── ScheduleGenerator.java
-│   │   ├── InterestStrategy.java
-│   │   ├── NoInterest.java
-│   │   └── FixedRateInterest.java
+│   │   └── PlanDraft.java
 │   ├── application/                          
 │   │   ├── port/                             
 │   │   │   ├── in/                             Casos de uso (interfaces)
-│   │   │   │   ├── CreateInstallmentPlanUseCase.java
+│   │   │   │   ├── ManageInstallmentPlansUseCase.java
+│   │   │   │   ├── InstallmentPlansQuery.java
 │   │   │   │   └── PayInstallmentUseCase.java
 │   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
 │   │   │       └── InstallmentPlanRepository.java
 │   │   └── service/                            Implementa los casos de uso
-│   │       ├── CreateInstallmentPlanService.java
+│   │       ├── InstallmentPlansService.java
 │   │       └── PayInstallmentService.java
 │   └── adapter/                              
 │       ├── in/                               
@@ -1447,6 +1446,45 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - 21 mutaciones de las reglas (fin de mes, inicio, fin, zona horaria, estimada, idempotencia, avance, pausa, espacio, uso de cuentas y categorías): todas detectadas.
 - **No verificado:** dos instancias del API a la vez contra la misma base. Se probó con repositorios en memoria y con el `UPDATE` condicionado en PostgreSQL.
 
+## G17. Paso 7 implementado: compras en cuotas
+
+**Estado:** hecho; probado con Postman. Cubre los 5 endpoints de `/installment-plans`. **Base de datos:** sin cambios. **Contrato:** campos opcionales nuevos `estimatedInstallment` al crear el plan y `exchangeRate` al pagar una cuota; lo demás son aclaraciones de texto. Decisiones en `docs/adr/0013`.
+
+### G17.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Cronograma | `ScheduleGenerator`: sin interés, partes iguales y la última absorbe el resto; con interés, cuota fija con la tasa mensual equivalente. De 1 a 120 cuotas; si alguna quedara en cero o menos, 400 |
+| Cuota aproximada | `estimatedInstallment`: lo que dijo el banco cuando no se conoce la tasa. Solo cambia el estimado; el capital se reparte igual y el interés sale al pagar |
+| Compra | Con `registerPurchase`, un solo egreso en la tarjeta por el total, en la misma transacción que el plan |
+| Pago | Hasta el capital de la cuota, transferencia a la tarjeta; el resto, egreso en «Intereses y comisiones». Los dos salen de la cuenta de origen |
+| Pagar menos | La cuota queda `PAID` con el monto real y la diferencia sigue como deuda de la tarjeta |
+| Dos pagos a la vez | El plan se bloquea (`FOR UPDATE`): el segundo espera y recibe 409 `INSTALLMENT_ALREADY_PAID` |
+| Deshacer | Borrar el movimiento del pago reabre la cuota y borra su egreso de intereses, en la misma transacción |
+| Otra moneda | `exchangeRate` de la petición o el último guardado |
+| Estado del plan | Se deriva de las cuotas; la columna `status` se guarda para el índice |
+
+### G17.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `installments/domain` | `InstallmentPlan`, `Installment`, `PlanDraft`, `ScheduleGenerator`, `InterestType`, `InstallmentStatus`, `PlanStatus` |
+| `installments/application` | `ManageInstallmentPlansUseCase`, `InstallmentPlansQuery`, `PayInstallmentUseCase`, `InstallmentPlanRepository`; `InstallmentPlansService`, `PayInstallmentService`, `InstallmentsLedgerHooks`, `WorkspaceToday` |
+| `installments/adapter` | `InstallmentPlanController` y DTOs, `R2dbcInstallmentPlanRepository` |
+| `ledger.api` | `LedgerFacade.findAccount`, `findExchangeRate`, `expenseCategoryNamed`, `deleteByIdempotencyKey`; `AccountInfo`; `TransactionDeletionParticipant` |
+| `shared`, `bootstrap` | `TransactionRunner.afterCommit` |
+
+### G17.3 Cómo lo usan los pasos 8 y 9 (proyectos y ahorro)
+
+- Para guardar algo propio y su movimiento juntos, envuélvelos en `TransactionRunner.inTransaction`: el evento `TransactionPostedEvent` sale solo al confirmar la transacción de fuera.
+- Si tu módulo guarda el estado de algo pagado con un movimiento, implementa `TransactionDeletionParticipant` para corregirlo cuando se borre.
+
+### G17.4 Verificación
+
+- `./gradlew test` completo: 439 pruebas, con el repositorio, dos pagos simultáneos y `R2dbcTransactionRunner` contra PostgreSQL 17.
+- Colecciones 1 a 7 con `postman/run-postman.sh`.
+- 27 mutaciones de las reglas: todas detectadas.
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
@@ -1751,7 +1789,7 @@ installments(
 Reglas:
 - La compra se registra **una vez** como egreso el día que se hace (con su categoría).
 - Cada cuota es un pago planificado a la tarjeta (`TRANSFER`), no un gasto nuevo.
-- Los montos son **estimados**: al pagar se anota el real. Si el real supera la parte de capital, la diferencia (interés, desgravamen, comisión) se registra como egreso en la categoría "Intereses y comisiones".
+- Los montos son **estimados**: al pagar se anota el real. Si el real supera la parte de capital, la diferencia (interés, desgravamen, comisión) se registra como egreso en la categoría "Intereses y comisiones". A la tarjeta solo llega el capital: su deuda queda en cero al pagar la última cuota, también en un plan con interés.
 - Generación del cronograma: `estimated = principal / n` redondeado a 2 decimales; **la última cuota absorbe el resto** (ej. 3,400 en 6: 566.67 × 5 + 566.65). Con interés, se usa la fórmula de cuota fija.
 - Deuda de tarjeta = compras − pagos. "Dentro de cuotas" = capital pendiente de planes activos. "Consumo del ciclo" = deuda − dentro de cuotas.
 - Las cuotas pendientes alimentan "compromisos próximos" en Reportes.

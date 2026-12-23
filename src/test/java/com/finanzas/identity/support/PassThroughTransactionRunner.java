@@ -10,4 +10,9 @@ public class PassThroughTransactionRunner implements TransactionRunner {
     public <T> Mono<T> inTransaction(Mono<T> action) {
         return action;
     }
+
+    @Override
+    public Mono<Void> afterCommit(Runnable action) {
+        return Mono.fromRunnable(action);
+    }
 }
