@@ -9,6 +9,7 @@ import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.ledger.api.AccountUsageContributor;
+import com.finanzas.ledger.api.CategoryUsageContributor;
 import com.finanzas.ledger.application.port.in.AccountCommand;
 import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.support.FakeBalanceQuery;
@@ -42,6 +43,7 @@ class LedgerScenario {
     final InMemoryCardStatementRepository statements = new InMemoryCardStatementRepository();
     final FakeLedgerUsage usage = new FakeLedgerUsage();
     final List<AccountUsageContributor> contributors = new ArrayList<>();
+    final List<CategoryUsageContributor> categoryContributors = new ArrayList<>();
     final PassThroughTransactionRunner tx = new PassThroughTransactionRunner();
     final InMemoryTransactionRepository transactions = new InMemoryTransactionRepository();
     final InMemoryExchangeRateRepository rates = new InMemoryExchangeRateRepository();
@@ -58,7 +60,8 @@ class LedgerScenario {
     final ManageStatementsService manageStatements = new ManageStatementsService(accounts, statements);
     final SeedDefaultCategoriesService seed = new SeedDefaultCategoriesService(categories, tx, clock);
     final ListCategoriesService listCategories = new ListCategoriesService(categories, seed);
-    final ManageCategoriesService manageCategories = new ManageCategoriesService(categories, usage, tx, clock);
+    final ManageCategoriesService manageCategories = new ManageCategoriesService(categories,
+            new CategoryUsageGuard(usage, categoryContributors), tx, clock);
 
     final LedgerContext context = new LedgerContext(settings, clock);
     final ExchangeRateLookup lookup = new ExchangeRateLookup(rates);
@@ -70,7 +73,7 @@ class LedgerScenario {
     final TransactionQueryService transactionQuery = new TransactionQueryService(transactions);
     final AccountBalancesService balances = new AccountBalancesService(context, balanceQuery, lookup);
     final ExchangeRatesService exchangeRates = new ExchangeRatesService(rates);
-    final LedgerFacadeService facade = new LedgerFacadeService(register);
+    final LedgerFacadeService facade = new LedgerFacadeService(register, assembler);
 
     WorkspaceAccess access(WorkspaceId workspace, WorkspaceRole role) {
         return new WorkspaceAccess(workspace, user, role);

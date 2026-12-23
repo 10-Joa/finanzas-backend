@@ -3,8 +3,11 @@ package com.finanzas.identity.application.service;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.finanzas.identity.api.CardCriterion;
+import com.finanzas.identity.api.WorkspaceAccess;
+import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.identity.api.WorkspaceSettings;
 import com.finanzas.identity.domain.CardAccountingMode;
+import com.finanzas.identity.domain.Role;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.domain.WeekStart;
 import com.finanzas.identity.domain.Workspace;
@@ -42,6 +45,18 @@ class WorkspaceSettingsServiceTest {
 
         assertThat(service.find(ws.id()).block().weekStartsOn()).isEqualTo(DayOfWeek.SUNDAY);
         assertThat(service.find(ws.id()).block().cardCriterion()).isEqualTo(CardCriterion.ON_PURCHASE);
+    }
+
+    @Test
+    void lo_programado_actua_a_nombre_del_dueno_del_espacio() {
+        User ana = s.user("Ana", "ana@correo.com");
+        User beto = s.user("Beto", "beto@correo.com");
+        Workspace ws = s.ownedWorkspace(ana, "Hogar");
+        s.join(ws, beto, Role.EDITOR);
+        WorkspaceAccessService access = new WorkspaceAccessService(s.memberships);
+
+        assertThat(access.ownerOf(ws.id()).block()).isEqualTo(new WorkspaceAccess(ws.id(), ana.id(), WorkspaceRole.OWNER));
+        assertThat(access.ownerOf(new WorkspaceId(UUID.randomUUID())).block()).isNull();
     }
 
     @Test
