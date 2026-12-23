@@ -122,7 +122,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | GET | `/exchange-rates` | Tipos de cambio usados | VIEWER |
 | POST | `/exchange-rates` | Guardar un tipo de cambio | EDITOR |
 
-### Recurring: **Gastos e ingresos recurrentes.** Reglas que generan un movimiento cada mes. Un job diario las ejecuta sin duplicar. *(módulo: recurring)*
+### Recurring: **Gastos e ingresos recurrentes.** Reglas que generan un movimiento cada mes. Un job las ejecuta sin duplicar. *(módulo: recurring)*
 
 | Método | Ruta | Qué hace | Rol mínimo |
 |---|---|---|---|
@@ -324,7 +324,7 @@ Los reportes viven en `reports` como puertos de consulta con SQL directo (secci�
 ## 7. Reglas de negocio (todas las capas)
 
 1. Un movimiento = un registro; las vistas son consultas.
-2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
+2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Una devolución en la tarjeta y un traspaso entre tarjetas no suman en "al pagar". La tabla caso por caso está en `05-PLAN.md`, paso 5. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
 3. La semana empieza según el espacio (`week_starts_on`) y "hoy" se calcula con su zona horaria. Las consultas agrupan con esa zona y ese inicio de semana.
 4. Estados de trabajos de proyecto y de cuotas se derivan; no se escriben a mano.
 5. Proyectos y metas nacen con solo el nombre; cada detalle es opcional y se puede agregar o quitar después.

@@ -23,8 +23,8 @@ Plantilla de mensaje:
 | 2 | Espacios, miembros e invitaciones (identity · Workspaces) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G12 y `docs/adr/0008` |
 | 3 | Cuentas, estados de tarjeta y categorías (ledger A) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G13 y `docs/adr/0009` |
 | 4 | Movimientos, tipos de cambio y saldos (ledger B) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G14 y `docs/adr/0010` |
-| 5 | Reportes del Resumen y la Semana (reports A) | **Entregado; falta que lo pruebes con Postman**. Detalle en `03-BACK.md` G15 y `docs/adr/0011` |
-| 6 | Gastos recurrentes y su job diario | Pendiente |
+| 5 | Reportes del Resumen y la Semana (reports A) | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G15 y `docs/adr/0011` |
+| 6 | Gastos recurrentes y su job diario | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G16 y `docs/adr/0012` |
 | 7 | Compras en cuotas | Pendiente |
 | 8 | Proyectos, áreas, trabajos y pagos | Pendiente |
 | 9 | Metas de ahorro, ficha y aportes | Pendiente |
@@ -33,9 +33,9 @@ Plantilla de mensaje:
 | 12 | Auditoría | Pendiente |
 | 13 | Cierre del backend: endurecimiento y operación | Pendiente |
 
-Endpoints del contrato: **101**; implementados (pasos 1, 1b, 2, 3, 4 y 5): **44**; pendientes: **57**.
+Endpoints del contrato: **101**; implementados (pasos 1 a 6): **48**; pendientes: **53**.
 
-**Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`tools/verificacion/run-postman.sh`) se ejecutan antes de entregar. El paso se marca «Hecho» cuando tú lo confirmas.
+**Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
 **Decisiones vigentes (no se reabren sin motivo):**
 
@@ -49,6 +49,7 @@ Endpoints del contrato: **101**; implementados (pasos 1, 1b, 2, 3, 4 y 5): **44*
 - Trazabilidad: `X-Request-Id` en toda petición, en errores (`requestId`), en todos los logs y en `audit_log.request_id`; errores `application/problem+json` con `code` estable (catálogo de 46 códigos en `02-API.md`).
 - Movimientos: el dinero solo se escribe por ledger (`LedgerFacade`); idempotencia por `Idempotency-Key`; foto del tipo de cambio al registrar; cursor por claves `(fecha, creación, id)`; saldos en una consulta SQL; `TransactionPostedEvent` tras confirmar la transacción (ADR 0010).
 - Reportes: `reports` solo lee, con SQL directo; semanas completas aunque crucen de mes; el criterio de tarjetas se aplica en la consulta (ADR 0011).
+- Recurrentes: cada regla genera un movimiento por mes a través de `LedgerFacade`, con una clave de idempotencia por regla y mes; sin bloqueos; a nombre del dueño del espacio (ADR 0012).
 - Cuentas y categorías: borrar = archivar si hay movimientos; otros módulos impiden borrar una cuenta implementando `AccountUsageContributor`; un nivel de subcategorías; categorías iniciales por evento, arranque y red de seguridad al listar (ADR 0009).
 - Permisos: los endpoints de negocio toman el espacio de `X-Workspace-Id` (filtro que comprueba la membresía y entrega un `WorkspaceAccess` con `@CurrentWorkspace`); los de `/workspaces/{id}/…` lo comprueban en el caso de uso. `RoleGuard`/`WorkspaceRole` están en `identity.api`. `WorkspaceCreatedEvent` se publica después de confirmar la transacción.
 - Base de datos creada con el script manual `db/finanzas-schema.sql`; las migraciones inmutables `V1…V8` están en el repo; Flyway se adopta en el paso 13 con `baseline-version: 8`.
@@ -328,6 +329,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 **Reglas y decisiones:**
 
 - **Criterio de tarjetas**. `ON_PAYMENT` (por defecto): los egresos del reporte son los egresos de cuentas que **no** son tarjeta **más** las transferencias hacia cuentas `CREDIT_CARD`; las compras con tarjeta aparecen en el detalle por día pero **no suman**. `ON_PURCHASE`: suman los egresos incluidas las tarjetas y las transferencias hacia tarjetas **no** suman. En ambos modos las demás transferencias entre cuentas propias no cuentan
+- El detalle de cada caso está en la tabla del final de este paso
 - Solo movimientos `POSTED` y no borrados; usa `amount_base` si existe, si no `amount` (la cuenta ya está en la moneda base)
 - Semana: empieza según `week_starts_on` del espacio (para domingo, `date_trunc('week', date + 1) - 1 día`); el mes se pide como `YYYY-MM`
 - Mensual: ingresos, egresos, neto y `savingsRate = neto / ingresos` (vacío si no hay ingresos), más los promedios del rango; `accountId` limita a una cuenta; `to` no puede ser anterior a `from` (422 `INVALID_RANGE`)
@@ -355,6 +357,25 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 - Con compras con tarjeta, cambiar `cardAccountingMode` en Ajustes cambia los totales del reporte pero no los datos
 - Los totales de la semana coinciden con los de las pantallas Semana y Resumen
 
+**Criterio de tarjetas, caso por caso.** Es la referencia para todos los reportes (los del paso 5 y los del 10). «Al pagar» cuenta el dinero que entra o sale de las cuentas que **no** son tarjeta; «al comprar» cuenta los ingresos y egresos de todas las cuentas y ninguna transferencia.
+
+| Qué pasó | Cómo se registra | Al pagar (`ON_PAYMENT`) | Al comprar (`ON_PURCHASE`) |
+|---|---|---|---|
+| Sueldo que llega al banco | Ingreso en el banco | Ingreso | Ingreso |
+| Compra con efectivo o débito | Egreso en esa cuenta | Egreso | Egreso |
+| Compra con la tarjeta de crédito | Egreso en la tarjeta | No suma; se ve en su día | Egreso, el día de la compra |
+| Interés o comisión que cobra la tarjeta | Egreso en la tarjeta | No suma hasta que lo pagas | Egreso, el día del cargo |
+| Pago de la tarjeta, total o parcial | Transferencia del banco a la tarjeta | Egreso por lo pagado, el día del pago | No suma |
+| Devolución de una compra en la tarjeta | Ingreso en la tarjeta | No suma: baja lo que pagarás después | Ingreso |
+| Traspaso de deuda entre dos tarjetas | Transferencia de tarjeta a tarjeta | No suma: cuenta al pagar la segunda | No suma |
+| Ahorro o traspaso entre cuentas propias | Transferencia | No suma | No suma |
+| Retiro de efectivo con la tarjeta | Transferencia de la tarjeta a otra cuenta | No suma (ver la nota) | No suma |
+| Cualquier pendiente (`PLANNED`) | — | No suma | No suma |
+
+- **Ejemplo.** El 4 de noviembre compras 400 con la tarjeta y el 10 pagas 300. Al pagar, noviembre tiene 300 de egreso y los 100 restantes contarán el mes en que los pagues. Al comprar, noviembre tiene 400 y el pago no suma.
+- **Cambiar de criterio** solo cambia cómo se suman los reportes, también los de meses pasados. No modifica movimientos ni saldos.
+- **Nota, retiro de efectivo con la tarjeta.** Con «al pagar», si retiras 200, los gastas en efectivo y luego pagas la tarjeta, salen 400 de egreso (el gasto y el pago) cuando gastaste 200. Para evitarlo, registra el gasto como compra con la tarjeta, sin pasar por la cuenta Efectivo.
+
 **Commit sugerido:** `feat(reports): reporte semanal y mensual con criterio de tarjetas`
 
 ### Paso 6: Gastos recurrentes y su job diario
@@ -372,21 +393,21 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 | PUT | `/recurring-rules/{ruleId}` | Editar | EDITOR |
 | DELETE | `/recurring-rules/{ruleId}` | Borrar | EDITOR |
 
-**Códigos de error de negocio de este paso:** `VALIDATION_ERROR`.
+**Códigos de error de negocio de este paso:** `VALIDATION_ERROR`, `AMOUNT_MUST_BE_POSITIVE`, `CATEGORY_KIND_MISMATCH`; y `ACCOUNT_IN_USE` al borrar la cuenta.
 
 **Reglas y decisiones:**
 
 - `dayOfMonth` de 1 a 31; si el mes es más corto se usa el último día; `endDate` no antes de `startDate`
 - `isEstimated=true`: el movimiento nace `PLANNED` y se confirma con el monto real
 - `nextRun` lo calcula el servidor (`NextRunCalculator`, dominio puro)
-- **Job diario** en `adapter/in/job` (`@Scheduled`): para cada regla activa con `next_run <= hoy` (hoy según la zona de **cada espacio**) crea el movimiento con la clave de idempotencia `rule:{id}:{yyyy-MM}` y avanza `next_run`. Si el servidor estuvo apagado, **se pone al día** los meses pendientes
-- Con varias instancias: toma las reglas con `FOR UPDATE SKIP LOCKED` o un bloqueo asesor de PostgreSQL para que solo una las procese
+- **Job diario** en `adapter/in/job` (`@Scheduled`): para cada regla activa con `next_run <= hoy` (hoy según la zona de **cada espacio**) (se revisa cada minuto, configurable) crea el movimiento con la clave de idempotencia `rule:{id}:{yyyy-MM}` y avanza `next_run`. Si el servidor estuvo apagado, **se pone al día** los meses pendientes
+- Con varias instancias no hace falta bloquear: la clave de idempotencia impide duplicar y el avance de `next_run` solo se guarda si nadie lo movió (ADR 0012)
 - Editar una regla afecta solo a los movimientos futuros; borrarla no borra los ya generados; implementa `AccountUsageContributor` (una cuenta con reglas activas no se puede borrar)
 
 **Piezas a crear:**
 
 - Dominio: `RecurringRule`, `NextRunCalculator`
-- Puertos: `CreateRecurringRuleUseCase`, `GenerateDueTransactionsUseCase`, `RecurringRuleRepository`
+- Puertos: `ManageRecurringRulesUseCase`, `ListRecurringRulesQuery`, `GenerateDueTransactionsUseCase`, `RecurringRuleRepository`
 - Adaptadores: `RecurringRuleController`, `RecurringTransactionsJob`, repositorio R2DBC
 
 **Trampas a evitar:**
@@ -796,5 +817,5 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 
 1. Revisar los cambios (`git status`, `git diff`), `./gradlew test`, `./gradlew bootRun` y la colección de Postman.
 2. Revisar los commits sugeridos, subir la rama y hacer el merge a `main`.
-3. Anotar en este documento (sección 2) el paso como hecho y cualquier decisión nueva, y actualizar `03-BACK.md`.
+3. El estado «Hecho» (sección 2), las decisiones nuevas y `03-BACK.md` ya vienen actualizados en la entrega: solo hay que subirlos.
 4. Pedir el siguiente paso en un mensaje nuevo con la plantilla de la sección 1.

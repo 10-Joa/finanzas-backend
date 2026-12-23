@@ -440,7 +440,8 @@ src/main/java/com/finanzas/
 │   ├── application/                          
 │   │   ├── port/                             
 │   │   │   ├── in/                             Casos de uso (interfaces)
-│   │   │   │   ├── CreateRecurringRuleUseCase.java
+│   │   │   │   ├── ManageRecurringRulesUseCase.java
+│   │   │   │   ├── ListRecurringRulesQuery.java
 │   │   │   │   └── GenerateDueTransactionsUseCase.java
 │   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
 │   │   │       └── RecurringRuleRepository.java
@@ -1298,8 +1299,8 @@ RoleGuard.require(access, WorkspaceRole.EDITOR);  // 403 ROLE_INSUFFICIENT si es
 ```java
 // en recurring, installments o savings: decir que una cuenta les sirve (ledger la consulta antes de borrar o archivar)
 @Component
-class RecurringAccountUsage implements AccountUsageContributor {
-    public Mono<Boolean> isAccountInUse(WorkspaceId ws, UUID accountId) { return rules.existsActiveWithAccount(ws, accountId); }
+class RecurringUsage implements AccountUsageContributor {
+    public Mono<Boolean> isAccountInUse(WorkspaceId ws, UUID accountId) { return rules.existsRunningWithAccount(ws, accountId); }
 }
 ```
 
@@ -1308,7 +1309,7 @@ class RecurringAccountUsage implements AccountUsageContributor {
 - **Sin forma de reactivar** una cuenta o categoría archivada: `AccountInput` y `CategoryInput` no llevan `archived`. Si hace falta, se añade un campo opcional (cambio de contrato aditivo).
 - **Pruebas de repositorio con Testcontainers**: el plan las ubica en este paso, pero no se añadieron porque no pude resolver ni ejecutar las dependencias en mi entorno y un error de coordenadas rompería el `./gradlew test` de todo el proyecto. Propuesta: añadirlas al inicio del paso 4 (donde las consultas de saldos y el cursor son lo más delicado), tras confirmar en tu máquina qué artefactos gestiona el BOM de Spring Boot.
 - **Siembra y tabla `workspaces`**: `findWorkspacesWithoutCategories` lee solo el `id` de `workspaces` (módulo identity) para rellenar los espacios anteriores a este módulo. Es una lectura mínima y deliberada.
-- **Usos de una categoría**: hoy solo cuentan los movimientos. Presupuestos, recurrentes y proyectos que la referencien se suman en sus pasos.
+- **Usos de una categoría**: cuentan los movimientos y las reglas recurrentes (desde el paso 6, con `CategoryUsageContributor`). Presupuestos y proyectos se suman en sus pasos.
 - **Categorías iniciales por nombre**: «Proyectos» e «Intereses y comisiones» las usarán los pasos 7 y 8; si se renombran, esos pasos deberán buscarla o crearla.
 
 ## G14. Paso 4 implementado: movimientos, tipos de cambio y saldos (ledger B)
@@ -1359,7 +1360,7 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 
 ### G14.4 Verificación y límites conocidos
 
-- **SQL validado contra PostgreSQL real** (`tools/verificacion/sql-check.sh`): inserción, lectura con la moneda de la cuenta, huella en `metadata`, índice único de idempotencia por espacio, clave foránea de proyecto (nombre del constraint), actualización, borrado lógico, cursor sin repetir ni saltar (con empates de fecha y creación), filtros, saldos con transferencias entre monedas y tarjeta, y tipos de cambio (desempate manual/API). **No cubre** el binding de R2DBC ni el mapeo de filas: eso lo prueba el Postman (`finanzas-paso4`, 99 requests).
+- **SQL validado contra PostgreSQL real** (con un script ya retirado; desde el paso 5 se usa Testcontainers): inserción, lectura con la moneda de la cuenta, huella en `metadata`, índice único de idempotencia por espacio, clave foránea de proyecto (nombre del constraint), actualización, borrado lógico, cursor sin repetir ni saltar (con empates de fecha y creación), filtros, saldos con transferencias entre monedas y tarjeta, y tipos de cambio (desempate manual/API). **No cubre** el binding de R2DBC ni el mapeo de filas: eso lo prueba el Postman (`finanzas-paso4`, 99 requests).
 - **Testcontainers:** disponible desde el paso 5 (`PostgresDatabase`); los repositorios de este paso aún no tienen pruebas propias (ver `docs/06-CONTINUAR.md`).
 - **`EventMetadata` y la propagación al MDC** no se pudieron ejecutar fuera de Spring (necesitan logback y `context-propagation`); las cubre la prueba `EventMetadataTest` en tu entorno.
 - **Tipo de cambio escrito en un movimiento no se guarda** como el del día (decisión abierta, ver ADR 0010).
@@ -1371,7 +1372,7 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 
 ## G15. Paso 5 implementado: reportes del Resumen y la Semana (reports A)
 
-**Estado:** entregado; falta que lo pruebes con Postman. Cubre `GET /reports/weekly` y `GET /reports/monthly`. **Contrato:** solo aclaraciones de texto; ningún endpoint ni campo nuevo. Decisiones en `docs/adr/0011`.
+**Estado:** hecho; probado con Postman. Cubre `GET /reports/weekly` y `GET /reports/monthly`. **Contrato:** solo aclaraciones de texto; ningún endpoint ni campo nuevo. Decisiones en `docs/adr/0011`.
 
 ### G15.1 Cómo funciona
 
@@ -1381,6 +1382,7 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 | Qué suma | `POSTED` no borrados, en la moneda base (`amount_base`, o `amount` si la cuenta ya está en ella). Las cuentas archivadas o borradas siguen contando en el pasado |
 | Al pagar (`ON_PAYMENT`) | Dinero que entra o sale de cuentas que no son tarjeta, más el pago de la tarjeta. No suman las compras, las devoluciones en la tarjeta ni los traspasos entre tarjetas |
 | Al comprar (`ON_PURCHASE`) | Ingresos y egresos de todas las cuentas; ninguna transferencia |
+| Detalle de casos | Tabla de compras, pagos, devoluciones, intereses y retiros en `05-PLAN.md`, paso 5 |
 | Semanal | Semanas completas que tocan el mes, según `weekStartsOn`; todos los días, también vacíos; los `PLANNED` se ven pero no suman |
 | Mensual | Una fila por mes del rango; `savingsRate` con 4 decimales, ausente sin ingresos; promedios redondeados a la moneda base. Sin fechas: 6 meses hasta hoy; máximo 120 meses |
 | `accountId` | Origen o destino: con una tarjeta en `ON_PAYMENT` muestra lo pagado; en `ON_PURCHASE`, lo comprado |
@@ -1401,8 +1403,49 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 - `./gradlew test` completo, con `R2dbcReportQueryTest` contra PostgreSQL 17 (Testcontainers, necesita Docker).
 - 12 mutaciones de las reglas (criterio, moneda base, estado, borrado, espacio, cuenta, límites de semana y mes, zona horaria): todas detectadas.
 - `EXPLAIN` con 200 000 movimientos: usa los índices de `transactions`.
-- Colección `finanzas-paso5` ejecutada con `tools/verificacion/run-postman.sh`.
+- Colección `finanzas-paso5` ejecutada con `postman/run-postman.sh`.
 - **Corrección del paso 3:** `GET /categories` devolvía los ingresos primero; ahora salen los egresos y después los ingresos, en su orden de creación, como estaba documentado. Lo cubre `R2dbcCategoryRepositoryTest`.
+
+## G16. Paso 6 implementado: gastos recurrentes y su job
+
+**Estado:** hecho; probado con Postman. Cubre los 4 endpoints de `/recurring-rules` y la tarea que genera los movimientos. **Base de datos:** sin cambios. **Contrato:** solo aclaraciones de texto. Decisiones en `docs/adr/0012`.
+
+### G16.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Fecha que toca | `NextRunCalculator`: el día pedido o el último del mes si es más corto; después de febrero vuelve al 31 |
+| Regla nueva | Empieza como pronto en el mes en curso; no genera meses pasados aunque `startDate` sea antigua. Si el día ya pasó este mes, genera el de este mes |
+| Job | Cada minuto (`app.recurring.job-interval`, `RECURRING_JOB_INTERVAL`); se apaga con `RECURRING_JOB_ENABLED=false`. «Hoy» es el de cada espacio. Cada ejecución lleva su `requestId` |
+| No duplicar | Clave `rule:{id}:{yyyy-MM}` en `Idempotency-Key` del movimiento; el avance de `next_run` se guarda solo si nadie lo movió |
+| Atrasos | Si el servidor estuvo apagado, genera un movimiento por cada mes pendiente, con su fecha |
+| Fallos | Una regla que falla (por ejemplo, falta el tipo de cambio) no detiene a las demás, queda pendiente y se reintenta; el aviso sale en el log una vez por motivo |
+| Editar | Solo afecta a lo que falta generar. Al reactivar sigue desde el mes en curso, o desde el siguiente si este ya se generó |
+| Autor | La persona dueña del espacio: la tabla no guarda quién creó la regla |
+| Cuenta en uso | Con una regla que aún genera, borrar la cuenta responde 409 `ACCOUNT_IN_USE`. En pausa o terminada no lo impide |
+| Categoría en uso | Con cualquier regla, borrarla la **archiva** y no se le puede cambiar el tipo; la regla sigue generando con ella |
+
+### G16.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `recurring/domain` | `RecurringRule`, `RuleDraft`, `RuleType`, `NextRunCalculator` |
+| `recurring/application` | `ManageRecurringRulesUseCase`, `ListRecurringRulesQuery`, `GenerateDueTransactionsUseCase`, `RecurringRuleRepository`; `RecurringRulesService`, `GenerateDueTransactionsService`, `RecurringUsage` |
+| `recurring/adapter` | `RecurringRuleController` y DTOs, `RecurringTransactionsJob`, `R2dbcRecurringRuleRepository` |
+| `ledger.api` | `LedgerFacade.registerScheduled` (acepta una categoría archivada después) y `checkReferences`; `CategoryUsageContributor` |
+| `identity.api` | `WorkspaceOwnerAccess` (solo para tareas sin petición) |
+| `shared`, `bootstrap` | `EventMetadata.write`, `SchedulingConfig` |
+
+### G16.3 Cómo lo usa el paso 7 (cuotas)
+
+Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear el plan, registra con `registerScheduled` e implementa `AccountUsageContributor` y, si guarda categorías, `CategoryUsageContributor`.
+
+### G16.4 Verificación
+
+- `./gradlew test` completo: 403 pruebas, con `R2dbcRecurringRuleRepositoryTest` contra PostgreSQL 17.
+- Colecciones 1 a 6 con `postman/run-postman.sh`; la 6 también con el intervalo por defecto del job (1 minuto).
+- 21 mutaciones de las reglas (fin de mes, inicio, fin, zona horaria, estimada, idempotencia, avance, pausa, espacio, uso de cuentas y categorías): todas detectadas.
+- **No verificado:** dos instancias del API a la vez contra la misma base. Se probó con repositorios en memoria y con el `UPDATE` condicionado en PostgreSQL.
 
 # PARTE II · Referencia
 
@@ -1593,7 +1636,7 @@ Aislamiento de datos:
 ## 5. Reglas de dominio
 
 1. Un movimiento = un registro; las vistas son consultas.
-2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
+2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Una devolución en la tarjeta y un traspaso entre tarjetas no suman en "al pagar". La tabla caso por caso está en `05-PLAN.md`, paso 5. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
 3. La semana empieza según el espacio (`week_starts_on`) y "hoy" se calcula con su zona horaria. Las consultas agrupan con esa zona y ese inicio de semana.
 4. Estados de trabajos de proyecto y de cuotas se derivan; no se escriben a mano.
 5. Proyectos y metas nacen con solo el nombre; cada detalle es opcional y se puede agregar o quitar después.

@@ -22,6 +22,14 @@ docker exec finanzas-postgres psql -U finanzas -d finanzas -v ON_ERROR_STOP=1 -f
 ./gradlew test
 ```
 
+Para probar los correos (invitaciones y recuperación de contraseña) sin enviarlos de verdad, usa Mailpit y arranca el API con `MAIL_ENABLED=true`; los mensajes se ven en http://localhost:8025:
+
+```bash
+docker run -d --name finanzas-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+
+Las colecciones de Postman están en `postman/`. `bash postman/run-postman.sh 6` ejecuta la del paso 6 contra una base temporal.
+
 | Qué | URL |
 |---|---|
 | Swagger UI (contrato completo) | http://localhost:8080/swagger-ui.html |

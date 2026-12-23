@@ -170,7 +170,7 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 ## 8. Reglas de negocio (todas las capas)
 
 1. Un movimiento = un registro; las vistas son consultas.
-2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
+2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Una devolución en la tarjeta y un traspaso entre tarjetas no suman en "al pagar". La tabla caso por caso está en `05-PLAN.md`, paso 5. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
 3. La semana empieza según el espacio (`week_starts_on`) y "hoy" se calcula con su zona horaria. Las consultas agrupan con esa zona y ese inicio de semana.
 4. Estados de trabajos de proyecto y de cuotas se derivan; no se escriben a mano.
 5. Proyectos y metas nacen con solo el nombre; cada detalle es opcional y se puede agregar o quitar después.
@@ -219,3 +219,14 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - El «Gasto diario promedio» se calcula en la pantalla: egresos de la semana ÷ 7.
 - `savingsRate` (0.136 = 13.6 %) no viene en un mes sin ingresos: muestra «—».
 - Totales y promedios están en la moneda base del espacio; `amount` de cada movimiento, en la de su cuenta.
+
+### Notas del paso 6 (gastos recurrentes)
+
+- `nextRun` falta si la regla está en pausa o ya terminó: muestra «En pausa» (`active: false`) o «Terminada».
+- `PUT` reemplaza la regla: envía todos los campos. Si no mandas `isEstimated` o `active`, se conservan; si no mandas `endDate`, la regla deja de tener fin.
+- Al crear una regla que ya tocaba este mes (o que toca hoy), su movimiento aparece en menos de un minuto, no en la respuesta: refresca la lista de movimientos.
+- Una regla nueva nunca genera meses anteriores al actual, aunque `startDate` sea antigua. Si la persona quiere registrar el pasado, que lo haga a mano.
+- Una regla estimada genera un pendiente: «Marcar como pagado» usa el flujo del paso 4 (editar el monto con `PUT` si cambió y luego `confirm`).
+- Al pausar, los meses de la pausa no se recuperan. Editar o borrar una regla no toca los movimientos ya generados.
+- Borrar una cuenta que usa una regla activa responde 409 `ACCOUNT_IN_USE`: ofrece ir a la regla para cambiarla, pausarla o borrarla.
+- El movimiento lleva el nombre de la regla en `note`, y como autor (`createdBy`) a la persona dueña del espacio.
