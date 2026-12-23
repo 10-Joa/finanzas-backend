@@ -13,6 +13,11 @@ public final class Uploads {
     private Uploads() {
     }
 
+    /** El archivo ya recibido (en disco si es grande), sin cargarlo en memoria; si es demasiado grande, falla con {@code tooLarge}. */
+    public static Mono<FilePart> received(Mono<FilePart> file, Supplier<? extends RuntimeException> tooLarge) {
+        return file.onErrorMap(Uploads::exceedsLimit, error -> tooLarge.get());
+    }
+
     /** El contenido entero; si pasa de {@code maxBytes}, falla con {@code tooLarge}. Vacío si no se envió el archivo. */
     public static Mono<byte[]> read(Mono<FilePart> file, int maxBytes, Supplier<? extends RuntimeException> tooLarge) {
         return file.flatMap(part -> DataBufferUtils.join(part.content(), maxBytes)).map(buffer -> {

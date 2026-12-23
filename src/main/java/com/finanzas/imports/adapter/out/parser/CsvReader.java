@@ -19,6 +19,8 @@ import org.apache.commons.csv.CSVRecord;
 /** CSV en UTF-8 (con o sin BOM) o Windows-1252, separado por coma, punto y coma, tabulador o barra. */
 final class CsvReader {
 
+    /** Cada celda ocupa memoria aunque esté vacía: las mismas que admite un Excel (100 columnas por fila). */
+    static final int MAX_CELLS = SourceTable.MAX_ROWS * 100;
     private static final char[] SEPARATORS = {',', ';', '\t', '|'};
 
     private CsvReader() {
@@ -32,7 +34,11 @@ final class CsvReader {
         if (text.chars().anyMatch(c -> c < ' ' && c != '\t' && c != '\n' && c != '\r')) {
             throw SourceTable.notAllowed("El archivo debe ser CSV o Excel (.xlsx)");
         }
-        CSVFormat format = CSVFormat.DEFAULT.builder().setDelimiter(separator(text)).setIgnoreEmptyLines(true).setTrailingData(true)
+        char separator = separator(text);
+        if (count(text, separator) > MAX_CELLS) {
+            throw SourceTable.tooLarge();   // antes de leerlo: el lector crea una fila entera de golpe
+        }
+        CSVFormat format = CSVFormat.DEFAULT.builder().setDelimiter(separator).setIgnoreEmptyLines(true).setTrailingData(true)
                 .setLenientEof(true).get();
         List<List<String>> rows = new ArrayList<>();
         try (CSVParser parser = CSVParser.parse(new StringReader(text), format)) {

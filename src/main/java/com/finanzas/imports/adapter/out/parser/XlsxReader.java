@@ -26,7 +26,7 @@ import javax.xml.stream.XMLStreamReader;
 final class XlsxReader {
 
     /** Lo que puede ocupar descomprimido todo el archivo, sumando lo que lleva dentro. */
-    static final long MAX_UNZIPPED = 50L * 1024 * 1024;
+    static final long MAX_UNZIPPED = 25L * 1024 * 1024;
     private static final int MAX_SHARED_TEXTS = 300_000;
     private static final int MAX_SHARED_CHARS = 10_000_000;
     private static final int MAX_DIGITS = 40;
