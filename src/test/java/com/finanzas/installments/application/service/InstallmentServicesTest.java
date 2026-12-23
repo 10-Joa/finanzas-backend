@@ -197,6 +197,17 @@ class InstallmentServicesTest {
     }
 
     @Test
+    void desde_otra_moneda_el_interes_usa_el_tipo_de_cambio_de_la_transferencia() {
+        UUID usd = ledger.account("USD", false, false);
+        InstallmentPlan plan = service.create(as(WorkspaceRole.EDITOR), command(card, "300", 3, null, false, null)).block();
+        ledger.baseRate = new BigDecimal("4.00");
+        pay(plan, 1, usd, "120", "0.25");
+        assertThat(movement(1).type()).isEqualTo("EXPENSE");
+        assertThat(movement(1).amount()).isEqualByComparingTo("5");
+        assertThat(movement(1).exchangeRate()).isEqualByComparingTo("4.00");
+    }
+
+    @Test
     void borrar_el_movimiento_del_pago_reabre_la_cuota_y_quita_su_interes() {
         InstallmentPlan plan = create("100", 1, null);
         UUID payment = pay(plan, 1, bank, "103", null).paymentTransactionId();

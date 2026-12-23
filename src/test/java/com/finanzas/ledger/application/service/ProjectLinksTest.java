@@ -58,7 +58,7 @@ class ProjectLinksTest {
         List<RegisteredTransaction> planned = s.facade.plannedExpensesOfProject(s.viewer(), project).collectList().block();
         assertThat(planned).extracting(RegisteredTransaction::date).containsExactly(today.plusDays(5), today.plusDays(20));
         assertThat(planned.get(0)).isEqualTo(new RegisteredTransaction(next.id(), "EXPENSE", "PLANNED", today.plusDays(5),
-                next.amount().amount(), "PEN", null, null, f.cash.id(), f.food.id(), "nota", project, item, next.createdBy().value(),
+                next.amount().amount(), "PEN", null, null, f.cash.id(), null, null, f.food.id(), "nota", project, item, next.createdBy().value(),
                 next.createdAt(), 0));
     }
 }

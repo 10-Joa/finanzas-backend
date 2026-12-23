@@ -3,6 +3,7 @@ package com.finanzas.ledger.application.service;
 import com.finanzas.identity.api.RoleGuard;
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceRole;
+import com.finanzas.ledger.api.TransactionUpdateParticipant;
 import com.finanzas.ledger.application.port.in.TransactionCommand;
 import com.finanzas.ledger.application.port.in.UpdateTransactionUseCase;
 import com.finanzas.ledger.application.port.out.TransactionRepository;
@@ -12,11 +13,13 @@ import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Service
@@ -29,17 +32,19 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
     private final ProjectLinks projectLinks;
     private final TransactionRepository transactions;
     private final TransactionRunner txRunner;
+    private final List<TransactionUpdateParticipant> participants;
     private final DomainEventPublisher events;
     private final Clock clock;
 
     UpdateTransactionService(LedgerContext context, TransactionAssembler assembler, ProjectLinks projectLinks,
                              TransactionRepository transactions, TransactionRunner txRunner,
-                             DomainEventPublisher events, Clock clock) {
+                             List<TransactionUpdateParticipant> participants, DomainEventPublisher events, Clock clock) {
         this.context = context;
         this.assembler = assembler;
         this.projectLinks = projectLinks;
         this.transactions = transactions;
         this.txRunner = txRunner;
+        this.participants = participants;
         this.events = events;
         this.clock = clock;
     }
@@ -59,6 +64,8 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
                                     .flatMap(current -> assembler.draft(access, command, TransactionAssembler.Keep.of(current), ctx).flatMap(draft -> {
                                         Transaction revised = current.revise(draft, ctx.today(), ctx.base());
                                         return projectLinks.check(revised).then(Mono.defer(() -> transactions.update(revised)))
+                                                .then(Flux.fromIterable(participants).concatMap(p -> p.onTransactionUpdated(access,
+                                                        LedgerFacadeService.toRegistered(revised))).then())
                                                 .thenReturn(new Change(current, revised));
                                     }))))
                     .onErrorMap(DataIntegrityViolationException.class, TransactionConstraints::translate)

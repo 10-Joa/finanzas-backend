@@ -27,13 +27,14 @@ Plantilla de mensaje:
 | 6 | Gastos recurrentes y su job diario | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G16 y `docs/adr/0012` |
 | 7 | Compras en cuotas | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G17 y `docs/adr/0013` |
 | 8 | Proyectos, áreas, trabajos y pagos | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G18 y `docs/adr/0014` |
-| 9 | Metas de ahorro, ficha y aportes | Pendiente |
+| 9A | Metas de ahorro: ficha, lugares, rubros, aportes y resumen | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G19 y `docs/adr/0015` |
+| 9B | Metas de ahorro: avance, simulador, opciones por plazo y foto | Pendiente |
 | 10 | Reportes completos y exportación (reports B) | Pendiente |
 | 11 | Presupuestos e importación CSV | Pendiente |
 | 12 | Auditoría | Pendiente |
 | 13 | Cierre del backend: endurecimiento y operación | Pendiente |
 
-Endpoints del contrato: **101**; implementados (pasos 1 a 8): **67**; pendientes: **34**.
+Endpoints del contrato: **101**; implementados (pasos 1 a 9A): **84**; pendientes: **17**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -52,6 +53,7 @@ Endpoints del contrato: **101**; implementados (pasos 1 a 8): **67**; pendientes
 - Recurrentes: cada regla genera un movimiento por mes a través de `LedgerFacade`, con una clave de idempotencia por regla y mes; sin bloqueos; a nombre del dueño del espacio (ADR 0012).
 - Cuotas: a la tarjeta va el capital y el interés es un egreso aparte; la cuota y sus movimientos se guardan juntos; borrar el pago reabre la cuota (ADR 0013).
 - Proyectos: el pago es el movimiento; `ledger` pregunta a `projects` antes de vincular (ADR 0014).
+- Metas: el aporte se guarda aparte y, si es real, sigue a su transferencia cuando se corrige o se borra (ADR 0015).
 - Cuentas y categorías: borrar = archivar si hay movimientos; otros módulos impiden borrar una cuenta implementando `AccountUsageContributor`; un nivel de subcategorías; categorías iniciales por evento, arranque y red de seguridad al listar (ADR 0009).
 - Permisos: los endpoints de negocio toman el espacio de `X-Workspace-Id` (filtro que comprueba la membresía y entrega un `WorkspaceAccess` con `@CurrentWorkspace`); los de `/workspaces/{id}/…` lo comprueban en el caso de uso. `RoleGuard`/`WorkspaceRole` están en `identity.api`. `WorkspaceCreatedEvent` se publica después de confirmar la transacción.
 - Base de datos creada con el script manual `db/finanzas-schema.sql`; las migraciones inmutables `V1…V8` están en el repo; Flyway se adopta en el paso 13 con `baseline-version: 8`.
@@ -547,6 +549,8 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ### Paso 9: Metas de ahorro, ficha y aportes
 
+**Dividido en dos entregas.** 9A (**hecho**): metas, ficha, lugares, rubros, aportes y `GET /savings/summary` (17 endpoints). 9B (**pendiente**): `cover`, `progress`, `projection` y `term-options` (4 endpoints), más uno nuevo para ver la foto.
+
 **Depende de:** Paso 4.  **Tablas:** `savings_goals`, `goal_places`, `goal_items`, `savings_contributions`, `assets`; escritura en `transactions` vía `LedgerFacade`.
 
 **Objetivo.** Metas con detalle opcional (ficha, lugares, rubros), aportes (con o sin movimiento real) y las proyecciones del simulador.
@@ -582,8 +586,9 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 **Reglas y decisiones:**
 
 - Solo el nombre es obligatorio; estado `IDEA`; moneda por defecto la base del espacio
-- Con rubros, `targetAmount` **se calcula** como su suma
-- Aporte: solo seguimiento (solo `amount`) o transferencia real (`fromAccountId` + `toAccountId`, que crea una `TRANSFER` y guarda su `transactionId`); monto negativo = retiro; acepta `Idempotency-Key`
+- Con rubros, `targetAmount` **se calcula** como su suma; mientras sumen 0 vale el monto manual, que se conserva
+- Aporte: solo seguimiento (solo `amount`) o transferencia real de `fromAccountId` a `toAccountId`, que crea una `TRANSFER` y guarda su `transactionId`; monto negativo = retiro (la cuenta de ahorro es la de origen) y no puede pasar de lo ahorrado; acepta `Idempotency-Key`; con cuentas de distinta moneda usa `exchangeRate` o el último guardado
+- Corregir o borrar esa transferencia desde `/transactions` corrige o borra el aporte
 - `saved` = suma de aportes; `progressPct = saved / target × 100` (vacío sin monto)
 - `averageMonthly` = promedio de los últimos 6 meses (los meses sin aporte cuentan 0); `monthsToGoal` y `estimatedDate` usan `plannedMonthly` o, si no hay, el promedio
 - Proyección: `meses = ⌈falta / aporte⌉`; con `expectedReturnRate` r, interés compuesto mensual `i = (1+r)^(1/12) − 1` y `n = ln(1 + falta·i/aporte) / ln(1+i)`; `requiredMonthly` si hay fecha objetivo

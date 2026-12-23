@@ -115,9 +115,10 @@ class LedgerFacadeService implements LedgerFacade {
                 t.toAmount(), t.exchangeRate(), t.categoryId(), t.note(), t.projectId(), t.projectItemId());
     }
 
-    private static RegisteredTransaction toRegistered(Transaction t) {
+    static RegisteredTransaction toRegistered(Transaction t) {
         return new RegisteredTransaction(t.id(), t.type().name(), t.status().name(), t.date(), t.amount().amount(),
-                t.amount().currency().getCurrencyCode(), t.exchangeRate(), t.amountBase(), t.accountId(), t.categoryId(), t.note(),
-                t.projectId(), t.projectItemId(), t.createdBy().value(), t.createdAt(), t.version());
+                t.amount().currency().getCurrencyCode(), t.exchangeRate(), t.amountBase(), t.accountId(), t.toAccountId(),
+                t.toAmount() == null ? null : t.toAmount().amount(), t.categoryId(), t.note(), t.projectId(),
+                t.projectItemId(), t.createdBy().value(), t.createdAt(), t.version());
     }
 }

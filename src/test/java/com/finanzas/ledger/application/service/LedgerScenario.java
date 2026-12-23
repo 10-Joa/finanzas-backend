@@ -12,6 +12,7 @@ import com.finanzas.ledger.api.AccountUsageContributor;
 import com.finanzas.ledger.api.CategoryUsageContributor;
 import com.finanzas.ledger.api.ProjectLinkValidator;
 import com.finanzas.ledger.api.TransactionDeletionParticipant;
+import com.finanzas.ledger.api.TransactionUpdateParticipant;
 import com.finanzas.ledger.application.port.in.AccountCommand;
 import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.support.FakeBalanceQuery;
@@ -45,6 +46,7 @@ class LedgerScenario {
     final InMemoryCardStatementRepository statements = new InMemoryCardStatementRepository();
     final FakeLedgerUsage usage = new FakeLedgerUsage();
     final List<AccountUsageContributor> contributors = new ArrayList<>();
+    final List<TransactionUpdateParticipant> updateParticipants = new ArrayList<>();
     final List<TransactionDeletionParticipant> deletionParticipants = new ArrayList<>();
     final List<CategoryUsageContributor> categoryContributors = new ArrayList<>();
     final PassThroughTransactionRunner tx = new PassThroughTransactionRunner();
@@ -72,7 +74,7 @@ class LedgerScenario {
     final List<ProjectLinkValidator> projectLinkValidators = new ArrayList<>();
     final ProjectLinks projectLinks = new ProjectLinks(projectLinkValidators);
     final RegisterTransactionService register = new RegisterTransactionService(context, assembler, projectLinks, transactions, tx, events, clock);
-    final UpdateTransactionService update = new UpdateTransactionService(context, assembler, projectLinks, transactions, tx, events, clock);
+    final UpdateTransactionService update = new UpdateTransactionService(context, assembler, projectLinks, transactions, tx, updateParticipants, events, clock);
     final DeleteTransactionService delete = new DeleteTransactionService(transactions, tx, deletionParticipants, clock);
     final ConfirmTransactionService confirm = new ConfirmTransactionService(context, transactions, tx, events, clock);
     final TransactionQueryService transactionQuery = new TransactionQueryService(transactions);

@@ -34,7 +34,7 @@ public class FakeProjectLedger implements LedgerFacade, ProjectPaymentsQueryPort
                 throw new BusinessRuleException("AMOUNT_MUST_BE_POSITIVE", "El monto debe ser mayor que cero");
             }
             RegisteredTransaction saved = new RegisteredTransaction(UUID.randomUUID(), t.type(), t.status() == null ? "POSTED" : t.status(),
-                    t.date(), t.amount(), "PEN", null, null, t.accountId(), t.categoryId(), t.note(), t.projectId(),
+                    t.date(), t.amount(), "PEN", null, null, t.accountId(), t.toAccountId(), t.toAmount(), t.categoryId(), t.note(), t.projectId(),
                     t.projectItemId(), access.userId().value(), Instant.EPOCH, 0);
             movements.add(saved);
             keys.add(key);

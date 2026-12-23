@@ -14,6 +14,7 @@ import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Currency;
 import java.util.Optional;
@@ -28,6 +29,8 @@ import reactor.core.publisher.Mono;
  */
 @Component
 class TransactionAssembler {
+
+    private static final int IMPLIED_RATE_SCALE = 8;
 
     private final AccountRepository accounts;
     private final CategoryRepository categories;
@@ -64,7 +67,8 @@ class TransactionAssembler {
             return loadAccount(workspaceId, c.accountId(), "accountId", keep.accountId()).flatMap(account ->
                     loadOptionalAccount(workspaceId, c.toAccountId(), keep.toAccountId()).flatMap(toAccount ->
                             loadOptionalCategory(workspaceId, c.categoryId(), keep.categoryId()).flatMap(category ->
-                                    rateFor(workspaceId, account, ctx.base(), c.exchangeRate(), c.date()).map(rate ->
+                                    rateFor(workspaceId, account, ctx.base(), c.exchangeRate(), c.date())
+                                            .map(rate -> rate.or(() -> impliedRate(c, toAccount, ctx.base()))).map(rate ->
                                             new TransactionDraft(type, status, c.date(), c.amount(), account,
                                                     toAccount.orElse(null), c.toAmount(), rate.orElse(null),
                                                     category.orElse(null), c.note(), c.projectId(), c.projectItemId())))));
@@ -115,6 +119,13 @@ class TransactionAssembler {
                         ? Mono.<Category>error(new ValidationException("categoryId", "La categoría está archivada"))
                         : Mono.just(category))
                 .map(Optional::of);
+    }
+
+    /** Una transferencia de otra moneda a la base ya dice su tipo de cambio: lo que entra ÷ lo que sale. */
+    private static Optional<BigDecimal> impliedRate(TransactionCommand c, Optional<Account> toAccount, Currency base) {
+        boolean known = toAccount.isPresent() && toAccount.get().currency().equals(base)
+                && c.amount() != null && c.amount().signum() > 0 && c.toAmount() != null && c.toAmount().signum() > 0;
+        return known ? Optional.of(c.toAmount().divide(c.amount(), IMPLIED_RATE_SCALE, RoundingMode.HALF_UP)) : Optional.empty();
     }
 
     /**
