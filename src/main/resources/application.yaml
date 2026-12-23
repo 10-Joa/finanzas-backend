@@ -16,6 +16,10 @@ spring:
     properties:
       mail.smtp.auth: ${MAIL_AUTH:false}
       mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+  webflux:
+    multipart:
+      max-disk-usage-per-part: 5MB        # tope de cada archivo subido (fotos de metas)
+      max-parts: 5
   reactor:
     context-propagation: auto             # propaga el X-Request-Id (MDC) entre hilos de WebFlux
 

@@ -2,7 +2,9 @@ package com.finanzas.savings.application.port.out;
 
 import com.finanzas.savings.domain.Contribution;
 import com.finanzas.shared.domain.WorkspaceId;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -20,6 +22,11 @@ public interface ContributionRepository {
     Mono<Contribution> findAnyById(WorkspaceId workspaceId, UUID id);
 
     Mono<Contribution> findByTransaction(WorkspaceId workspaceId, UUID transactionId);
+
+    /** Aportes menos retiros desde esa fecha; 0 si no hay. */
+    Mono<BigDecimal> sumSince(WorkspaceId workspaceId, UUID goalId, LocalDate from);
+
+    Mono<Void> markContributionDeleted(WorkspaceId workspaceId, UUID id, Instant at);
 
     Mono<Void> markDeletedByTransaction(WorkspaceId workspaceId, UUID transactionId, Instant at);
 

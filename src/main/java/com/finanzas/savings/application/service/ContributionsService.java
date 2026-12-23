@@ -86,6 +86,21 @@ class ContributionsService implements ContributionsUseCase {
                 access.userId().value(), access.workspaceId().value(), goalId, saved.id(), saved.transactionId()));
     }
 
+    @Override
+    public Mono<Void> delete(WorkspaceAccess access, UUID goalId, UUID contributionId) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            WorkspaceId ws = access.workspaceId();
+            return tx.inTransaction(goals.findByIdForUpdate(ws, goalId)
+                    .switchIfEmpty(notFound())
+                    .flatMap(goal -> contributions.findByGoal(ws, goalId).filter(c -> c.id().equals(contributionId)).next()
+                            .switchIfEmpty(Mono.error(() -> new NotFoundException("El aporte")))
+                            .doOnNext(contribution -> contribution.requireDeletable(goal)))
+                    .flatMap(contribution -> contributions.markContributionDeleted(ws, contributionId, clock.instant())));
+        }).doOnSuccess(done -> log.info("Aporte borrado user={} workspace={} meta={} aporte={}",
+                access.userId().value(), access.workspaceId().value(), goalId, contributionId));
+    }
+
     private Mono<Contribution> create(WorkspaceAccess access, SavingsGoal goal, UUID id, ContributionCommand c, LocalDate today) {
         Contribution contribution = Contribution.create(id, goal, c.date() == null ? today : c.date(), c.amount(), c.note(),
                 access.userId(), today);
