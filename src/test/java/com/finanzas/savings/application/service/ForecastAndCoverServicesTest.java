@@ -101,6 +101,20 @@ class ForecastAndCoverServicesTest {
     }
 
     @Test
+    void quita_la_foto() {
+        covers.upload(editor, goal, Mono.just(PNG)).block();
+        Expect.thrown(ForbiddenException.class, () -> covers.remove(viewer, goal).block());
+        Expect.thrown(NotFoundException.class, () -> covers.remove(stranger, goal).block());
+        assertThat(covers.download(viewer, goal).block()).isNotNull();
+
+        covers.remove(editor, goal).block();
+
+        Expect.thrown(NotFoundException.class, () -> covers.download(viewer, goal).block());
+        Expect.thrown(NotFoundException.class, () -> covers.remove(editor, goal).block());
+        assertThat(covers.upload(editor, goal, Mono.just(JPEG)).block().coverAssetId()).isNotNull();
+    }
+
+    @Test
     void una_foto_rechazada_no_deja_nada() {
         assertThat(Expect.thrown(ValidationException.class, () -> covers.upload(editor, goal, Mono.empty()).block()).field()).isEqualTo("file");
         assertThat(Expect.thrown(BusinessRuleException.class, () -> covers.upload(editor, goal, Mono.just(new byte[] {1, 2, 3})).block()).code())

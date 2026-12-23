@@ -1,6 +1,6 @@
 # ADR 0011: Reportes de solo lectura, criterio de tarjetas y semanas completas
 
-- Estado: aceptada. Aplica al módulo `reports` (paso 5; lo amplía el paso 10).
+- Estado: aceptada. Aplica al módulo `reports` (paso 5; lo amplía el paso 10, ver ADR 0017).
 - Contexto: las pantallas Semana, Resumen y Reportes necesitan totales que respeten el criterio de tarjetas del espacio, sin contar doble y sin guardar totales.
 - Decisión 1 (solo lectura con SQL): `reports` no tiene dominio. Lee las tablas de `ledger` con SQL directo y no usa ninguna clase de los demás módulos de negocio, solo `identity.api`; lo impone la regla `reports_only_reads` de `ArchitectureTest`. A cambio, un cambio de columnas en `transactions` o `accounts` obliga a revisar `R2dbcReportQuery`; sus pruebas contra PostgreSQL lo detectan.
 - Decisión 2 (al pagar, `ON_PAYMENT`): cuenta el dinero que entra o sale de las cuentas que NO son tarjeta. Egresos = egresos de cuentas que no son tarjeta + transferencias desde ellas hacia una tarjeta. Dos casos que el plan no decía: una devolución (ingreso) en la tarjeta no suma, porque ya reduce el pago futuro; y un traspaso de deuda entre dos tarjetas tampoco, porque el egreso llega al pagar la segunda.

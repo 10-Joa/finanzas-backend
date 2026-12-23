@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (72 rutas, 103 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 46 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (72 rutas, 104 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 46 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-api | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -157,7 +157,7 @@ powershell -ExecutionPolicy Bypass -File .\crear-estructura.ps1
 
 El paquete debe ser **el mismo en el que Initializr puso tu clase `FinanzasApiApplication`** (míralo en `src/main/java`). Crea los 109 paquetes de la sección G4, cada uno con un `package-info.java` que explica qué va ahí (así queda documentado en el código y git conserva las carpetas vacías). Puedes ejecutarlo más de una vez sin problema.
 
-**8. Arrancar:** `./gradlew bootRun` (Windows: `gradlew.bat bootRun`) y abre `http://localhost:8080/swagger-ui.html`. Verás los 103 endpoints. "Try it out" responderá 404 hasta que implementes cada uno.
+**8. Arrancar:** `./gradlew bootRun` (Windows: `gradlew.bat bootRun`) y abre `http://localhost:8080/swagger-ui.html`. Verás los 104 endpoints. "Try it out" responderá 404 hasta que implementes cada uno.
 
 ## G3. Arquitectura hexagonal explicada desde cero
 
@@ -589,16 +589,18 @@ src/main/java/com/finanzas/
 │   │   │   ├── in/                             Casos de uso (interfaces)
 │   │   │   │   ├── GetWeeklyReportQuery.java
 │   │   │   │   ├── GetMonthlyReportQuery.java
-│   │   │   │   ├── GetByCategoryQuery.java
+│   │   │   │   ├── GetCategoryReportQuery.java
 │   │   │   │   ├── GetNetSavingsQuery.java
 │   │   │   │   ├── GetCommitmentsQuery.java
-│   │   │   │   └── ExportCsvQuery.java
+│   │   │   │   └── ExportTransactionsQuery.java
 │   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
 │   │   │       └── ReportQueryPort.java
 │   │   └── service/                            Implementa los casos de uso
 │   │       ├── WeeklyReportService.java
 │   │       ├── MonthlyReportService.java
-│   │       └── CommitmentsReportService.java
+│   │       ├── CategoryReportService.java
+│   │       ├── CommitmentsReportService.java
+│   │       └── ExportTransactionsService.java
 │   └── adapter/                              
 │       ├── in/                               
 │       │   └── web/                            Controladores HTTP
@@ -1007,7 +1009,7 @@ Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
 | Errores | El `ProblemDetail` incluye `requestId`; el frontend lo muestra como "código de soporte" |
 | Logs | Todas las líneas de esa petición llevan el id (vía MDC) |
 | Auditoría | `audit_log.request_id` (columna agregada a la base) une cada cambio con sus logs |
-| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 103 endpoints y como cabecera en todas las respuestas |
+| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 104 endpoints y como cabecera en todas las respuestas |
 
 ### G8.2 Piezas (carpeta `shared/web` y `bootstrap`)
 
@@ -1605,6 +1607,37 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - Colecciones 1 a 8, 9A y 9B con `postman/run-postman.sh`.
 - `V9__asset_contents.sql` sobre una base anterior con datos, dos veces: los conserva y el esquema queda igual que el de una base nueva.
 - 33 mutaciones de las reglas: todas detectadas.
+
+## G21. Paso 10 implementado: reportes completos y exportación (reports B)
+
+**Estado:** hecho; probado con Postman. Completa `/reports` (7 endpoints) y `/savings` (24, con `DELETE …/cover`). **Base de datos:** sin cambios. **Contrato:** una operación nueva y aclaraciones de texto; el CSV añade la columna «cuenta destino». Decisiones en `docs/adr/0017`.
+
+### G21.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Fechas | Por categoría, tarjetas y CSV: sin fechas, el mes en curso completo; máximo 120 meses |
+| Por categoría | La misma condición de egreso que los totales (`EXPENSE_ON_PAYMENT`, `EXPENSE_ON_PURCHASE`): las filas suman lo mismo que el mensual. El pago de tarjetas es una fila sin categoría |
+| `compare=avg6m` | Gasto de los 6 meses justo anteriores a `from`, entre 6. Sin variación si el promedio es 0 |
+| Ahorro neto | Reutiliza `totalsByMonth`; meses completos, incluido el que está en curso |
+| Compromisos | Una consulta con cuotas, `PLANNED` y reglas. La regla cuenta desde `next_run` y no en los meses en que ya existe el movimiento con su clave `rule:{id}:{mes}` |
+| Otras monedas | Último tipo de cambio guardado, directo o invertido; si falta, 422 `EXCHANGE_RATE_REQUIRED` |
+| CSV | Se lee de 500 en 500 filas y se envía de 200 en 200. `TransactionCsv` pone las comillas y neutraliza las fórmulas |
+
+### G21.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `reports/application/readmodel` | `CategoryTotal`, `CategoryReport`, `NetSavingsReport`, `CommitmentTotal`, `CommitmentsReport`, `ExportedTransaction`, `TransactionExport` |
+| `reports/application` | `GetCategoryReportQuery`, `GetNetSavingsQuery`, `GetCommitmentsQuery`, `ExportTransactionsQuery`; `CategoryReportService`, `CommitmentsReportService`, `ExportTransactionsService` (el ahorro neto está en `MonthlyReportService`) |
+| `reports/adapter` | `TransactionCsv` y DTOs; se amplían `ReportController`, `ReportWebMapper` y `R2dbcReportQuery` |
+
+### G21.3 Verificación
+
+- `./gradlew test` completo: 535 pruebas.
+- Colecciones 1 a 8, 9A, 9B y 10 con `postman/run-postman.sh`.
+- 39 mutaciones de las reglas: todas detectadas.
+- CSV de 300 000 movimientos (84 MB) con el API limitado a 160 MB de memoria: completo, y el primer byte llega en 0,1 s.
 
 # PARTE II · Referencia
 

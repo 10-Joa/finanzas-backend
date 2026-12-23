@@ -50,6 +50,18 @@ class GoalCoverService implements GoalCoverUseCase {
     }
 
     @Override
+    public Mono<Void> remove(WorkspaceAccess access, UUID goalId) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            return tx.inTransaction(goals.findByIdForUpdate(access.workspaceId(), goalId).switchIfEmpty(notFound())
+                    .filter(goal -> goal.coverAssetId() != null)
+                    .switchIfEmpty(Mono.error(() -> new NotFoundException("La foto")))
+                    .flatMap(covers::remove));
+        }).doOnSuccess(done -> log.info("Foto de meta quitada user={} workspace={} meta={}",
+                access.userId().value(), access.workspaceId().value(), goalId));
+    }
+
+    @Override
     public Mono<CoverAsset> download(WorkspaceAccess access, UUID goalId) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.VIEWER);

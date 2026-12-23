@@ -168,6 +168,14 @@ public class InMemoryGoals implements GoalRepository, ContributionRepository, Co
     }
 
     @Override
+    public Mono<Void> remove(SavingsGoal goal) {
+        return Mono.fromRunnable(() -> {
+            coverOf.remove(goal.id());
+            covers.remove(goal.coverAssetId());
+        });
+    }
+
+    @Override
     public Mono<Void> replace(SavingsGoal goal, CoverAsset cover) {
         return Mono.fromRunnable(() -> {
             covers.put(cover.id(), cover);

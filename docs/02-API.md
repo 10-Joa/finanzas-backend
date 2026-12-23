@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **72 rutas, 103 operaciones, 88 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **72 rutas, 104 operaciones, 88 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Pendiente:** implementar los controladores por fases (ver `03-BACK.md`). Hasta entonces, "Try it out" responde 404.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -24,7 +24,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (103 operaciones)
+## 3. Endpoints (104 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -43,7 +43,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | Recurring | 4 | `recurring` | RecurringRuleController |
 | Installments | 5 | `installments` | InstallmentPlanController |
 | Projects | 14 | `projects` | ProjectController |
-| Savings | 23 | `savings` | SavingsController |
+| Savings | 24 | `savings` | SavingsController |
 | Budgets | 3 | `budgets` | BudgetController |
 | Reports | 7 | `reports` | ReportController |
 | Imports | 4 | `imports` | ImportController |
@@ -172,6 +172,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | PUT | `/savings/goals/{goalId}/profile` | Ficha: destino, duración, frase y notas | EDITOR |
 | POST | `/savings/goals/{goalId}/cover` | Subir la foto de la meta | EDITOR |
 | GET | `/savings/goals/{goalId}/cover` | Ver la foto de la meta | VIEWER |
+| DELETE | `/savings/goals/{goalId}/cover` | Quitar la foto de la meta | EDITOR |
 | GET | `/savings/goals/{goalId}/places` | Lugares por visitar | VIEWER |
 | POST | `/savings/goals/{goalId}/places` | Agregar lugar | EDITOR |
 | PUT | `/savings/goals/{goalId}/places/{placeId}` | Editar lugar | EDITOR |

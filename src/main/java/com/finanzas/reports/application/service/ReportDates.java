@@ -41,18 +41,36 @@ final class ReportDates {
 
     /** Completa lo que falte y comprueba el orden (422 INVALID_RANGE) y el tamaño del rango. */
     static DateRange months(LocalDate from, LocalDate to, LocalDate today) {
-        if (from != null) {
-            requireYear(from.getYear(), "from");
-        }
-        if (to != null) {
-            requireYear(to.getYear(), "to");
-        }
+        requireYears(from, to);
         LocalDate end = to;
         if (end == null) {
             end = from != null && from.isAfter(today) ? from : today;
         }
-        LocalDate start = from == null ? end.withDayOfMonth(1).minusMonths(DEFAULT_MONTHS - 1L) : from;
-        DateRange range = new DateRange(start, end);
+        return limited(from == null ? end.withDayOfMonth(1).minusMonths(DEFAULT_MONTHS - 1L) : from, end);
+    }
+
+    /**
+     * Sin fechas, el mes en curso completo. Si falta el inicio, el primer día del mes de {@code to}; si falta el final, el
+     * último día del mes en curso (o del mes de {@code from}, si es posterior).
+     */
+    static DateRange month(LocalDate from, LocalDate to, LocalDate today) {
+        requireYears(from, to);
+        LocalDate end = to;
+        if (end == null) {
+            end = YearMonth.from(from != null && from.isAfter(today) ? from : today).atEndOfMonth();
+        }
+        return limited(from == null ? end.withDayOfMonth(1) : from, end);
+    }
+
+    /** Comprueba el parámetro {@code months}. */
+    static void requireMonths(int months, int max) {
+        if (months < 1 || months > max) {
+            throw new ValidationException("months", "La cantidad de meses debe estar entre 1 y " + max);
+        }
+    }
+
+    private static DateRange limited(LocalDate from, LocalDate to) {
+        DateRange range = new DateRange(from, to);
         if (countMonths(range) > MAX_MONTHS) {
             throw new ValidationException("from", "El rango admite hasta " + MAX_MONTHS + " meses");
         }
@@ -62,6 +80,15 @@ final class ReportDates {
     /** Cuántos meses del calendario toca el rango. */
     static long countMonths(DateRange range) {
         return ChronoUnit.MONTHS.between(YearMonth.from(range.from()), YearMonth.from(range.to())) + 1;
+    }
+
+    private static void requireYears(LocalDate from, LocalDate to) {
+        if (from != null) {
+            requireYear(from.getYear(), "from");
+        }
+        if (to != null) {
+            requireYear(to.getYear(), "to");
+        }
     }
 
     private static void requireYear(int year, String field) {
