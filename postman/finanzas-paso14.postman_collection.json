@@ -1,0 +1,934 @@
+{
+  "info": {
+    "name": "Finanzas API · Paso 14: Correo real",
+    "description": "Envía de verdad una invitación y una recuperación de contraseña.\n\n**Antes:** configura `.env` (ver `.env.example`), reinicia el API y escribe tu correo en la variable `myEmail`. **Si ya tienes una cuenta con ese correo en tu base, su contraseña pasará a ser la de `newPassword`.**\n\n Ejecútala EN ORDEN, con el Collection Runner o enviando las peticiones una a una. El número entre paréntesis de cada título es la respuesta esperada. Si el token vence, se renueva solo.\n\nRequisitos: PostgreSQL y el API corriendo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "myEmail",
+      "value": ""
+    },
+    {
+      "key": "resetLink",
+      "value": ""
+    },
+    {
+      "key": "newPassword",
+      "value": "NuevaClave2026"
+    },
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "ownerEmail",
+      "value": ""
+    },
+    {
+      "key": "ownerToken",
+      "value": ""
+    },
+    {
+      "key": "wsId",
+      "value": ""
+    },
+    {
+      "key": "inviteToken",
+      "value": ""
+    },
+    {
+      "key": "resetToken",
+      "value": ""
+    },
+    {
+      "key": "myToken",
+      "value": ""
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "serverUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 · Invitación por correo",
+      "item": [
+        {
+          "name": "Registrar a Ana Dueña (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Una corrida nueva no reutiliza nada de la anterior",
+                  "const names = [\"runId\", \"ownerEmail\", \"ownerToken\", \"wsId\", \"inviteToken\", \"resetToken\", \"myToken\"];",
+                  "names.forEach(name => pm.collectionVariables.set(name, ''));",
+                  "pm.collectionVariables.set('runId', Date.now());",
+                  "pm.collectionVariables.set('ownerEmail', 'owner14.' + pm.collectionVariables.get('runId') + '@correo.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('ownerToken', b.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana Dueña\",\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"MiClave2026\",\n  \"timezone\": \"America/Lima\",\n  \"baseCurrency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2. Crear el espacio «Hogar» (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('wsId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Hogar\",\n  \"baseCurrency\": \"PEN\",\n  \"timezone\": \"America/Lima\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3. Ana invita a tu correo (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«2. Crear el espacio «Hogar» (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();",
+                  "if (!/^[^@\\s]+@[^@\\s]+$/.test(pm.variables.get('myEmail') || '')) {",
+                  "  throw new Error('Escribe tu correo en la variable myEmail de la colección (pestaña Variables) y guarda.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('inviteToken', pm.response.json().link.split('#token=')[1]);",
+                  "pm.test('emailSent: true', () => { const b = pm.response.json(); pm.expect(b.emailSent === true).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces/{{wsId}}/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces",
+                "{{wsId}}",
+                "invitations"
+              ]
+            },
+            "description": "Revisa tu bandeja (y spam). `emailSent: false` significa que el correo no salió: el motivo está en el log del API.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{myEmail}}\",\n  \"role\": \"EDITOR\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4. El enlace es válido (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"inviteToken\": \"«3. Ana invita a tu correo (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Es para tu correo', () => { const b = pm.response.json(); pm.expect(b.workspaceName === 'Hogar' && b.role === 'EDITOR').to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invitations/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invitations",
+                "preview"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. Invitar sin enviar correo (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«2. Crear el espacio «Hogar» (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.test('emailSent: false', () => { const b = pm.response.json(); pm.expect(b.emailSent === false).to.be.true; });",
+                  "pm.test('Trae el enlace', () => { const b = pm.response.json(); pm.expect(b.link.includes('#token=')).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces/{{wsId}}/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces",
+                "{{wsId}}",
+                "invitations"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"sin.correo@example.com\",\n  \"role\": \"VIEWER\",\n  \"sendEmail\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 · Recuperar contraseña",
+      "item": [
+        {
+          "name": "1. Crear tu cuenta (201, o 409 si ya existe)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "if (!/^[^@\\s]+@[^@\\s]+$/.test(pm.variables.get('myEmail') || '')) {",
+                  "  throw new Error('Escribe tu correo en la variable myEmail de la colección (pestaña Variables) y guarda.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Estado 201",
+                  "pm.test('Estado 201 o 409', () => pm.expect(pm.response.code).to.be.oneOf([201, 409]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Mi cuenta\",\n  \"email\": \"{{myEmail}}\",\n  \"password\": \"MiClave2026\",\n  \"timezone\": \"America/Lima\",\n  \"baseCurrency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2. Olvidé mi contraseña (202)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "if (!/^[^@\\s]+@[^@\\s]+$/.test(pm.variables.get('myEmail') || '')) {",
+                  "  throw new Error('Escribe tu correo en la variable myEmail de la colección (pestaña Variables) y guarda.');",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "Copia el enlace del correo en la variable `resetLink` y guarda. Como máximo 5 correos por hora a la misma dirección; a partir de ahí responde igual, pero no envía.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{myEmail}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3. Un correo sin cuenta responde igual (202)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/forgot-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "forgot-password"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"nadie.{{runId}}@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4. Contraseña nueva con el enlace del correo (204)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "const useLink = link => {",
+                  "  const token = link.match(/(?:#token=|^)([\\w-]{20,})/);",
+                  "  if (!token) { throw new Error('Copia el enlace del correo «Recupera tu contraseña» en la variable resetLink de la colección y guarda.'); }",
+                  "  pm.collectionVariables.set('resetToken', token[1]);",
+                  "};",
+                  "pm.collectionVariables.set('resetToken', '');",
+                  "const mail = pm.variables.get('mailUrl');",
+                  "const search = attempt => pm.sendRequest(mail + '/api/v1/search?query=' + encodeURIComponent('to:\"' + pm.variables.get('myEmail') + '\" subject:\"Recupera\"'), (error, list) => {",
+                  "  const found = error ? [] : list.json().messages;",
+                  "  if (found.length) { pm.sendRequest(mail + '/api/v1/message/' + found[0].ID, (failure, message) => useLink(failure ? '' : message.json().Text)); }",
+                  "  else if (attempt < 20) { setTimeout(() => search(attempt + 1), 500); }",
+                  "});",
+                  "const pasted = (pm.variables.get('resetLink') || '').trim();",
+                  "if (pasted || !mail) { useLink(pasted); } else { search(1); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 204', () => pm.response.to.have.status(204));",
+                  "pm.collectionVariables.set('resetLink', '');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. El enlace ya no sirve otra vez (404)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 404', () => pm.response.to.have.status(404));",
+                  "pm.test('code TOKEN_INVALID_OR_EXPIRED', () => pm.expect(pm.response.json().code).to.eql('TOKEN_INVALID_OR_EXPIRED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/reset-password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "reset-password"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{resetToken}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "6. Entrar con la contraseña nueva (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('myToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "login"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{myEmail}}\",\n  \"password\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "7. Aceptar la invitación (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"inviteToken\": \"«3. Ana invita a tu correo (201)» de la carpeta 00\", \"myToken\": \"«6. Entrar con la contraseña nueva (200)» de la carpeta 01\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/invitations/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "invitations",
+                "accept"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{myToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{inviteToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

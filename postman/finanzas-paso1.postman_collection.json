@@ -1135,22 +1135,24 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Lee el último correo de esta cuenta en Mailpit y saca el token del enlace (#token=...). Sin Mailpit, omite la petición.",
+                  "// Lee el último correo de esta cuenta en Mailpit y saca el token del enlace (#token=...). El correo sale en segundo plano: lo espera hasta 10 s.",
+                  "// Sin Mailpit, omite la petición.",
                   "const mail = pm.variables.get('mailUrl') + '/api/v1';",
                   "const skip = reason => {",
                   "  console.warn('Se omite el reset: ' + reason + '. Abre Mailpit y arranca el API con MAIL_ENABLED=true (ver la descripción de la colección).');",
                   "  pm.execution.skipRequest();",
                   "};",
-                  "pm.sendRequest(mail + '/search?query=' + encodeURIComponent('to:\"' + pm.variables.get('email') + '\"'), (error, list) => {",
+                  "const search = attempt => pm.sendRequest(mail + '/search?query=' + encodeURIComponent('to:\"' + pm.variables.get('email') + '\"'), (error, list) => {",
                   "  if (error || list.code !== 200) { return skip('Mailpit no responde en ' + mail); }",
                   "  const messages = list.json().messages;",
-                  "  if (!messages.length) { return skip('no llegó el correo a Mailpit'); }",
+                  "  if (!messages.length) { return attempt < 20 ? setTimeout(() => search(attempt + 1), 500) : skip('no llegó el correo a Mailpit'); }",
                   "  pm.sendRequest(mail + '/message/' + messages[0].ID, (failure, message) => {",
                   "    const found = failure ? null : message.json().Text.match(/#token=([^\\s\"'<>]+)/);",
                   "    if (!found) { return skip('el correo no trae el enlace'); }",
                   "    pm.collectionVariables.set('resetToken', found[1]);",
                   "  });",
-                  "});"
+                  "});",
+                  "search(1);"
                 ]
               }
             },
