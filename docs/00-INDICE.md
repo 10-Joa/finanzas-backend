@@ -28,7 +28,7 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 | Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman; paso 9A (metas de ahorro y aportes) probado con Postman; paso 9B (avance, simulador y foto de las metas) probado con Postman; paso 10 (reportes completos y exportación CSV) probado con Postman; pasos 11 a 13 (presupuestos, importación, historial, sesiones, límites, Flyway y despliegue) probados con Postman. **Backend terminado, salvo elegir cómo se envía el correo real** |
 | Frontend | Solo diseño; sin código |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
-| Siguiente | Decidir el envío real de correos (proveedor externo o servidor SMTP) y después el frontend (`05-PLAN.md`, sección 6). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
+| Siguiente | El frontend (`05-PLAN.md`, sección 6). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
 
 ## 4. Repositorios
 
@@ -89,7 +89,7 @@ docker run -d --name finanzas-postgres -e POSTGRES_DB=finanzas -e POSTGRES_USER=
 | Espacios y roles | Cada persona con su espacio propio; Dueño, Editor, Visualizador; sin administrador global con acceso a finanzas |
 | Invitaciones | Por correo, enlace de un solo uso; si no hay cuenta se crea al aceptar |
 | Contraseñas | Recuperación por correo con respuesta genérica; cambio dentro de Ajustes |
-| Correo | Puerto con adaptador (SMTP o proveedor); Mailpit en desarrollo; para la demo, SMTP de Gmail u Outlook o plan gratis de un proveedor |
+| Correo | Puerto con adaptador (SMTP o proveedor); Mailpit en desarrollo; Gmail para probar; Resend con dominio propio al publicar (ADR 0021) |
 | Nombres de cuentas | Libres; sin cuentas por defecto; el tipo es solo una etiqueta de comportamiento |
 | Nombre del módulo | "Proyectos" (antes "Obras"), en toda la interfaz |
 | Módulos por espacio | Mismos módulos en todos los espacios, activables o desactivables en Ajustes; datos independientes sin transferencias entre espacios |
