@@ -66,13 +66,16 @@ class RefreshSessionService implements RefreshSessionUseCase {
     private Mono<AuthSession> reuseDetected(RefreshToken token, Instant now) {
         if (token.wasRotated()) {
             log.warn("Refresh token reutilizado: se cierran todas las sesiones de user={}", token.userId().value());
-            return refreshTokens.revokeAllForUser(token.userId(), now).then(Mono.<AuthSession>error(invalid()));
+            return tx.inTransaction(users.findByIdForUpdate(token.userId())
+                            .then(Mono.defer(() -> refreshTokens.revokeAllForUser(token.userId(), now))))
+                    .then(Mono.<AuthSession>error(invalid()));
         }
         return Mono.<AuthSession>error(invalid());
     }
 
+    /** Reserva a la persona: si a la vez cambia su contraseña, la sesión nueva no puede escapar del cierre de todas. */
     private Mono<AuthSession> rotate(RefreshToken token, Instant now) {
-        return users.findById(token.userId())
+        return tx.inTransaction(users.findByIdForUpdate(token.userId())
                 .switchIfEmpty(Mono.error(invalid()))
                 .flatMap(user -> {
                     if (!user.isEnabled()) {
@@ -80,10 +83,10 @@ class RefreshSessionService implements RefreshSessionUseCase {
                     }
                     UUID newId = UUID.randomUUID();
                     // Primero se anula: si llegan dos renovaciones con el mismo token, solo una lo consigue.
-                    return tx.inTransaction(refreshTokens.revoke(token.id(), newId, now)
+                    return refreshTokens.revoke(token.id(), newId, now)
                             .flatMap(revoked -> revoked ? sessions.open(user, newId, token.sessionStartedAt())
-                                    : Mono.<AuthSession>error(invalid())));
-                });
+                                    : Mono.<AuthSession>error(invalid()));
+                }));
     }
 
     private static UnauthorizedException invalid() {

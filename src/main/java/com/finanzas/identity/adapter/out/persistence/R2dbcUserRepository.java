@@ -34,7 +34,17 @@ class R2dbcUserRepository implements UserRepository {
 
     @Override
     public Mono<User> findById(UserId id) {
-        return db.sql("SELECT " + COLUMNS + " FROM users WHERE id = :id")
+        return find(id, "");
+    }
+
+    /** NO KEY: guardar algo que solo cita a la persona (un movimiento, por ejemplo) no tiene que esperar. */
+    @Override
+    public Mono<User> findByIdForUpdate(UserId id) {
+        return find(id, " FOR NO KEY UPDATE");
+    }
+
+    private Mono<User> find(UserId id, String lock) {
+        return db.sql("SELECT " + COLUMNS + " FROM users WHERE id = :id" + lock)
                 .bind("id", id.value())
                 .map((row, metadata) -> toUser(row))
                 .one();

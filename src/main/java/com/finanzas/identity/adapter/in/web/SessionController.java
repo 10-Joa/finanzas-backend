@@ -1,12 +1,12 @@
 package com.finanzas.identity.adapter.in.web;
 
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jwt.Jwt;
 import com.finanzas.identity.adapter.in.web.dto.SessionResponse;
 import com.finanzas.identity.application.port.in.ManageSessionsUseCase;
 import com.finanzas.shared.domain.UserId;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

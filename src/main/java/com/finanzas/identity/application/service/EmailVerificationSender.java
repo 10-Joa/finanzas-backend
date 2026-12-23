@@ -25,19 +25,24 @@ class EmailVerificationSender {
     private final SendEmailPort email;
     private final IdentityProperties properties;
     private final Clock clock;
+    private final EmailQuota quota;
 
     EmailVerificationSender(EmailVerificationTokenRepository tokens, OpaqueTokens opaqueTokens, SendEmailPort email,
-                            IdentityProperties properties, Clock clock) {
+                            IdentityProperties properties, Clock clock, EmailQuota quota) {
         this.tokens = tokens;
         this.opaqueTokens = opaqueTokens;
         this.email = email;
         this.properties = properties;
         this.clock = clock;
+        this.quota = quota;
     }
 
     /** {@code false} si no salió: el motivo queda en el log. */
     Mono<Boolean> send(User user) {
         return Mono.defer(() -> {
+            if (!quota.tryUse()) {
+                return Mono.just(false);
+            }
             String plain = opaqueTokens.generate();
             String link = properties.frontendUrl() + "/verify-email#token=" + plain;
             return tokens.save(new EmailVerificationToken(UUID.randomUUID(), user.id(), opaqueTokens.hash(plain),

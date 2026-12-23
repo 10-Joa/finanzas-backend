@@ -73,6 +73,7 @@ app:
   rate-limit:                             # por dirección IP y ruta (crear cuenta, entrar, recuperar contraseña, invitaciones)
     max-requests: ${RATE_LIMIT_MAX_REQUESTS:30}
     window: 10m
+    max-registrations: ${RATE_LIMIT_MAX_REGISTRATIONS:10}   # cuentas nuevas por hora desde una misma dirección IP
   frontend-url: ${FRONTEND_URL:http://localhost:4200}   # base de los enlaces de invitación y recuperación
   mail:
     enabled: ${MAIL_ENABLED:false}        # false: los correos solo se escriben en el log (desarrollo). true: se envían por SMTP
@@ -91,6 +92,7 @@ app:
     default-base-currency: PEN            # moneda del espacio si el registro no la envía
     default-timezone: America/Lima        # zona horaria del espacio si el registro no la envía
     max-login-attempts: 5                 # intentos fallidos seguidos antes de bloquear
-    lock-duration: 15m
+    lock-duration: 15m                    # cuánto dura el bloqueo
     max-sessions: 5                       # al abrir una más se cierra la que lleva más tiempo sin usarse
+    daily-emails: ${DAILY_EMAILS:70}      # confirmaciones e invitaciones al día, entre todos. Menos que el tope del proveedor (Resend gratis: 100; Gmail: 500)
     frontend-url: ${app.frontend-url}

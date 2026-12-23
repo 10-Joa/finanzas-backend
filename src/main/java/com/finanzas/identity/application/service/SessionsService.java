@@ -5,7 +5,9 @@ import com.finanzas.identity.application.port.in.ManageSessionsUseCase;
 import com.finanzas.identity.application.port.out.EmailVerificationTokenRepository;
 import com.finanzas.identity.application.port.out.PasswordResetTokenRepository;
 import com.finanzas.identity.application.port.out.RefreshTokenRepository;
+import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.ActiveSession;
+import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import java.time.Clock;
@@ -31,13 +33,17 @@ class SessionsService implements ManageSessionsUseCase, CleanUpSessionsUseCase {
     private final RefreshTokenRepository refreshTokens;
     private final PasswordResetTokenRepository resetTokens;
     private final EmailVerificationTokenRepository verificationTokens;
+    private final UserRepository users;
+    private final TransactionRunner tx;
     private final Clock clock;
 
     SessionsService(RefreshTokenRepository refreshTokens, PasswordResetTokenRepository resetTokens,
-                    EmailVerificationTokenRepository verificationTokens, Clock clock) {
+                    EmailVerificationTokenRepository verificationTokens, UserRepository users, TransactionRunner tx, Clock clock) {
         this.refreshTokens = refreshTokens;
         this.resetTokens = resetTokens;
         this.verificationTokens = verificationTokens;
+        this.users = users;
+        this.tx = tx;
         this.clock = clock;
     }
 
@@ -53,9 +59,11 @@ class SessionsService implements ManageSessionsUseCase, CleanUpSessionsUseCase {
                 .doOnSuccess(done -> log.info("Sesión cerrada user={} sesión={}", userId.value(), sessionId));
     }
 
+    /** Reserva a la persona: una sesión que se esté renovando a la vez también se cierra. */
     @Override
     public Mono<Void> closeOthers(UserId userId, UUID currentId) {
-        return refreshTokens.closeOthers(userId, currentId, clock.instant())
+        return tx.inTransaction(users.findByIdForUpdate(userId)
+                        .then(Mono.defer(() -> refreshTokens.closeOthers(userId, currentId, clock.instant()))))
                 .doOnSuccess(done -> log.info("Sesiones de otros dispositivos cerradas user={}", userId.value()));
     }
 

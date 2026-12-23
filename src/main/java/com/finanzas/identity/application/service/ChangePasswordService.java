@@ -68,6 +68,7 @@ class ChangePasswordService implements ChangePasswordUseCase {
                             return Mono.<Void>error(new BusinessRuleException("CURRENT_PASSWORD_INCORRECT", "La contraseña actual no coincide"));
                         }
                         return hasher.hash(newPassword).flatMap(hash -> tx.inTransaction(
+                                // Primero el usuario y después sus sesiones: espera a las que se estén abriendo y las cierra también
                                 users.updatePasswordHash(userId, hash)
                                         .then(Mono.defer(() -> resetTokens.revokeAllForUser(userId, now)))
                                         .then(refreshTokens.revokeAllForUser(userId, now))
