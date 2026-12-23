@@ -534,6 +534,9 @@ src/main/java/com/finanzas/
 │   │   ├── GoalItem.java
 │   │   ├── Contribution.java
 │   │   ├── GoalStatus.java
+│   │   ├── DatePrecision.java
+│   │   ├── GoalDraft.java
+│   │   ├── GoalProfile.java
 │   │   ├── ProjectionStrategy.java
 │   │   ├── SimpleProjection.java
 │   │   ├── CompoundProjection.java
@@ -541,19 +544,23 @@ src/main/java/com/finanzas/
 │   ├── application/                          
 │   │   ├── port/                             
 │   │   │   ├── in/                             Casos de uso (interfaces)
-│   │   │   │   ├── CreateGoalUseCase.java
-│   │   │   │   ├── AddContributionUseCase.java
-│   │   │   │   ├── UpdateGoalProfileUseCase.java
+│   │   │   │   ├── ManageGoalsUseCase.java
+│   │   │   │   ├── GoalsQuery.java
+│   │   │   │   ├── ManageGoalDetailsUseCase.java
+│   │   │   │   ├── ContributionsUseCase.java
 │   │   │   │   ├── UploadGoalCoverUseCase.java
 │   │   │   │   ├── GetGoalProgressQuery.java
 │   │   │   │   ├── ProjectGoalQuery.java
 │   │   │   │   └── GetTermOptionsQuery.java
 │   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
 │   │   │       ├── GoalRepository.java
+│   │   │       ├── ContributionRepository.java
 │   │   │       └── FileStoragePort.java
 │   │   └── service/                            Implementa los casos de uso
-│   │       ├── CreateGoalService.java
-│   │       ├── AddContributionService.java
+│   │       ├── GoalsService.java
+│   │       ├── GoalDetailsService.java
+│   │       ├── ContributionsService.java
+│   │       ├── SavingsLedgerHooks.java
 │   │       └── GetGoalProgressService.java
 │   └── adapter/                              
 │       ├── in/                               
@@ -564,6 +571,7 @@ src/main/java/com/finanzas/
 │       └── out/                              
 │           ├── persistence/                    Repositorios R2DBC
 │           │   ├── R2dbcGoalRepository.java
+│           │   ├── R2dbcContributionRepository.java
 │           │   ├── row/                        Filas de tablas
 │           │   └── mapper/                     Fila a dominio y dominio a fila
 │           └── storage/                        Archivos (fotos)
@@ -1517,6 +1525,43 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - `./gradlew test` completo: 459 pruebas, con el repositorio y un borrado simultáneo a un pago contra PostgreSQL 17.
 - Colecciones 1 a 8 con `postman/run-postman.sh`.
 - 24 mutaciones de las reglas: todas detectadas.
+
+## G19. Paso 9A implementado: metas de ahorro, ficha, rubros y aportes
+
+**Estado:** hecho; probado con Postman. Cubre 17 de los 21 endpoints de `/savings`; `cover`, `progress`, `projection` y `term-options` van en el 9B. **Base de datos:** sin cambios. **Contrato:** dos campos opcionales nuevos (`exchangeRate` al aportar y `currenciesWithoutRate` en el resumen). Decisiones en `docs/adr/0015`.
+
+### G19.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Ahorrado y objetivo | Se calculan al leer la meta: suma de aportes y suma de rubros (o el monto manual) |
+| Aporte real | Aporte y transferencia de `ledger` en la misma transacción, con la meta bloqueada |
+| Retiro | Monto negativo, nunca mayor que lo ahorrado; la transferencia sale de la cuenta de ahorro |
+| Cuenta de ahorro | En la moneda de la meta y nunca una tarjeta; la otra cuenta puede estar en otra moneda |
+| Corregir la transferencia | `TransactionUpdateParticipant`: el aporte toma su nueva fecha y monto, o se rechaza el cambio (400) si deja de ser una transferencia hecha |
+| Borrar la transferencia | `TransactionDeletionParticipant`: el aporte se borra |
+| Idempotencia | El id del aporte sale del espacio y la clave; no hace falta una columna |
+| Borrar la meta | Sus aportes se borran; las transferencias se conservan |
+
+### G19.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `savings/domain` | `SavingsGoal`, `GoalDraft`, `GoalProfile`, `GoalPlace`, `GoalItem`, `Contribution`, `GoalStatus`, `DatePrecision` |
+| `savings/application` | `ManageGoalsUseCase`, `GoalsQuery`, `ManageGoalDetailsUseCase`, `ContributionsUseCase`; `GoalRepository`, `ContributionRepository`; `GoalsService`, `GoalDetailsService`, `ContributionsService`, `SavingsLedgerHooks` |
+| `savings/adapter` | `SavingsController` y DTOs, `R2dbcGoalRepository`, `R2dbcContributionRepository` |
+| `ledger` | `TransactionUpdateParticipant`; `RegisteredTransaction` con `toAccountId` y `toAmount`; tipo de cambio implícito en `TransactionAssembler` |
+
+### G19.3 Correcciones a pasos anteriores
+
+- **Transferencia de otra moneda a la moneda base** (paso 4): pedía el tipo de cambio a la moneda base aunque los dos montos ya lo dicen. Si no se indica ni hay uno guardado, ahora sale de ellos.
+- **Pagar una cuota desde una cuenta en otra moneda** (paso 7): el egreso de intereses no recibía el tipo de cambio de la transferencia y podía responder 422 `EXCHANGE_RATE_REQUIRED` aunque se hubiera indicado.
+
+### G19.4 Verificación
+
+- `./gradlew test` completo: 488 pruebas, con los repositorios y dos retiros simultáneos contra PostgreSQL 17.
+- Colecciones 1 a 8 y 9A con `postman/run-postman.sh`.
+- 37 mutaciones de las reglas: todas detectadas.
 
 # PARTE II · Referencia
 

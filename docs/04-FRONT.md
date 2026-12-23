@@ -255,3 +255,17 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - `POST …/payment-plan` guarda todos los pagos o ninguno (máximo 60). No acepta `Idempotency-Key`: desactiva el botón mientras responde.
 - `PUT` reemplaza los datos: lo que no envíes se borra, menos el estado del proyecto y `sortOrder`, que se conservan.
 - Un proyecto con pagos, aunque solo sean programados, no se borra (409 `PROJECT_HAS_PAYMENTS`): ofrece cancelarlo.
+
+### Notas del paso 9A (metas de ahorro y aportes)
+
+- Sin monto objetivo no vienen `targetAmount`, `remaining` ni `progressPct`: muestra «Idea», no 0 %.
+- `progressPct` puede pasar de 100; `remaining` se queda en 0. La meta no cambia sola a `ACHIEVED`: al llegar a 100 % ofrece marcarla.
+- El monto manual deja de usarse en cuanto los rubros suman algo, y vuelve si se borran.
+- Aporte real: `fromAccountId` es siempre la cuenta de la que sale el dinero. En un retiro (monto negativo) es la cuenta de ahorro.
+- Si la otra cuenta está en otra moneda, envía `exchangeRate` (unidades de esa cuenta por 1 de la meta) o se usa el último guardado; si no hay, 422 `EXCHANGE_RATE_REQUIRED`: pídelo.
+- Envía siempre `Idempotency-Key` al aportar.
+- No hay endpoint para editar o borrar un aporte. Uno real se corrige o se borra en `/transactions/{transactionId}`; uno de seguimiento se compensa con otro de signo contrario.
+- `PUT` de la meta reemplaza los datos: lo que no envíes se borra, menos `status`, `currency` y `priority`. La ficha va aparte, en `/profile`, y no se toca.
+- `priority` 0 = sin prioridad, al final de la lista.
+- En `GET /savings/summary`, `totalSaved` va en la moneda base. Si viene `currenciesWithoutRate`, falta un tipo de cambio y esas metas no están sumadas: avísalo.
+- `coverUrl` todavía no viene (paso 9B).
