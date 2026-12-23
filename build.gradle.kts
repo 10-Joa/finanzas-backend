@@ -1,6 +1,6 @@
 plugins {
 	java
-	id("org.springframework.boot") version "4.2.0"
+	id("org.springframework.boot") version "4.2.1"
 	id("io.spring.dependency-management") version "1.1.7"
 }
 
@@ -34,8 +34,8 @@ dependencies {
 	runtimeOnly("org.postgresql:postgresql")
 	constraints {
 		// CVE-2026-53712. Quitar cuando r2dbc-postgresql traiga ya la 3.3 o posterior
-		runtimeOnly("com.ongres.scram:scram-client:3.3")
-		runtimeOnly("com.ongres.scram:scram-common:3.3")
+		runtimeOnly("com.ongres.scram:scram-client:3.4")
+		runtimeOnly("com.ongres.scram:scram-common:3.4")
 	}
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	runtimeOnly("org.flywaydb:flyway-database-postgresql")
@@ -47,7 +47,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-mail")
 
 	// Swagger UI (muestra src/main/resources/static/openapi.yaml) y trazabilidad (X-Request-Id en los logs)
-	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1")
+	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.3.0")
 	implementation("io.micrometer:context-propagation")
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
@@ -58,7 +58,7 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-validation-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webflux-test")
 	testImplementation("io.projectreactor:reactor-test")
-	testImplementation("com.tngtech.archunit:archunit-junit5:1.4.2")
+	testImplementation("com.tngtech.archunit:archunit-junit5:1.5.1")
 	// Repositorios contra PostgreSQL real (necesita Docker; sin Docker esas pruebas se omiten)
 	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
 	testImplementation("org.testcontainers:testcontainers-postgresql")
