@@ -12,4 +12,7 @@ public interface RegisterTransactionUseCase {
      * devuelve el movimiento original sin duplicarlo; con otro cuerpo, 409 IDEMPOTENCY_KEY_REUSED.
      */
     Mono<Transaction> register(WorkspaceAccess access, TransactionCommand command, String idempotencyKey);
+
+    /** Un movimiento programado antes (regla recurrente, cuota): acepta que su categoría se haya archivado después. */
+    Mono<Transaction> registerScheduled(WorkspaceAccess access, TransactionCommand command, String idempotencyKey);
 }

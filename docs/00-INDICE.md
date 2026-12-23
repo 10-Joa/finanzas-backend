@@ -24,11 +24,11 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 |---|---|
 | Diseño visual (canvas, 41 pantallas) | Hecho: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y |
 | Base de datos | Migraciones V1 a V8 hechas y probadas en PostgreSQL 16 |
-| Contrato del API | Hecho: 71 rutas, 101 operaciones, validado; 44 operaciones implementadas |
-| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) entregado |
+| Contrato del API | Hecho: 71 rutas, 101 operaciones, validado; 48 operaciones implementadas |
+| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman |
 | Frontend | Solo diseño; sin código |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
-| Siguiente | Paso 6: gastos recurrentes y su job diario (ver `05-PLAN.md`). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
+| Siguiente | Paso 7: compras en cuotas (ver `05-PLAN.md`). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
 
 ## 4. Repositorios
 
@@ -100,7 +100,7 @@ docker run -d --name finanzas-postgres -e POSTGRES_DB=finanzas -e POSTGRES_USER=
 ## 7. Reglas de negocio clave
 
 1. Un movimiento = un registro; las vistas son consultas.
-2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
+2. **Criterio de tarjetas** (opción del espacio, por defecto `ON_PAYMENT`): *al pagar* — las compras con tarjeta se ven en Semana pero no suman al balance del mes, y el pago de la tarjeta suma como egreso; *al comprar* — la compra suma el día que se hace y el pago de la tarjeta es transferencia (no suma). Se usa una sola de las dos formas para no contar doble. Una devolución en la tarjeta y un traspaso entre tarjetas no suman en "al pagar". La tabla caso por caso está en `05-PLAN.md`, paso 5. Los reportes excluyen siempre los demás movimientos entre cuentas propias (aportes a ahorro, pagos de cuotas en modo "al comprar"). En modo "al pagar" se agrega la vista "Compras con tarjeta por categoría" para no perder el detalle.
 3. La semana empieza según el espacio (`week_starts_on`) y "hoy" se calcula con su zona horaria. Las consultas agrupan con esa zona y ese inicio de semana.
 4. Estados de trabajos de proyecto y de cuotas se derivan; no se escriben a mano.
 5. Proyectos y metas nacen con solo el nombre; cada detalle es opcional y se puede agregar o quitar después.

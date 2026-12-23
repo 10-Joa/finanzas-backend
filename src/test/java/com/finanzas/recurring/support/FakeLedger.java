@@ -1,0 +1,55 @@
+package com.finanzas.recurring.support;
+
+import com.finanzas.identity.api.WorkspaceAccess;
+import com.finanzas.ledger.api.LedgerFacade;
+import com.finanzas.ledger.api.NewTransaction;
+import com.finanzas.ledger.api.RegisteredTransaction;
+import com.finanzas.shared.domain.ConflictException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import reactor.core.publisher.Mono;
+
+/** Ledger de mentira con la idempotencia de verdad: misma clave y cuerpo, el mismo movimiento; otro cuerpo, 409. */
+public class FakeLedger implements LedgerFacade {
+
+    public final Map<String, NewTransaction> byKey = new LinkedHashMap<>();
+    public final List<WorkspaceAccess> authors = new ArrayList<>();
+    public final Set<UUID> failingAccounts = new HashSet<>();
+    public RuntimeException invalidReferences;
+    public UUID keptCategory;
+
+    public List<NewTransaction> movements() {
+        return List.copyOf(byKey.values());
+    }
+
+    @Override
+    public Mono<RegisteredTransaction> registerScheduled(WorkspaceAccess access, NewTransaction t, String key) {
+        return Mono.defer(() -> {
+            if (failingAccounts.contains(t.accountId())) {
+                return Mono.error(new IllegalStateException("sin tipo de cambio"));
+            }
+            NewTransaction existing = byKey.putIfAbsent(key, t);
+            if (existing != null && !existing.equals(t)) {
+                return Mono.error(new ConflictException("IDEMPOTENCY_KEY_REUSED", "otro cuerpo"));
+            }
+            authors.add(access);
+            return Mono.just(new RegisteredTransaction(UUID.randomUUID(), t.type(), t.status(), t.date(), t.amount(), "PEN", null));
+        });
+    }
+
+    @Override
+    public Mono<Void> checkReferences(WorkspaceAccess access, String type, UUID accountId, UUID categoryId, UUID currentCategoryId) {
+        keptCategory = currentCategoryId;
+        return invalidReferences == null ? Mono.empty() : Mono.error(invalidReferences);
+    }
+
+    @Override
+    public Mono<RegisteredTransaction> registerTransaction(WorkspaceAccess access, NewTransaction t, String key) {
+        throw new UnsupportedOperationException("las reglas usan registerScheduled");
+    }
+}

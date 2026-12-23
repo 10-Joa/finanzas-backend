@@ -10,6 +10,7 @@ import com.finanzas.ledger.domain.Transaction;
 import com.finanzas.ledger.domain.TransactionDraft;
 import com.finanzas.ledger.domain.TransactionStatus;
 import com.finanzas.ledger.domain.TransactionType;
+import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
@@ -38,11 +39,18 @@ class TransactionAssembler {
         this.rates = rates;
     }
 
-    /**
-     * @param current el movimiento que se edita (null al registrar): sus cuentas y categoría actuales se aceptan aunque
-     *                hayan sido archivadas después; una referencia NUEVA a algo archivado se rechaza
-     */
-    Mono<TransactionDraft> draft(WorkspaceAccess access, TransactionCommand c, Transaction current, LedgerContext.Ctx ctx) {
+    /** Referencias que se aceptan aunque estén archivadas (null = ninguna): las que lo editado o lo programado ya tenía. */
+    record Keep(UUID accountId, UUID toAccountId, UUID categoryId) {
+
+        static final Keep NOTHING = new Keep(null, null, null);
+
+        static Keep of(Transaction current) {
+            return new Keep(current.accountId(), current.toAccountId(), current.categoryId());
+        }
+    }
+
+    /** @param keep lo que se acepta aunque esté archivado; cualquier otra referencia a algo archivado se rechaza */
+    Mono<TransactionDraft> draft(WorkspaceAccess access, TransactionCommand c, Keep keep, LedgerContext.Ctx ctx) {
         return Mono.defer(() -> {
             TransactionType type = TransactionType.parse(c.type(), "type");
             TransactionStatus status = TransactionStatus.parseOrDefault(c.status(), "status");
@@ -53,16 +61,32 @@ class TransactionAssembler {
                 throw new ValidationException("accountId", "La cuenta es obligatoria");
             }
             WorkspaceId workspaceId = access.workspaceId();
-            UUID keepAccount = current == null ? null : current.accountId();
-            UUID keepToAccount = current == null ? null : current.toAccountId();
-            UUID keepCategory = current == null ? null : current.categoryId();
-            return loadAccount(workspaceId, c.accountId(), "accountId", keepAccount).flatMap(account ->
-                    loadOptionalAccount(workspaceId, c.toAccountId(), keepToAccount).flatMap(toAccount ->
-                            loadOptionalCategory(workspaceId, c.categoryId(), keepCategory).flatMap(category ->
+            return loadAccount(workspaceId, c.accountId(), "accountId", keep.accountId()).flatMap(account ->
+                    loadOptionalAccount(workspaceId, c.toAccountId(), keep.toAccountId()).flatMap(toAccount ->
+                            loadOptionalCategory(workspaceId, c.categoryId(), keep.categoryId()).flatMap(category ->
                                     rateFor(workspaceId, account, ctx.base(), c.exchangeRate(), c.date()).map(rate ->
                                             new TransactionDraft(type, status, c.date(), c.amount(), account,
                                                     toAccount.orElse(null), c.toAmount(), rate.orElse(null),
                                                     category.orElse(null), c.note(), c.projectId(), c.projectItemId())))));
+        });
+    }
+
+    /** Ver {@code LedgerFacade.checkReferences}. */
+    Mono<Void> checkReferences(WorkspaceId workspaceId, String rawType, UUID accountId, UUID categoryId, UUID keepCategory) {
+        return Mono.defer(() -> {
+            TransactionType type = TransactionType.parse(rawType, "type");
+            if (accountId == null) {
+                throw new ValidationException("accountId", "La cuenta es obligatoria");
+            }
+            if (categoryId == null) {
+                throw new ValidationException("categoryId", "La categoría es obligatoria");
+            }
+            return loadAccount(workspaceId, accountId, "accountId", null)
+                    .flatMap(account -> loadOptionalCategory(workspaceId, categoryId, keepCategory))
+                    .flatMap(category -> category.orElseThrow().kind() == type.categoryKind()
+                            ? Mono.<Void>empty()
+                            : Mono.error(new BusinessRuleException("CATEGORY_KIND_MISMATCH",
+                            "La categoría no es del tipo del movimiento")));
         });
     }
 

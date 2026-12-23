@@ -2641,7 +2641,7 @@ paths:
 
         **Reglas de negocio:**
 
-        - Si tiene movimientos queda archivada (sigue en el historial) en vez de desaparecer
+        - Si tiene movimientos o reglas recurrentes queda archivada (sigue en el historial) en vez de desaparecer
 
         - Borra también sus subcategorías; las que tienen movimientos quedan archivadas
 
@@ -3461,9 +3461,12 @@ paths:
 
         - Con `isEstimated=true` los movimientos nacen PLANNED y se confirman con el monto real
 
-        - Un job diario genera el movimiento del mes sin duplicarlo
+        - Un job genera el movimiento del mes sin duplicarlo, con el nombre de la regla como nota; si ya tocaba, aparece
+        en un minuto
 
-        - `nextRun` lo calcula el servidor
+        - `nextRun` lo calcula el servidor; no viene si la regla está en pausa o ya terminó
+
+        - Empieza como pronto en el mes en curso, aunque `startDate` sea anterior
 
 
         **Errores de negocio:**
@@ -3473,7 +3476,11 @@ paths:
 
         |---|---|---|
 
-        | `VALIDATION_ERROR` | 400 | Día fuera de rango o fechas inconsistentes |
+        | `VALIDATION_ERROR` | 400 | Día fuera de rango, fechas inconsistentes, o cuenta o categoría inexistente o archivada |
+
+        | `AMOUNT_MUST_BE_POSITIVE` | 422 | Monto cero o negativo |
+
+        | `CATEGORY_KIND_MISMATCH` | 422 | La categoría no es del tipo de la regla |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -3491,6 +3498,8 @@ paths:
       - Resumen
       x-error-codes:
       - VALIDATION_ERROR
+      - AMOUNT_MUST_BE_POSITIVE
+      - CATEGORY_KIND_MISMATCH
   /recurring-rules/{ruleId}:
     put:
       tags:
@@ -3551,7 +3560,9 @@ paths:
 
         - Los cambios aplican a los movimientos futuros; los ya generados no se tocan
 
-        - `active=false` la pausa
+        - `active=false` la pausa. Al reactivarla sigue desde el mes en curso: los meses en pausa no se recuperan
+
+        - Si `isEstimated` o `active` no llegan, se conservan
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7889,7 +7900,8 @@ components:
       - ON_PURCHASE
       description: 'Cuándo cuenta una compra con tarjeta en el balance y los reportes. `ON_PAYMENT` (por defecto):
         al pagar la tarjeta (la compra se ve en Semana, pero suma cuando pagas). `ON_PURCHASE`: el día de la compra
-        (y el pago de la tarjeta no suma).'
+        (y el pago de la tarjeta no suma). Con `ON_PAYMENT` tampoco suman una devolución en la tarjeta (reduce lo que
+        pagarás después) ni un traspaso entre tarjetas. Cambiarlo no modifica movimientos ni saldos.'
     WeekStart:
       type: string
       enum:
@@ -8925,7 +8937,7 @@ components:
         nextRun:
           type: string
           format: date
-          description: Próxima fecha en que el job generará un movimiento.
+          description: Próxima fecha en que el job generará un movimiento. No viene si la regla está en pausa o ya terminó.
           example: '2027-01-05'
       description: Regla de un gasto o ingreso que se repite cada mes (gimnasio, luz, sueldo).
     RecurringRuleInput:
