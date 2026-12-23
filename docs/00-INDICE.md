@@ -24,11 +24,11 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 |---|---|
 | Diseño visual (canvas, 41 pantallas) | Hecho: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y |
 | Base de datos | Migraciones V1 a V8 hechas y probadas en PostgreSQL 16 |
-| Contrato del API | Hecho: 71 rutas, 101 operaciones, validado; 53 operaciones implementadas |
-| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman |
+| Contrato del API | Hecho: 71 rutas, 101 operaciones, validado; 67 operaciones implementadas |
+| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman |
 | Frontend | Solo diseño; sin código |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
-| Siguiente | Paso 8: proyectos, áreas, trabajos y pagos (ver `05-PLAN.md`). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
+| Siguiente | Paso 9: metas de ahorro, ficha y aportes (ver `05-PLAN.md`). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
 
 ## 4. Repositorios
 

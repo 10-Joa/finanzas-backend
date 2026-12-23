@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Currency;
 import java.util.UUID;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
@@ -42,6 +43,9 @@ public interface LedgerFacade {
 
     /** Borra (lógicamente) el movimiento registrado con esa clave de idempotencia; si no existe o ya se borró, nada. */
     Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey);
+
+    /** Los egresos programados de un proyecto, del más próximo al más lejano. */
+    Flux<RegisteredTransaction> plannedExpensesOfProject(WorkspaceAccess access, UUID projectId);
 
     /** Atajo: un egreso (el paso de proyectos y de cuotas lo usan). {@code status} null = POSTED. */
     default Mono<RegisteredTransaction> registerExpense(WorkspaceAccess access, LocalDate date, BigDecimal amount,

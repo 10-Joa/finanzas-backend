@@ -2906,6 +2906,8 @@ paths:
 
         | `EXCHANGE_RATE_REQUIRED` | 422 | No hay tipo de cambio |
 
+        | `ITEM_NOT_IN_PROJECT` | 422 | El trabajo no pertenece al proyecto |
+
         | `AMOUNT_MUST_BE_POSITIVE` | 422 | Monto cero o negativo |
 
         | `IDEMPOTENCY_KEY_REUSED` | 409 | La clave ya se usó con otro cuerpo |
@@ -2931,6 +2933,7 @@ paths:
       - TRANSFER_SAME_ACCOUNT
       - TO_AMOUNT_REQUIRED
       - EXCHANGE_RATE_REQUIRED
+      - ITEM_NOT_IN_PROJECT
       - AMOUNT_MUST_BE_POSITIVE
       - IDEMPOTENCY_KEY_REUSED
   /transactions/{transactionId}:
@@ -4310,7 +4313,7 @@ paths:
 
         **Reglas de negocio:**
 
-        - No se puede borrar si tiene pagos registrados: cancélalo cambiando su estado a CANCELLED
+        - No se puede borrar si tiene pagos registrados o programados: cancélalo cambiando su estado a CANCELLED
 
 
         **Errores de negocio:**
@@ -4382,12 +4385,12 @@ paths:
 
         **Reglas de negocio:**
 
-        - **Presupuesto** = suma de los trabajos; si no hay trabajos, el total manual
+        - **Presupuesto** = suma de los trabajos; si ninguno tiene presupuesto, el total manual
 
-        - **Pagado** = movimientos POSTED vinculados al proyecto (con o sin trabajo)
+        - **Pagado** = egresos POSTED vinculados al proyecto (con o sin trabajo), en la moneda base del espacio
 
         - **Estado de un trabajo:** PENDING (nada pagado), PARTIAL (adelanto), PAID (presupuesto completo) u OVER_BUDGET
-        (se pagó más)
+        (se pagó más). Un trabajo sin presupuesto con algo pagado es PAID
 
         - `durationWeeks` sale de las fechas del proyecto o de sus trabajos
 
@@ -4839,7 +4842,7 @@ paths:
 
         **Reglas de negocio:**
 
-        - No se puede borrar si tiene pagos
+        - No se puede borrar si tiene pagos registrados o programados
 
 
         **Errores de negocio:**
@@ -4944,6 +4947,10 @@ paths:
 
         | `AMOUNT_MUST_BE_POSITIVE` | 422 | Monto cero o negativo |
 
+        | `EXCHANGE_RATE_REQUIRED` | 422 | La cuenta está en otra moneda y no hay tipo de cambio guardado |
+
+        | `IDEMPOTENCY_KEY_REUSED` | 409 | La clave ya se usó con otro cuerpo |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
@@ -4963,6 +4970,8 @@ paths:
       x-error-codes:
       - ITEM_NOT_IN_PROJECT
       - AMOUNT_MUST_BE_POSITIVE
+      - EXCHANGE_RATE_REQUIRED
+      - IDEMPOTENCY_KEY_REUSED
   /projects/{projectId}/payment-plan:
     post:
       tags:
@@ -5029,6 +5038,22 @@ paths:
 
         - Al pagarlos, confírmalos con `POST /transactions/{transactionId}/confirm`
 
+        - Entre 1 y 60 pagos; se guardan todos o ninguno
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `ITEM_NOT_IN_PROJECT` | 422 | El trabajo no pertenece al proyecto |
+
+        | `AMOUNT_MUST_BE_POSITIVE` | 422 | Algún monto es cero o negativo |
+
+        | `EXCHANGE_RATE_REQUIRED` | 422 | La cuenta está en otra moneda y no hay tipo de cambio guardado |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
@@ -5041,6 +5066,10 @@ paths:
         2. Revisa `plannedPayments` en el resumen'
       x-screens:
       - Proyectos
+      x-error-codes:
+      - ITEM_NOT_IN_PROJECT
+      - AMOUNT_MUST_BE_POSITIVE
+      - EXCHANGE_RATE_REQUIRED
   /savings/goals:
     get:
       tags:
@@ -9513,16 +9542,16 @@ components:
           - $ref: '#/components/schemas/Project'
         budget:
           type: number
-          description: 'Presupuesto: la suma de los presupuestos de los trabajos; si no hay trabajos, el presupuesto
-            total manual.'
+          description: 'Presupuesto: la suma de los presupuestos de los trabajos; si ninguno tiene presupuesto, el
+            total manual. No viene si tampoco hay total manual.'
           example: 15000
         paid:
           type: number
-          description: 'Monto pagado: suma de los movimientos POSTED vinculados.'
+          description: 'Monto pagado: suma de los egresos POSTED vinculados, en la moneda base.'
           example: 7000
         remaining:
           type: number
-          description: Lo que falta.
+          description: Lo que falta (negativo si se pagó de más). No viene si no hay presupuesto.
           example: 112000
         durationWeeks:
           type: integer

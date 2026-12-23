@@ -7,6 +7,7 @@ import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import com.finanzas.shared.domain.ConflictException;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Currency;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /** Ledger de mentira con la idempotencia de verdad: misma clave y cuerpo, el mismo movimiento; otro cuerpo, 409. */
@@ -66,7 +68,8 @@ public class FakeLedger implements LedgerFacade {
                 return Mono.error(new ConflictException("IDEMPOTENCY_KEY_REUSED", "otro cuerpo"));
             }
             authors.add(access);
-            return Mono.just(new RegisteredTransaction(UUID.randomUUID(), t.type(), t.status(), t.date(), t.amount(), "PEN", null));
+            return Mono.just(new RegisteredTransaction(UUID.randomUUID(), t.type(), t.status(), t.date(), t.amount(), "PEN", null, null, t.accountId(), t.categoryId(),
+                    t.note(), t.projectId(), t.projectItemId(), access.userId().value(), Instant.EPOCH, 0));
         });
     }
 
@@ -79,5 +82,10 @@ public class FakeLedger implements LedgerFacade {
     @Override
     public Mono<RegisteredTransaction> registerTransaction(WorkspaceAccess access, NewTransaction t, String key) {
         throw new UnsupportedOperationException("las reglas usan registerScheduled");
+    }
+
+    @Override
+    public Flux<RegisteredTransaction> plannedExpensesOfProject(WorkspaceAccess access, UUID projectId) {
+        throw new UnsupportedOperationException("Este módulo no lo usa");
     }
 }
