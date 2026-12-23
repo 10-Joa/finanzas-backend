@@ -11,5 +11,8 @@ public interface GoalCoverUseCase {
     /** Reemplaza la foto anterior. {@code content} solo se lee si la persona puede editar la meta. */
     Mono<SavingsGoal> upload(WorkspaceAccess access, UUID goalId, Mono<byte[]> content);
 
+    /** Deja la meta sin foto. */
+    Mono<Void> remove(WorkspaceAccess access, UUID goalId);
+
     Mono<CoverAsset> download(WorkspaceAccess access, UUID goalId);
 }

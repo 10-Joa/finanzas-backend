@@ -55,12 +55,24 @@ class R2dbcCoverAssetRepository implements CoverAssetRepository {
                 .bind("goal", goal.id())
                 .bind("ws", ws)
                 .fetch().rowsUpdated();
-        // Los bytes se van con ella (ON DELETE CASCADE)
-        Mono<Long> previous = goal.coverAssetId() == null ? Mono.empty()
-                : db.sql("DELETE FROM assets WHERE id = :id AND workspace_id = :ws")
-                        .bind("id", goal.coverAssetId())
-                        .bind("ws", ws)
-                        .fetch().rowsUpdated();
-        return asset.then(content).then(link).then(previous).then();
+        return asset.then(content).then(link).then(goal.coverAssetId() == null ? Mono.empty() : deleteAsset(goal)).then();
+    }
+
+    @Override
+    public Mono<Void> remove(SavingsGoal goal) {
+        return db.sql("UPDATE savings_goals SET cover_asset_id = NULL, updated_at = now(), version = version + 1 "
+                        + "WHERE id = :goal AND workspace_id = :ws AND deleted_at IS NULL")
+                .bind("goal", goal.id())
+                .bind("ws", goal.workspaceId().value())
+                .fetch().rowsUpdated()
+                .then(deleteAsset(goal)).then();
+    }
+
+    /** Los bytes se van con ella (ON DELETE CASCADE). */
+    private Mono<Long> deleteAsset(SavingsGoal goal) {
+        return db.sql("DELETE FROM assets WHERE id = :id AND workspace_id = :ws")
+                .bind("id", goal.coverAssetId())
+                .bind("ws", goal.workspaceId().value())
+                .fetch().rowsUpdated();
     }
 }

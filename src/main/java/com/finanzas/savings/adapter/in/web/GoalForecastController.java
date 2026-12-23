@@ -14,15 +14,18 @@ import java.util.UUID;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.multipart.FilePart;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import reactor.core.publisher.Mono;
@@ -73,6 +76,12 @@ class GoalForecastController {
                 .eTag(file.id().toString())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(file.content()));
+    }
+
+    @DeleteMapping("/cover")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    Mono<Void> removeCover(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID goalId) {
+        return cover.remove(access, goalId);
     }
 
     private static Mono<byte[]> bytes(FilePart part) {

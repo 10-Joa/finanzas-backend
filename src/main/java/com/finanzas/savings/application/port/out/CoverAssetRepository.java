@@ -13,4 +13,7 @@ public interface CoverAssetRepository {
 
     /** Guarda la foto, la pone en la meta y borra la que tenía {@code goal}. Debe ir dentro de una transacción. */
     Mono<Void> replace(SavingsGoal goal, CoverAsset cover);
+
+    /** Quita la foto de la meta y la borra. Debe ir dentro de una transacción. */
+    Mono<Void> remove(SavingsGoal goal);
 }
