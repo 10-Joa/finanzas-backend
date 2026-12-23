@@ -12,6 +12,7 @@ import com.finanzas.projects.domain.ItemDraft;
 import com.finanzas.projects.domain.Project;
 import com.finanzas.projects.domain.ProjectArea;
 import com.finanzas.projects.domain.ProjectItem;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
@@ -31,41 +32,46 @@ class AreasAndItemsService implements ManageAreasAndItemsUseCase {
     private final ProjectPaymentsQueryPort payments;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
-    AreasAndItemsService(ProjectRepository projects, ProjectPaymentsQueryPort payments, TransactionRunner tx, Clock clock) {
+    AreasAndItemsService(ProjectRepository projects, ProjectPaymentsQueryPort payments, TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.projects = projects;
         this.payments = payments;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
     public Mono<ProjectArea> createArea(WorkspaceAccess access, UUID projectId, AreaCommand c) {
         return editing(access, projectId, project ->
-                projects.saveArea(access.workspaceId(), ProjectArea.create(projectId, c.name(), c.sortOrder())));
+                projects.saveArea(access.workspaceId(), ProjectArea.create(projectId, c.name(), c.sortOrder()))
+                        .flatMap(saved -> changes.created(access, "project_area", saved.id(), saved).thenReturn(saved)));
     }
 
     @Override
     public Mono<ProjectArea> updateArea(WorkspaceAccess access, UUID projectId, UUID areaId, AreaCommand c) {
         return editing(access, projectId, project -> area(access.workspaceId(), projectId, areaId)
-                .flatMap(area -> projects.updateArea(access.workspaceId(), area.revise(c.name(), c.sortOrder()))));
+                .flatMap(area -> projects.updateArea(access.workspaceId(), area.revise(c.name(), c.sortOrder()))
+                        .flatMap(saved -> changes.updated(access, "project_area", areaId, area, saved).thenReturn(saved))));
     }
 
     @Override
     public Mono<Void> deleteArea(WorkspaceAccess access, UUID projectId, UUID areaId) {
         WorkspaceId ws = access.workspaceId();
         return editing(access, projectId, project -> area(ws, projectId, areaId)
-                .flatMap(area -> projects.findItems(ws, projectId).any(item -> areaId.equals(item.areaId())))
-                .flatMap(used -> used
+                .flatMap(area -> projects.findItems(ws, projectId).any(item -> areaId.equals(item.areaId())).flatMap(used -> used
                         ? Mono.<Void>error(new ConflictException("AREA_NOT_EMPTY", "El área tiene trabajos; muévelos o bórralos antes"))
-                        : projects.markAreaDeleted(ws, areaId, clock.instant())));
+                        : projects.markAreaDeleted(ws, areaId, clock.instant())
+                                .then(Mono.defer(() -> changes.deleted(access, "project_area", areaId, area))))));
     }
 
     @Override
     public Mono<ProjectItem> createItem(WorkspaceAccess access, UUID projectId, ItemCommand c) {
         return editing(access, projectId, project -> {
             ProjectItem item = ProjectItem.create(projectId, draft(c));
-            return requireArea(access.workspaceId(), item).then(projects.saveItem(access.workspaceId(), item));
+            return requireArea(access.workspaceId(), item).then(projects.saveItem(access.workspaceId(), item))
+                    .flatMap(saved -> changes.created(access, "project_item", saved.id(), saved).thenReturn(saved));
         });
     }
 
@@ -73,7 +79,8 @@ class AreasAndItemsService implements ManageAreasAndItemsUseCase {
     public Mono<ProjectItem> updateItem(WorkspaceAccess access, UUID projectId, UUID itemId, ItemCommand c) {
         return editing(access, projectId, project -> item(access.workspaceId(), projectId, itemId).flatMap(current -> {
             ProjectItem item = current.revise(draft(c));
-            return requireArea(access.workspaceId(), item).then(projects.updateItem(access.workspaceId(), item));
+            return requireArea(access.workspaceId(), item).then(projects.updateItem(access.workspaceId(), item))
+                    .flatMap(saved -> changes.updated(access, "project_item", itemId, current, saved).thenReturn(saved));
         }));
     }
 
@@ -81,10 +88,10 @@ class AreasAndItemsService implements ManageAreasAndItemsUseCase {
     public Mono<Void> deleteItem(WorkspaceAccess access, UUID projectId, UUID itemId) {
         WorkspaceId ws = access.workspaceId();
         return editing(access, projectId, project -> item(ws, projectId, itemId)
-                .flatMap(item -> payments.itemHasMovements(ws, itemId))
-                .flatMap(used -> used
+                .flatMap(item -> payments.itemHasMovements(ws, itemId).flatMap(used -> used
                         ? Mono.<Void>error(new ConflictException("ITEM_HAS_PAYMENTS", "El trabajo tiene pagos registrados o programados"))
-                        : projects.markItemDeleted(ws, itemId, clock.instant())));
+                        : projects.markItemDeleted(ws, itemId, clock.instant())
+                                .then(Mono.defer(() -> changes.deleted(access, "project_item", itemId, item))))));
     }
 
     private <T> Mono<T> editing(WorkspaceAccess access, UUID projectId, Function<Project, Mono<T>> action) {

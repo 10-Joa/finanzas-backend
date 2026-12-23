@@ -17,7 +17,9 @@ import com.finanzas.savings.domain.GoalDraft;
 import com.finanzas.savings.domain.GoalProfile;
 import com.finanzas.savings.domain.GoalStatus;
 import com.finanzas.savings.domain.SavingsGoal;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.domain.ChangeSet;
 import com.finanzas.shared.domain.Money;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
@@ -49,15 +51,17 @@ class GoalsService implements ManageGoalsUseCase, GoalsQuery {
     private final WorkspaceSettingsProvider settings;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
     GoalsService(GoalRepository goals, ContributionRepository contributions, LedgerFacade ledger,
-                 WorkspaceSettingsProvider settings, TransactionRunner tx, Clock clock) {
+                 WorkspaceSettingsProvider settings, TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.goals = goals;
         this.contributions = contributions;
         this.ledger = ledger;
         this.settings = settings;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -102,7 +106,8 @@ class GoalsService implements ManageGoalsUseCase, GoalsQuery {
             GoalDraft draft = draft(command);
             return settings(access).flatMap(ws -> {
                 SavingsGoal goal = SavingsGoal.create(access.workspaceId(), draft, ws.baseCurrency(), clock.instant());
-                return tx.inTransaction(checkAccount(access, goal, null).then(Mono.defer(() -> goals.save(goal))));
+                return tx.inTransaction(checkAccount(access, goal, null).then(Mono.defer(() -> goals.save(goal)))
+                        .flatMap(saved -> changes.created(access, "goal", saved.id(), saved).thenReturn(saved)));
             });
         }).doOnSuccess(goal -> log(access, "creada", goal.id()));
     }
@@ -118,7 +123,8 @@ class GoalsService implements ManageGoalsUseCase, GoalsQuery {
                         SavingsGoal revised = current.revise(draft, clock.instant());
                         return checkCurrency(access, current, revised)
                                 .then(Mono.defer(() -> checkAccount(access, revised, current.linkedAccountId())))
-                                .then(Mono.defer(() -> goals.update(revised)));
+                                .then(Mono.defer(() -> goals.update(revised)))
+                                .flatMap(saved -> changes.updated(access, "goal", goalId, current, saved).thenReturn(saved));
                     }));
         }).doOnSuccess(goal -> log(access, "actualizada", goalId));
     }
@@ -130,7 +136,9 @@ class GoalsService implements ManageGoalsUseCase, GoalsQuery {
             return tx.inTransaction(goals.findByIdForUpdate(access.workspaceId(), goalId)
                     .switchIfEmpty(notFound())
                     .flatMap(current -> goals.update(current.withProfile(GoalProfile.of(profile.destination(),
-                            profile.durationLabel(), profile.motivationQuote(), profile.notes())))));
+                            profile.durationLabel(), profile.motivationQuote(), profile.notes())))
+                            .flatMap(saved -> changes.record(access.workspaceId(), access.userId(), "goal", goalId, ChangeLog.UPDATE,
+                                    ChangeSet.between(current.profile(), saved.profile())).thenReturn(saved))));
         });
     }
 
@@ -142,7 +150,8 @@ class GoalsService implements ManageGoalsUseCase, GoalsQuery {
             return tx.inTransaction(goals.findByIdForUpdate(ws, goalId)
                     .switchIfEmpty(notFound())
                     .flatMap(goal -> contributions.markDeletedByGoal(ws, goalId, clock.instant())
-                            .then(Mono.defer(() -> goals.markDeleted(ws, goalId, clock.instant())))));
+                            .then(Mono.defer(() -> goals.markDeleted(ws, goalId, clock.instant())))
+                            .then(Mono.defer(() -> changes.deleted(access, "goal", goalId, goal)))));
         }).doOnSuccess(done -> log(access, "borrada", goalId));
     }
 

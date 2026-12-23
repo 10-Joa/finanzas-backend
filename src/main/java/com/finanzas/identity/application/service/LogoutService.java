@@ -29,6 +29,7 @@ class LogoutService implements LogoutUseCase {
         }
         return refreshTokens.findByHash(opaqueTokens.hash(refreshToken))
                 .filter(token -> token.userId().equals(userId) && !token.isRevoked())
-                .flatMap(token -> refreshTokens.revoke(token.id(), null, clock.instant()));
+                .flatMap(token -> refreshTokens.revoke(token.id(), null, clock.instant()))
+                .then();
     }
 }

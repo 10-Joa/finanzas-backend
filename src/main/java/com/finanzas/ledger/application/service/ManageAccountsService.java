@@ -9,6 +9,7 @@ import com.finanzas.ledger.application.port.out.AccountRepository;
 import com.finanzas.ledger.application.port.out.AccountUsagePort;
 import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.AccountType;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
@@ -34,14 +35,16 @@ class ManageAccountsService implements ManageAccountsUseCase {
     private final AccountUsageGuard usageGuard;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
     ManageAccountsService(AccountRepository accounts, AccountUsagePort usage, AccountUsageGuard usageGuard,
-                          TransactionRunner tx, Clock clock) {
+                          TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.accounts = accounts;
         this.usage = usage;
         this.usageGuard = usageGuard;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -55,7 +58,8 @@ class ManageAccountsService implements ManageAccountsUseCase {
                     AccountType.parse(command.type(), "type"), opening, command.paymentUrl(),
                     command.closingDay(), command.dueDay(), AccountInputs.money(command.creditLimit(), currency));
             return tx.inTransaction(accounts.existsByName(access.workspaceId(), account.name(), null)
-                            .flatMap(taken -> taken ? Mono.<Account>error(nameTaken()) : accounts.save(account)))
+                            .flatMap(taken -> taken ? Mono.<Account>error(nameTaken()) : accounts.save(account))
+                            .flatMap(saved -> changes.created(access, "account", saved.id(), saved).thenReturn(saved)))
                     .onErrorMap(DuplicateKeyException.class, e -> nameTaken())
                     .doOnSuccess(saved -> log.info("Cuenta creada user={} workspace={} cuenta={} tipo={} moneda={}",
                             access.userId().value(), access.workspaceId().value(), account.id(), account.type(),
@@ -91,7 +95,8 @@ class ManageAccountsService implements ManageAccountsUseCase {
                                                 ? Mono.<Boolean>error(new BusinessRuleException("ACCOUNT_HAS_TRANSACTIONS",
                                                 "No se puede cambiar la moneda ni el tipo de una cuenta que ya tiene movimientos"))
                                                 : accounts.existsByName(workspaceId, updated.name(), accountId))
-                                        .flatMap(taken -> taken ? Mono.<Account>error(nameTaken()) : accounts.update(updated));
+                                        .flatMap(taken -> taken ? Mono.<Account>error(nameTaken()) : accounts.update(updated))
+                                        .flatMap(saved -> changes.updated(access, "account", accountId, current, saved).thenReturn(saved));
                             }))
                     .onErrorMap(DuplicateKeyException.class, e -> nameTaken())
                     .doOnSuccess(updated -> log.info("Cuenta actualizada user={} workspace={} cuenta={}",
@@ -110,8 +115,10 @@ class ManageAccountsService implements ManageAccountsUseCase {
                                     ? Mono.<Void>error(new ConflictException("ACCOUNT_IN_USE",
                                     "La cuenta se usa en reglas recurrentes, planes de cuotas o metas activos"))
                                     : usage.hasTransactions(workspaceId, accountId).flatMap(has -> has
-                                    ? accounts.update(account.archive()).then()
-                                    : accounts.markDeleted(workspaceId, accountId, clock.instant())))))
+                                    ? accounts.update(account.archive())
+                                            .flatMap(archived -> changes.updated(access, "account", accountId, account, archived))
+                                    : accounts.markDeleted(workspaceId, accountId, clock.instant())
+                                            .then(Mono.defer(() -> changes.deleted(access, "account", accountId, account)))))))
                     .doOnSuccess(done -> log.info("Cuenta borrada o archivada user={} workspace={} cuenta={}",
                             access.userId().value(), workspaceId.value(), accountId));
         });

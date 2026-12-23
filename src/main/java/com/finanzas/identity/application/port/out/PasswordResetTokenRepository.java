@@ -12,4 +12,7 @@ public interface PasswordResetTokenRepository {
     Mono<PasswordResetToken> findByHash(String tokenHash);
 
     Mono<Void> markUsed(UUID id, Instant at);
+
+    /** Borra los que vencieron antes de {@code before}. */
+    Mono<Long> deleteExpired(Instant before);
 }

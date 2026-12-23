@@ -7,6 +7,7 @@ import com.finanzas.ledger.application.port.in.ExchangeRateCommand;
 import com.finanzas.ledger.application.port.in.ManageExchangeRatesUseCase;
 import com.finanzas.ledger.application.port.out.ExchangeRateRepository;
 import com.finanzas.ledger.domain.ExchangeRate;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ValidationException;
 import java.util.Currency;
@@ -24,9 +25,11 @@ class ExchangeRatesService implements ManageExchangeRatesUseCase {
     private static final Logger log = LoggerFactory.getLogger(ExchangeRatesService.class);
 
     private final ExchangeRateRepository rates;
+    private final ChangeLog changes;
 
-    ExchangeRatesService(ExchangeRateRepository rates) {
+    ExchangeRatesService(ExchangeRateRepository rates, ChangeLog changes) {
         this.rates = rates;
+        this.changes = changes;
     }
 
     @Override
@@ -44,6 +47,7 @@ class ExchangeRatesService implements ManageExchangeRatesUseCase {
             ExchangeRate rate = ExchangeRate.manual(currency(command.fromCurrency(), "fromCurrency", true),
                     currency(command.toCurrency(), "toCurrency", true), command.date(), command.rate());
             return rates.save(access.workspaceId(), rate)
+                    .flatMap(saved -> changes.created(access, "exchange_rate", saved.id(), saved).thenReturn(saved))
                     .onErrorMap(DuplicateKeyException.class, e -> new ConflictException("RATE_ALREADY_EXISTS",
                             "Ya hay un tipo de cambio manual para ese par y esa fecha"))
                     .doOnSuccess(saved -> log.info("Tipo de cambio guardado user={} workspace={} par={}/{} fecha={}",

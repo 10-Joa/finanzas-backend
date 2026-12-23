@@ -10,9 +10,11 @@ import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.PasswordResetToken;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.domain.Masks;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -25,12 +27,16 @@ class ForgotPasswordService implements ForgotPasswordUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(ForgotPasswordService.class);
 
+    /** Correos por hora a una misma dirección: nadie puede llenarle el buzón a otra persona. */
+    private static final int MAX_PER_EMAIL = 5;
+
     private final UserRepository users;
     private final PasswordResetTokenRepository resetTokens;
     private final OpaqueTokens opaqueTokens;
     private final SendEmailPort email;
     private final IdentityProperties properties;
     private final Clock clock;
+    private final RequestLimiter perEmail;
 
     ForgotPasswordService(UserRepository users, PasswordResetTokenRepository resetTokens, OpaqueTokens opaqueTokens,
                           SendEmailPort email, IdentityProperties properties, Clock clock) {
@@ -40,6 +46,7 @@ class ForgotPasswordService implements ForgotPasswordUseCase {
         this.email = email;
         this.properties = properties;
         this.clock = clock;
+        this.perEmail = new RequestLimiter(clock, MAX_PER_EMAIL, Duration.ofHours(1));
     }
 
     /** Siempre termina bien: no revela si el correo está registrado. Un fallo al enviar se registra pero no se muestra. */
@@ -51,6 +58,10 @@ class ForgotPasswordService implements ForgotPasswordUseCase {
                 address = new EmailAddress(rawEmail);
             } catch (ValidationException e) {
                 return Mono.<Void>empty();
+            }
+            if (perEmail.use(address.value()).isPresent()) {
+                log.warn("Recuperación de contraseña omitida: demasiadas solicitudes correo={}", Masks.email(address.value()));
+                return Mono.<Void>empty();   // responde igual que siempre: no revela nada
             }
             return users.findByEmail(address)
                     .filter(User::isEnabled)

@@ -16,8 +16,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class InMemoryLoginAttemptTracker implements LoginAttemptTracker {
 
-    private record State(int failures, Instant lockedUntil) {
+    private record State(int failures, Instant lockedUntil, Instant lastFailure) {
     }
+
+    private static final int CLEAN_FROM = 10_000;
 
     private final ConcurrentHashMap<String, State> states = new ConcurrentHashMap<>();
     private final IdentityProperties properties;
@@ -41,12 +43,16 @@ public class InMemoryLoginAttemptTracker implements LoginAttemptTracker {
     @Override
     public void recordFailure(String key) {
         Instant now = clock.instant();
+        if (states.size() >= CLEAN_FROM) {
+            // Los correos los elige quien intenta entrar: lo viejo se olvida para que la memoria no crezca sin fin.
+            states.values().removeIf(s -> !now.isBefore(s.lastFailure().plus(properties.lockDuration())));
+        }
         states.compute(key, (k, current) -> {
             int failures = (current == null || isExpiredLock(current, now)) ? 1 : current.failures() + 1;
             if (failures >= properties.maxLoginAttempts()) {
-                return new State(0, now.plus(properties.lockDuration()));
+                return new State(0, now.plus(properties.lockDuration()), now);
             }
-            return new State(failures, null);
+            return new State(failures, null, now);
         });
     }
 

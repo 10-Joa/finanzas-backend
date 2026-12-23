@@ -290,3 +290,15 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - **Compromisos:** el primer mes es el que está en curso y solo trae lo que falta pagar. Es un estimado. Si responde 422 `EXCHANGE_RATE_REQUIRED`, el mensaje dice de qué moneda falta el tipo de cambio: ofrece registrarlo.
 - **CSV:** pídelo con el cliente HTTP (exige sesión y `X-Workspace-Id`) como `blob` y descárgalo con `URL.createObjectURL`; un enlace directo no funciona. Pon tú el nombre del archivo.
 - **Foto de la meta:** `DELETE /savings/goals/{goalId}/cover` la quita. Para cambiarla basta con subir otra.
+
+### Notas de los pasos 11 a 13 (presupuestos, importación, historial y sesiones)
+
+- **Presupuestos:** `GET /budgets?month=` trae los límites; lo gastado sale de `GET /reports/by-category` del mismo mes. Un límite de 0 es válido.
+- **Importar:** sube el archivo con `FormData` en `file`, muestra `GET /imports/{id}` y confirma aparte. Pinta el motivo de cada fila con error. Tras confirmar, ofrece «Deshacer» (`DELETE /imports/{id}`).
+- Confirmar puede importar menos filas que las previstas: vuelve a mostrar los contadores de la respuesta.
+- **Borrar un movimiento:** ofrece «Deshacer» unos segundos con `POST /transactions/{id}/restore`. Con 409 `TRANSACTION_NOT_RESTORABLE` muestra el `detail`.
+- **Historial:** solo para el dueño. La respuesta es `{ items, nextCursor }`. `changes` trae por campo `before` y `after`; falta el que no exista.
+- **Sesiones** (Ajustes): `device` es el `User-Agent` completo; muestra navegador y sistema. Marca la que trae `current`.
+- **Salir de un espacio:** `DELETE /workspaces/{id}/members/{miUserId}`; después cambia a otro espacio.
+- **429:** `Retry-After` dice cuántos segundos esperar. El navegador puede leer `X-Request-Id`, `Content-Disposition`, `ETag` y `Retry-After`.
+- El API solo acepta peticiones desde `FRONTEND_URL` (en desarrollo, `http://localhost:4200`).

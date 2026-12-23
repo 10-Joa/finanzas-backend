@@ -79,8 +79,10 @@ class RefreshSessionService implements RefreshSessionUseCase {
                         return Mono.<AuthSession>error(new ForbiddenException("AUTH_ACCOUNT_DISABLED", "La cuenta está deshabilitada"));
                     }
                     UUID newId = UUID.randomUUID();
-                    return tx.inTransaction(sessions.open(user, newId)
-                            .flatMap(session -> refreshTokens.revoke(token.id(), newId, now).thenReturn(session)));
+                    // Primero se anula: si llegan dos renovaciones con el mismo token, solo una lo consigue.
+                    return tx.inTransaction(refreshTokens.revoke(token.id(), newId, now)
+                            .flatMap(revoked -> revoked ? sessions.open(user, newId, token.sessionStartedAt())
+                                    : Mono.<AuthSession>error(invalid())));
                 });
     }
 

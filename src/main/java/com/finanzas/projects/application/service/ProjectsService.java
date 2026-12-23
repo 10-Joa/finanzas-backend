@@ -14,6 +14,7 @@ import com.finanzas.projects.domain.Project;
 import com.finanzas.projects.domain.ProjectDraft;
 import com.finanzas.projects.domain.ProjectProgressCalculator;
 import com.finanzas.projects.domain.ProjectStatus;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.NotFoundException;
@@ -36,14 +37,16 @@ class ProjectsService implements ManageProjectsUseCase, ProjectsQuery {
     private final LedgerFacade ledger;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
     ProjectsService(ProjectRepository projects, ProjectPaymentsQueryPort payments, LedgerFacade ledger, TransactionRunner tx,
-                    Clock clock) {
+                    Clock clock, ChangeLog changes) {
         this.projects = projects;
         this.payments = payments;
         this.ledger = ledger;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -78,7 +81,8 @@ class ProjectsService implements ManageProjectsUseCase, ProjectsQuery {
     public Mono<Project> create(WorkspaceAccess access, ProjectCommand command) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
-            return tx.inTransaction(projects.save(Project.create(access.workspaceId(), draft(command))));
+            return tx.inTransaction(projects.save(Project.create(access.workspaceId(), draft(command)))
+                    .flatMap(saved -> changes.created(access, "project", saved.id(), saved).thenReturn(saved)));
         }).doOnSuccess(p -> log(access, "creado", p.id()));
     }
 
@@ -88,7 +92,8 @@ class ProjectsService implements ManageProjectsUseCase, ProjectsQuery {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             return tx.inTransaction(projects.findByIdForUpdate(access.workspaceId(), projectId)
                     .switchIfEmpty(notFound())
-                    .flatMap(current -> projects.update(current.revise(draft(command)))));
+                    .flatMap(current -> projects.update(current.revise(draft(command)))
+                            .flatMap(saved -> changes.updated(access, "project", projectId, current, saved).thenReturn(saved))));
         }).doOnSuccess(p -> log(access, "actualizado", projectId));
     }
 
@@ -99,11 +104,11 @@ class ProjectsService implements ManageProjectsUseCase, ProjectsQuery {
             WorkspaceId ws = access.workspaceId();
             return tx.inTransaction(projects.findByIdForUpdate(ws, projectId)
                     .switchIfEmpty(notFound())
-                    .flatMap(project -> payments.projectHasMovements(ws, projectId))
-                    .flatMap(used -> used
+                    .flatMap(project -> payments.projectHasMovements(ws, projectId).flatMap(used -> used
                             ? Mono.<Void>error(new ConflictException("PROJECT_HAS_PAYMENTS",
                             "El proyecto tiene pagos registrados o programados; cancélalo en vez de borrarlo"))
-                            : projects.markDeleted(ws, projectId, clock.instant())));
+                            : projects.markDeleted(ws, projectId, clock.instant())
+                                    .then(Mono.defer(() -> changes.deleted(access, "project", projectId, project))))));
         }).doOnSuccess(done -> log(access, "borrado", projectId));
     }
 

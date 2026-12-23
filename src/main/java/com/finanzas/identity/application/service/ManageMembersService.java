@@ -4,11 +4,13 @@ import com.finanzas.identity.application.port.in.ManageMembersUseCase;
 import com.finanzas.identity.application.port.out.MembershipRepository;
 import com.finanzas.identity.domain.Member;
 import com.finanzas.identity.domain.Role;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,11 +25,13 @@ class ManageMembersService implements ManageMembersUseCase {
     private final WorkspaceAccessService access;
     private final MembershipRepository memberships;
     private final TransactionRunner tx;
+    private final ChangeLog changes;
 
-    ManageMembersService(WorkspaceAccessService access, MembershipRepository memberships, TransactionRunner tx) {
+    ManageMembersService(WorkspaceAccessService access, MembershipRepository memberships, TransactionRunner tx, ChangeLog changes) {
         this.access = access;
         this.memberships = memberships;
         this.tx = tx;
+        this.changes = changes;
     }
 
     @Override
@@ -46,7 +50,10 @@ class ManageMembersService implements ManageMembersUseCase {
                             return Mono.<Member>error(new BusinessRuleException("CANNOT_CHANGE_OWNER",
                                     "No se puede cambiar el rol del dueño del espacio"));
                         }
-                        return tx.inTransaction(memberships.updateRole(workspaceId, target, newRole))
+                        return tx.inTransaction(memberships.updateRole(workspaceId, target, newRole)
+                                        .then(Mono.defer(() -> member.role() == newRole ? Mono.empty()
+                                                : changes.record(workspaceId, actor, "member", target.value(), ChangeLog.UPDATE,
+                                                        Map.of("role", Map.of("before", member.role().name(), "after", newRole.name()))))))
                                 .thenReturn(member.withRole(newRole));
                     })
                     .doOnSuccess(member -> log.info("Rol de miembro cambiado user={} workspace={} miembro={} rol={}",
@@ -56,7 +63,8 @@ class ManageMembersService implements ManageMembersUseCase {
 
     @Override
     public Mono<Void> remove(UserId actor, WorkspaceId workspaceId, UserId target) {
-        return access.require(actor, workspaceId, Role.OWNER).flatMap(owner ->
+        // Quitarse a sí mismo es salir del espacio: lo puede hacer cualquier miembro (el dueño no).
+        return access.require(actor, workspaceId, actor.equals(target) ? Role.VIEWER : Role.OWNER).flatMap(allowed ->
                 memberships.findMember(workspaceId, target)
                         .switchIfEmpty(Mono.error(ManageMembersService::memberNotFound))
                         .flatMap(member -> {
@@ -64,7 +72,9 @@ class ManageMembersService implements ManageMembersUseCase {
                                 return Mono.<Void>error(new BusinessRuleException("CANNOT_REMOVE_OWNER",
                                         "No se puede quitar al dueño del espacio"));
                             }
-                            return tx.inTransaction(memberships.remove(workspaceId, target));
+                            return tx.inTransaction(memberships.remove(workspaceId, target)
+                                    .then(Mono.defer(() -> changes.record(workspaceId, actor, "member", target.value(), ChangeLog.DELETE,
+                                            Map.of("name", Map.of("before", member.name()), "role", Map.of("before", member.role().name()))))));
                         })
                         .doOnSuccess(done -> log.info("Miembro quitado user={} workspace={} miembro={}",
                                 actor.value(), workspaceId.value(), target.value())));

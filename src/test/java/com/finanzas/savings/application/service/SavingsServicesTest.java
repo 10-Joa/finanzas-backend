@@ -9,6 +9,7 @@ import com.finanzas.identity.api.WorkspaceSettings;
 import com.finanzas.identity.api.WorkspaceSettingsProvider;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
@@ -24,6 +25,7 @@ import com.finanzas.savings.domain.GoalProfile;
 import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.savings.support.FakeSavingsLedger;
 import com.finanzas.savings.support.InMemoryGoals;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
@@ -54,9 +56,11 @@ class SavingsServicesTest {
     private final PassThroughTransactionRunner tx = new PassThroughTransactionRunner();
     private final WorkspaceSettingsProvider settings = id -> Mono.just(new WorkspaceSettings(id, Currency.getInstance("PEN"),
             ZoneId.of("America/Lima"), DayOfWeek.MONDAY, CardCriterion.ON_PAYMENT));
-    private final GoalsService goals = new GoalsService(store, store, ledger, settings, tx, clock);
-    private final GoalDetailsService details = new GoalDetailsService(store, tx, clock);
-    private final ContributionsService contributions = new ContributionsService(store, store, ledger, settings, tx, clock);
+    private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
+    private final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
+    private final GoalsService goals = new GoalsService(store, store, ledger, settings, tx, clock, changes);
+    private final GoalDetailsService details = new GoalDetailsService(store, tx, clock, changes);
+    private final ContributionsService contributions = new ContributionsService(store, store, ledger, settings, tx, clock, changes);
     private final SavingsLedgerHooks hooks = new SavingsLedgerHooks(store, store, ledger, clock);
     private final WorkspaceAccess editor = as(WorkspaceRole.EDITOR);
     private final WorkspaceAccess viewer = as(WorkspaceRole.VIEWER);
@@ -186,7 +190,7 @@ class SavingsServicesTest {
             }
         };
         racing.save(trip).block();
-        ContributionsService service = new ContributionsService(racing, racing, ledger, settings, tx, clock);
+        ContributionsService service = new ContributionsService(racing, racing, ledger, settings, tx, clock, changes);
         assertThat(service.add(editor, trip.id(), track("300"), "k").block().amount()).isEqualByComparingTo("300");
         assertThat(racing.findByGoal(ws, trip.id()).count().block()).isEqualTo(1);
     }

@@ -30,11 +30,12 @@ Plantilla de mensaje:
 | 9A | Metas de ahorro: ficha, lugares, rubros, aportes y resumen | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G19 y `docs/adr/0015` |
 | 9B | Metas de ahorro: avance, simulador, opciones por plazo, foto y borrado de aportes de seguimiento | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G20 y `docs/adr/0016` |
 | 10 | Reportes completos y exportación (reports B); quitar la foto de una meta | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G21 y `docs/adr/0017` |
-| 11 | Presupuestos e importación CSV | Pendiente |
-| 12 | Auditoría | Pendiente |
-| 13 | Cierre del backend: endurecimiento y operación | Pendiente |
+| 11 | Presupuestos e importación CSV o Excel; restaurar movimientos | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G22 y `docs/adr/0018` |
+| 12 | Auditoría | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G23 y `docs/adr/0019` |
+| 13 | Cierre del backend: endurecimiento y operación | **Hecho, salvo el correo real**; probado con Postman. Detalle en `03-BACK.md` G24 y `docs/adr/0020` |
+| 14 | Envío real de correos | Pendiente: primero elegir entre proveedor externo y servidor SMTP |
 
-Endpoints del contrato: **104** (dos agregados en el paso 9B y uno en el 10); implementados (pasos 1 a 10): **96**; pendientes: **8**.
+Endpoints del contrato: **108** (dos agregados en el paso 9B, uno en el 10 y cuatro en el 13); **todos implementados**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -695,7 +696,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 - Importación en tres tiempos: **subir** (hasta 10 MB, CSV o Excel) → **previsualizar** (OK, DUPLICATE, ERROR por fila) → **confirmar** (crea movimientos solo de las filas OK) → **deshacer** (borra lógicamente lo creado)
 - Duplicado = misma fecha, monto y nota que un movimiento existente
 - Estados del lote: `UPLOADED` → `PREVIEWED` → `CONFIRMED` | `UNDONE` (409 `IMPORT_INVALID_STATE` si no corresponde)
-- **Hueco del contrato:** falta definir el mapeo de columnas. Propuesta: cabecera fija (`date,type,amount,account,category,note`) y, más adelante, un parámetro `mapping`. Decídelo al empezar y actualiza el contrato
+- **Mapeo de columnas (resuelto):** por el nombre de la cabecera, en español o inglés (ADR 0018)
 
 **Piezas a crear:**
 
@@ -774,7 +775,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 - **Rendimiento:** revisar con `EXPLAIN` los reportes y los listados; caché corta de la comprobación de sesión si hace falta
 - **Huecos del contrato por cerrar:** servir la foto de la meta, mapeo de columnas de la importación, **restaurar movimientos** de la papelera, abandonar un espacio (que un miembro se salga)
 - **Sesiones:** listar las sesiones activas, «cerrar sesión en otros dispositivos» y limitar su cantidad (por ejemplo 5, anulando la más antigua)
-- **Limpieza:** job que purga lo borrado lógicamente tras un tiempo definido
+- **Limpieza:** job de sesiones, enlaces e importaciones sin confirmar. Lo borrado lógicamente no se purga (ADR 0020)
 
 **Piezas a crear:**
 
@@ -818,15 +819,15 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 
 ## 7. Decisiones abiertas y huecos del contrato
 
-- **Correo real:** se decide al terminar todo el backend (paso 13), comparando un proveedor externo con un servidor SMTP propio. Mientras tanto el correo sale en el log o en Mailpit. El puerto `SendEmailPort` ya permite cambiarlo sin tocar los casos de uso.
+- **Correo real (paso 14, lo siguiente):** comparar un proveedor externo con un servidor SMTP propio. Mientras tanto el correo sale en el log o en Mailpit. El puerto `SendEmailPort` ya permite cambiarlo sin tocar los casos de uso.
 - **Almacenamiento de las fotos de metas:** resuelto en el 9B, en PostgreSQL (ADR 0016).
 - **Quitar la foto de una meta** sin poner otra: resuelto en el paso 10 con `DELETE /savings/goals/{goalId}/cover`.
-- **Mapeo de columnas de la importación** (paso 11) y **restaurar movimientos borrados** (paso 13): hoy no están en el contrato.
+- **Mapeo de columnas de la importación** y **restaurar movimientos borrados**: resueltos (ADR 0018 y 0020).
 - **Dónde guarda el frontend el refresh token** (F1): `sessionStorage`/`IndexedDB` o cookie `HttpOnly` (esto último cambia el contrato).
-- **Abandonar un espacio** (que un miembro se salga por su cuenta) y transferir la propiedad: fuera del contrato actual.
+- **Abandonar un espacio:** resuelto en el paso 13. **Transferir la propiedad** sigue fuera del contrato.
 - **Categorías iniciales:** la lista propuesta en el paso 3 está pendiente de tu aprobación.
-- **Rotación de claves JWT con JWKS** y caché de la comprobación de sesión: paso 13, si el volumen lo pide.
-- **Despliegue:** VPS o plataforma administrada, dominio y HTTPS (paso 13).
+- **Rotación de claves JWT con JWKS** y caché de la comprobación de sesión: descartadas por ahora (ADR 0020).
+- **Despliegue:** la pila está lista en `deploy/`; falta elegir servidor y dominio.
 
 ## 8. Cómo cerrar un paso
 

@@ -12,6 +12,7 @@ import com.finanzas.installments.domain.InterestType;
 import com.finanzas.installments.domain.PlanDraft;
 import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.Money;
@@ -36,14 +37,16 @@ class InstallmentPlansService implements ManageInstallmentPlansUseCase, Installm
     private final WorkspaceToday today;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
     InstallmentPlansService(InstallmentPlanRepository plans, LedgerFacade ledger, WorkspaceToday today, TransactionRunner tx,
-                            Clock clock) {
+                            Clock clock, ChangeLog changes) {
         this.plans = plans;
         this.ledger = ledger;
         this.today = today;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -76,7 +79,8 @@ class InstallmentPlansService implements ManageInstallmentPlansUseCase, Installm
                         InterestType.parseOrDefault(c.interestType()), c.annualRate(), c.firstDueDate(),
                         c.estimatedInstallment() == null ? null : new Money(c.estimatedInstallment(), card.currency())));
                 return tx.inTransaction((c.registerPurchase() ? registerPurchase(access, c, plan) : Mono.just(plan))
-                        .flatMap(plans::save));
+                        .flatMap(plans::save)
+                        .flatMap(saved -> changes.created(access, "installment_plan", saved.id(), saved).thenReturn(saved)));
             }).doOnSuccess(saved -> log.info("Plan de cuotas creado user={} workspace={} plan={} cuotas={}",
                     access.userId().value(), access.workspaceId().value(), saved.id(), saved.installments().size()));
         });
@@ -90,7 +94,8 @@ class InstallmentPlansService implements ManageInstallmentPlansUseCase, Installm
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("El plan de cuotas")))
                             .flatMap(plan -> {
                                 plan.requireDeletable();
-                                return plans.markDeleted(access.workspaceId(), planId, clock.instant());
+                                return plans.markDeleted(access.workspaceId(), planId, clock.instant())
+                                        .then(Mono.defer(() -> changes.deleted(access, "installment_plan", planId, plan)));
                             }))
                     .doOnSuccess(done -> log.info("Plan de cuotas borrado user={} workspace={} plan={}",
                             access.userId().value(), access.workspaceId().value(), planId));

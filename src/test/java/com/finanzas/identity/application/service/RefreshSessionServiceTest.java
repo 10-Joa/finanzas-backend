@@ -18,7 +18,10 @@ import com.finanzas.identity.support.TestProperties;
 import com.finanzas.shared.domain.UnauthorizedException;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Duration;
+import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 
 class RefreshSessionServiceTest {
 
@@ -64,6 +67,31 @@ class RefreshSessionServiceTest {
         expectInvalid(first.refreshToken());          // el token viejo vuelve a aparecer: se asume robo
         expectInvalid(second.refreshToken());         // y el nuevo también queda anulado
         assertThat(refreshTokens.activeCount(first.user().id())).isEqualTo(0L);
+    }
+
+    /** Las dos leyeron el token cuando aún valía; la otra ya lo anuló. */
+    @Test
+    void de_dos_renovaciones_a_la_vez_solo_una_lo_consigue() {
+        AuthSession first = openSession();
+        RefreshToken read = refreshTokens.get(opaque.hash(first.refreshToken()));
+        service.refresh(first.refreshToken()).block();
+        InMemoryRefreshTokenRepository late = new InMemoryRefreshTokenRepository() {
+            @Override
+            public Mono<RefreshToken> findByHash(String hash) {
+                return Mono.just(read);
+            }
+
+            @Override
+            public Mono<Boolean> revoke(UUID id, UUID replacedBy, Instant at) {
+                return refreshTokens.revoke(id, replacedBy, at);
+            }
+        };
+        RefreshSessionService second = new RefreshSessionService(late, users, opaque,
+                new SessionIssuer(new FakeTokenIssuer(), opaque, late, TestProperties.defaults(), clock), new PassThroughTransactionRunner(), clock);
+        assertThat(Expect.thrown(UnauthorizedException.class, () -> second.refresh(first.refreshToken()).block()).code())
+                .isEqualTo("AUTH_REFRESH_INVALID");
+        assertThat(late.count()).isZero();
+        assertThat(refreshTokens.activeCount(first.user().id())).isEqualTo(1L);
     }
 
     @Test

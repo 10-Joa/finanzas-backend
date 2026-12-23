@@ -8,6 +8,7 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.identity.api.WorkspaceSettings;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import com.finanzas.projects.application.port.in.AreaCommand;
@@ -22,6 +23,7 @@ import com.finanzas.projects.domain.ProjectArea;
 import com.finanzas.projects.domain.ProjectItem;
 import com.finanzas.projects.support.FakeProjectLedger;
 import com.finanzas.projects.support.InMemoryProjectRepository;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
@@ -50,8 +52,10 @@ class ProjectServicesTest {
     private final InMemoryProjectRepository repository = new InMemoryProjectRepository();
     private final FakeProjectLedger ledger = new FakeProjectLedger();
     private final PassThroughTransactionRunner tx = new PassThroughTransactionRunner();
-    private final ProjectsService projects = new ProjectsService(repository, ledger, ledger, tx, clock);
-    private final AreasAndItemsService details = new AreasAndItemsService(repository, ledger, tx, clock);
+    private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
+    private final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
+    private final ProjectsService projects = new ProjectsService(repository, ledger, ledger, tx, clock, changes);
+    private final AreasAndItemsService details = new AreasAndItemsService(repository, ledger, tx, clock, changes);
     private final ProjectPaymentsService payments = new ProjectPaymentsService(repository, ledger, id -> Mono.just(new WorkspaceSettings(id,
             Currency.getInstance("PEN"), ZoneId.of("America/Lima"), DayOfWeek.MONDAY, CardCriterion.ON_PAYMENT)), tx, clock);
     private final WorkspaceAccess editor = as(WorkspaceRole.EDITOR);

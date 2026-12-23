@@ -84,6 +84,15 @@ class R2dbcContributionRepository implements ContributionRepository {
     }
 
     @Override
+    public Mono<Boolean> existsForTransaction(WorkspaceId workspaceId, UUID transactionId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM savings_contributions WHERE workspace_id = :ws AND transaction_id = :transaction) AS found")
+                .bind("ws", workspaceId.value())
+                .bind("transaction", transactionId)
+                .map(row -> row.get("found", Boolean.class))
+                .one();
+    }
+
+    @Override
     public Mono<BigDecimal> sumSince(WorkspaceId workspaceId, UUID goalId, LocalDate from) {
         return db.sql("SELECT COALESCE(SUM(amount), 0) AS total FROM savings_contributions "
                         + "WHERE workspace_id = :ws AND goal_id = :goal AND date >= :from AND deleted_at IS NULL")

@@ -10,10 +10,13 @@ import com.finanzas.ledger.application.port.out.CardStatementRepository;
 import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.CardStatement;
 import com.finanzas.ledger.domain.StatementPeriod;
+import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.domain.ChangeSet;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.NotFoundException;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,10 +31,12 @@ class ManageStatementsService implements ManageStatementsUseCase {
 
     private final AccountRepository accounts;
     private final CardStatementRepository statements;
+    private final ChangeLog changes;
 
-    ManageStatementsService(AccountRepository accounts, CardStatementRepository statements) {
+    ManageStatementsService(AccountRepository accounts, CardStatementRepository statements, ChangeLog changes) {
         this.accounts = accounts;
         this.statements = statements;
+        this.changes = changes;
     }
 
     @Override
@@ -49,14 +54,26 @@ class ManageStatementsService implements ManageStatementsUseCase {
             StatementPeriod parsed = StatementPeriod.parse(period);
             return requireCard(access, accountId).flatMap(card ->
                     statements.find(access.workspaceId(), accountId, parsed)
-                            .map(existing -> Optional.ofNullable(existing.paidAt()))
-                            .defaultIfEmpty(Optional.<Instant>empty())
-                            .flatMap(paidAt -> statements.upsert(access.workspaceId(), CardStatement.of(card, parsed,
-                                    command.closingDate(), command.dueDate(), command.statementAmount(),
-                                    command.minimumPayment(), paidAt.orElse(null)))))
+                            .map(Optional::of)
+                            .defaultIfEmpty(Optional.<CardStatement>empty())
+                            .flatMap(existing -> statements.upsert(access.workspaceId(), CardStatement.of(card, parsed,
+                                            command.closingDate(), command.dueDate(), command.statementAmount(),
+                                            command.minimumPayment(), existing.map(CardStatement::paidAt).orElse(null)))
+                                    .flatMap(saved -> announce(access, existing.orElse(null), saved).thenReturn(saved))))
                     .doOnSuccess(saved -> log.info("Estado de cuenta guardado user={} workspace={} cuenta={} periodo={}",
                             access.userId().value(), access.workspaceId().value(), accountId, parsed));
         });
+    }
+
+    /** Un estado de cuenta se reconoce por su tarjeta y su periodo: por eso el periodo va siempre. */
+    private Mono<Void> announce(WorkspaceAccess access, CardStatement before, CardStatement after) {
+        Map<String, Object> fields = ChangeSet.between(before, after);
+        if (fields.isEmpty()) {
+            return Mono.empty();
+        }
+        fields.put("period", Map.of("after", after.period().toString()));
+        return changes.record(access.workspaceId(), access.userId(), "card_statement", after.accountId(),
+                before == null ? ChangeLog.CREATE : ChangeLog.UPDATE, fields);
     }
 
     /** La cuenta debe existir en el espacio y ser una tarjeta de crédito. */

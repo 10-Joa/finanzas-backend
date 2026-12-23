@@ -22,6 +22,7 @@ import com.finanzas.ledger.support.InMemoryCardStatementRepository;
 import com.finanzas.ledger.support.InMemoryCategoryRepository;
 import com.finanzas.ledger.support.InMemoryExchangeRateRepository;
 import com.finanzas.ledger.support.InMemoryTransactionRepository;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
@@ -60,26 +61,28 @@ class LedgerScenario {
             DayOfWeek.MONDAY, CardCriterion.ON_PAYMENT));
 
     final AccountUsageGuard guard = new AccountUsageGuard(contributors);
-    final ManageAccountsService manageAccounts = new ManageAccountsService(accounts, usage, guard, tx, clock);
+    final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
+    final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
+    final ManageAccountsService manageAccounts = new ManageAccountsService(accounts, usage, guard, tx, clock, changes);
     final AccountQueryService accountQuery = new AccountQueryService(accounts);
-    final ManageStatementsService manageStatements = new ManageStatementsService(accounts, statements);
+    final ManageStatementsService manageStatements = new ManageStatementsService(accounts, statements, changes);
     final SeedDefaultCategoriesService seed = new SeedDefaultCategoriesService(categories, tx, clock);
     final ListCategoriesService listCategories = new ListCategoriesService(categories, seed);
     final ManageCategoriesService manageCategories = new ManageCategoriesService(categories,
-            new CategoryUsageGuard(usage, categoryContributors), tx, clock);
+            new CategoryUsageGuard(usage, categoryContributors), tx, clock, changes);
 
     final LedgerContext context = new LedgerContext(settings, clock);
     final ExchangeRateLookup lookup = new ExchangeRateLookup(rates);
     final TransactionAssembler assembler = new TransactionAssembler(accounts, categories, lookup);
     final List<ProjectLinkValidator> projectLinkValidators = new ArrayList<>();
     final ProjectLinks projectLinks = new ProjectLinks(projectLinkValidators);
-    final RegisterTransactionService register = new RegisterTransactionService(context, assembler, projectLinks, transactions, tx, events, clock);
-    final UpdateTransactionService update = new UpdateTransactionService(context, assembler, projectLinks, transactions, tx, updateParticipants, events, clock);
-    final DeleteTransactionService delete = new DeleteTransactionService(transactions, tx, deletionParticipants, clock);
-    final ConfirmTransactionService confirm = new ConfirmTransactionService(context, transactions, tx, events, clock);
+    final RegisterTransactionService register = new RegisterTransactionService(context, assembler, projectLinks, transactions, tx, events, clock, changes);
+    final UpdateTransactionService update = new UpdateTransactionService(context, assembler, projectLinks, transactions, tx, updateParticipants, events, clock, changes);
+    final DeleteTransactionService delete = new DeleteTransactionService(transactions, tx, deletionParticipants, clock, changes);
+    final ConfirmTransactionService confirm = new ConfirmTransactionService(context, transactions, tx, events, clock, changes);
     final TransactionQueryService transactionQuery = new TransactionQueryService(transactions);
     final AccountBalancesService balances = new AccountBalancesService(context, balanceQuery, lookup);
-    final ExchangeRatesService exchangeRates = new ExchangeRatesService(rates);
+    final ExchangeRatesService exchangeRates = new ExchangeRatesService(rates, changes);
     final LedgerFacadeService facade = new LedgerFacadeService(register, assembler, accounts, lookup, listCategories,
             manageCategories, transactions, clock);
 

@@ -1,11 +1,13 @@
 package com.finanzas.ledger.support;
 
 import com.finanzas.ledger.application.port.out.TransactionRepository;
+import com.finanzas.ledger.domain.MovementKey;
 import com.finanzas.ledger.domain.Transaction;
 import com.finanzas.ledger.domain.TransactionCursor;
 import com.finanzas.ledger.domain.TransactionFilter;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -87,6 +89,29 @@ public class InMemoryTransactionRepository implements TransactionRepository {
     public Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at) {
         deleted.add(id);
         return Mono.empty();
+    }
+
+    @Override
+    public Mono<Void> markAllDeleted(WorkspaceId workspaceId, List<UUID> ids, Instant at) {
+        saved.stream().filter(t -> t.workspaceId().equals(workspaceId) && ids.contains(t.id())).forEach(t -> deleted.add(t.id()));
+        return Mono.empty();
+    }
+
+    @Override
+    public Mono<Transaction> findDeleted(WorkspaceId workspaceId, UUID id) {
+        return Mono.justOrEmpty(saved.stream()
+                .filter(t -> t.id().equals(id) && t.workspaceId().equals(workspaceId) && deleted.contains(t.id())).findFirst());
+    }
+
+    @Override
+    public Mono<Void> restore(WorkspaceId workspaceId, UUID id) {
+        return Mono.fromRunnable(() -> deleted.remove(id));
+    }
+
+    @Override
+    public Flux<MovementKey> findKeys(WorkspaceId workspaceId, LocalDate from, LocalDate to) {
+        return Flux.fromIterable(saved).filter(t -> t.workspaceId().equals(workspaceId) && !deleted.contains(t.id()))
+                .filter(t -> !t.date().isBefore(from) && !t.date().isAfter(to)).map(MovementKey::of);
     }
 
     @Override

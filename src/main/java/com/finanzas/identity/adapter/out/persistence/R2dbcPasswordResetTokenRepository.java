@@ -49,6 +49,13 @@ class R2dbcPasswordResetTokenRepository implements PasswordResetTokenRepository 
                 .then();
     }
 
+    @Override
+    public Mono<Long> deleteExpired(Instant before) {
+        return db.sql("DELETE FROM password_reset_tokens WHERE expires_at < :before")
+                .bind("before", RowMapping.timestamp(before))
+                .fetch().rowsUpdated();
+    }
+
     private static PasswordResetToken toToken(Row row) {
         return new PasswordResetToken(
                 row.get("id", UUID.class),

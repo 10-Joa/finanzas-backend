@@ -33,4 +33,11 @@ public class InMemoryPasswordResetTokenRepository implements PasswordResetTokenR
         byId.put(id, new PasswordResetToken(t.id(), t.userId(), t.tokenHash(), t.expiresAt(), at));
         return Mono.empty();
     }
+
+    @Override
+    public Mono<Long> deleteExpired(Instant before) {
+        int size = byId.size();
+        byId.values().removeIf(t -> t.expiresAt().isBefore(before));
+        return Mono.just((long) size - byId.size());
+    }
 }

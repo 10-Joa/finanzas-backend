@@ -12,6 +12,7 @@ import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.Money;
@@ -20,6 +21,7 @@ import com.finanzas.shared.domain.ValidationException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Currency;
+import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,6 +36,8 @@ import reactor.core.publisher.Mono;
 @Service
 class PayInstallmentService implements PayInstallmentUseCase {
 
+    /** Con ella empiezan las claves de los dos movimientos de un pago: así se reconocen si alguien intenta restaurarlos. */
+    static final String KEY_PREFIX = "installment-";
     static final String INTEREST_CATEGORY = "Intereses y comisiones";
     private static final Logger log = LoggerFactory.getLogger(PayInstallmentService.class);
 
@@ -41,17 +45,19 @@ class PayInstallmentService implements PayInstallmentUseCase {
     private final LedgerFacade ledger;
     private final WorkspaceToday today;
     private final TransactionRunner tx;
+    private final ChangeLog changes;
 
-    PayInstallmentService(InstallmentPlanRepository plans, LedgerFacade ledger, WorkspaceToday today, TransactionRunner tx) {
+    PayInstallmentService(InstallmentPlanRepository plans, LedgerFacade ledger, WorkspaceToday today, TransactionRunner tx, ChangeLog changes) {
         this.plans = plans;
         this.ledger = ledger;
         this.today = today;
         this.tx = tx;
+        this.changes = changes;
     }
 
     /** El egreso del interés se encuentra después por el movimiento del pago: si ese se borra, este también. */
     static String interestKey(UUID paymentTransactionId) {
-        return "installment-interest:" + paymentTransactionId;
+        return KEY_PREFIX + "interest:" + paymentTransactionId;
     }
 
     @Override
@@ -85,11 +91,15 @@ class PayInstallmentService implements PayInstallmentUseCase {
             Money transferred = sameCurrency ? toCard : toCard.convertTo(from.currency(), rate);
             Money interest = leaving.minus(transferred);
             return ledger.registerTransfer(access, date, transferred.amount(), from.id(), plan.cardAccountId(),
-                            sameCurrency ? null : toCard.amount(), noteOr(command.note(), label), null, null)
+                            sameCurrency ? null : toCard.amount(), noteOr(command.note(), label), null,
+                            KEY_PREFIX + "payment:" + UUID.randomUUID())
                     .flatMap(payment -> registerInterest(access, date, interest, from.id(), "Intereses · " + label, payment)
                             .then(Mono.defer(() -> {
                                 InstallmentPlan updated = plan.pay(number, actual, payment.id());
                                 return plans.savePayment(updated, number)
+                                        .then(Mono.defer(() -> changes.record(access.workspaceId(), access.userId(), "installment_plan",
+                                                plan.id(), "PAY", Map.of("installment", Map.of("after", number),
+                                                        "actualAmount", Map.of("after", actual.amount())))))
                                         .thenReturn(updated.installments().get(number - 1));
                             })));
         });

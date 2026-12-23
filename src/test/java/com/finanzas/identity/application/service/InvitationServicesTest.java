@@ -55,6 +55,13 @@ class InvitationServicesTest {
     }
 
     @Test
+    void el_historial_no_guarda_el_correo_completo_ni_el_enlace() {
+        InvitationView view = invite("beto@correo.com", "EDITOR");
+        assertThat(s.changeEvents.published()).singleElement().extracting("entity", "action").containsExactly("invitation", "CREATE");
+        assertThat(s.changeEvents.published().toString()).doesNotContain("beto@correo.com").doesNotContain(token(view));
+    }
+
+    @Test
     void envia_el_correo_con_el_enlace_quien_invita_y_el_espacio() {
         invite("nueva@correo.com", "EDITOR");
 

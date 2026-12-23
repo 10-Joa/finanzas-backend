@@ -9,6 +9,7 @@ import com.finanzas.identity.api.WorkspaceSettings;
 import com.finanzas.identity.api.WorkspaceSettingsProvider;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.savings.application.port.in.ContributionCommand;
 import com.finanzas.savings.domain.Contribution;
@@ -18,6 +19,7 @@ import com.finanzas.savings.domain.GoalProgress;
 import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.savings.support.FakeSavingsLedger;
 import com.finanzas.savings.support.InMemoryGoals;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
@@ -47,8 +49,10 @@ class ForecastAndCoverServicesTest {
     private final WorkspaceSettingsProvider settings = id -> Mono.just(new WorkspaceSettings(id, Currency.getInstance("PEN"),
             ZoneId.of("America/Lima"), DayOfWeek.MONDAY, CardCriterion.ON_PAYMENT));
     private final GoalForecastService forecast = new GoalForecastService(store, store, settings, clock);
-    private final GoalCoverService covers = new GoalCoverService(store, store, tx);
-    private final ContributionsService contributions = new ContributionsService(store, store, new FakeSavingsLedger(), settings, tx, clock);
+    private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
+    private final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
+    private final GoalCoverService covers = new GoalCoverService(store, store, tx, changes);
+    private final ContributionsService contributions = new ContributionsService(store, store, new FakeSavingsLedger(), settings, tx, clock, changes);
     private final WorkspaceAccess editor = as(WorkspaceRole.EDITOR);
     private final WorkspaceAccess viewer = as(WorkspaceRole.VIEWER);
     private final WorkspaceAccess stranger = new WorkspaceAccess(new WorkspaceId(UUID.randomUUID()), new UserId(UUID.randomUUID()), WorkspaceRole.OWNER);

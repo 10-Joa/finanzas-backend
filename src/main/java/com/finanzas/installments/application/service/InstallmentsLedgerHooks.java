@@ -5,6 +5,7 @@ import com.finanzas.installments.application.port.out.InstallmentPlanRepository;
 import com.finanzas.ledger.api.AccountUsageContributor;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.TransactionDeletionParticipant;
+import com.finanzas.ledger.api.TransactionOwner;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -15,7 +16,8 @@ import reactor.core.publisher.Mono;
  * movimiento con que se pagó una cuota, la cuota vuelve a pendiente y su egreso de intereses se borra también.
  */
 @Component
-class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDeletionParticipant {
+class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDeletionParticipant,
+        TransactionOwner {
 
     private final InstallmentPlanRepository plans;
     private final LedgerFacade ledger;
@@ -28,6 +30,11 @@ class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDel
     @Override
     public Mono<Boolean> isAccountInUse(WorkspaceId workspaceId, UUID accountId) {
         return plans.existsActiveWithCard(workspaceId, accountId);
+    }
+
+    @Override
+    public Mono<Boolean> owns(WorkspaceId workspaceId, UUID transactionId, String idempotencyKey) {
+        return Mono.just(idempotencyKey != null && idempotencyKey.startsWith(PayInstallmentService.KEY_PREFIX));
     }
 
     @Override

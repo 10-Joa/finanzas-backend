@@ -9,12 +9,15 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.identity.api.WorkspaceSettings;
 import com.finanzas.identity.api.WorkspaceSettingsProvider;
 import com.finanzas.identity.support.Expect;
+import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.recurring.application.port.in.RecurringRuleCommand;
 import com.finanzas.recurring.domain.RecurringRule;
 import com.finanzas.recurring.support.FakeLedger;
 import com.finanzas.recurring.support.InMemoryRecurringRuleRepository;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
@@ -45,7 +48,9 @@ class RecurringServicesTest {
     private final WorkspaceSettingsProvider settings = id -> Mono.justOrEmpty(zones.get(id)).map(zone -> new WorkspaceSettings(id,
             Currency.getInstance("PEN"), ZoneId.of(zone), DayOfWeek.MONDAY, CardCriterion.ON_PAYMENT));
     private final WorkspaceOwnerAccess owners = id -> Mono.just(new WorkspaceAccess(id, ownerId, WorkspaceRole.OWNER));
-    private final RecurringRulesService service = new RecurringRulesService(rules, ledger, settings, clock);
+    private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
+    private final ChangeLog changes = new ChangeLog(changeEvents, new PassThroughTransactionRunner(), clock);
+    private final RecurringRulesService service = new RecurringRulesService(rules, ledger, settings, clock, changes);
     private final GenerateDueTransactionsService job = new GenerateDueTransactionsService(rules, ledger, settings, owners, clock);
     private final RecurringUsage usage = new RecurringUsage(rules);
 

@@ -44,6 +44,14 @@ public class InMemoryInvitationRepository implements InvitationRepository {
     }
 
     @Override
+    public Mono<Void> revokeExpired(WorkspaceId workspaceId, EmailAddress email, Instant now) {
+        saved.replaceAll(i -> i.workspaceId().equals(workspaceId) && i.email().equals(email) && i.acceptedAt() == null
+                && i.revokedAt() == null && !i.isPending(now) ? new Invitation(i.id(), i.workspaceId(), i.email(), i.role(),
+                i.tokenHash(), i.expiresAt(), null, now, i.invitedBy(), i.createdAt()) : i);
+        return Mono.empty();
+    }
+
+    @Override
     public Flux<Invitation> listPending(WorkspaceId workspaceId, Instant now) {
         return Flux.fromIterable(saved.stream().filter(i -> i.workspaceId().equals(workspaceId) && i.isPending(now))
                 .sorted(Comparator.comparing(Invitation::createdAt).reversed()).toList());

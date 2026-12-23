@@ -13,6 +13,7 @@ import com.finanzas.identity.application.port.out.WorkspaceRepository;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.Invitation;
 import com.finanzas.identity.domain.Role;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.Masks;
@@ -21,8 +22,10 @@ import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -41,10 +44,11 @@ class InviteMemberService implements InviteMemberUseCase {
     private final TransactionRunner tx;
     private final IdentityProperties properties;
     private final Clock clock;
+    private final ChangeLog changes;
 
     InviteMemberService(WorkspaceAccessService access, MembershipRepository memberships, InvitationRepository invitations,
                         WorkspaceRepository workspaces, UserRepository users, OpaqueTokens opaqueTokens,
-                        SendEmailPort email, TransactionRunner tx, IdentityProperties properties, Clock clock) {
+                        SendEmailPort email, TransactionRunner tx, IdentityProperties properties, Clock clock, ChangeLog changes) {
         this.access = access;
         this.memberships = memberships;
         this.invitations = invitations;
@@ -55,6 +59,7 @@ class InviteMemberService implements InviteMemberUseCase {
         this.tx = tx;
         this.properties = properties;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -70,8 +75,7 @@ class InviteMemberService implements InviteMemberUseCase {
                 }
                 return invitations.existsPendingByEmail(workspaceId, address, now).flatMap(pending -> {
                     if (pending) {
-                        return Mono.<InvitationView>error(new ConflictException("INVITATION_PENDING",
-                                "Ya hay una invitación pendiente para ese correo"));
+                        return Mono.<InvitationView>error(pendingInvitation());
                     }
                     return issue(actor, workspaceId, address, role, now, command.sendEmail());
                 });
@@ -91,7 +95,13 @@ class InviteMemberService implements InviteMemberUseCase {
                                     opaqueTokens.hash(token), actor, now);
                             String link = properties.frontendUrl() + "/invitations#token=" + token;
                             // El correo sale después de guardar: si falla, la invitación existe y el dueño puede compartir el enlace.
-                            return tx.inTransaction(invitations.save(invitation))
+                            return tx.inTransaction(invitations.revokeExpired(workspaceId, address, now)
+                                            .then(Mono.defer(() -> invitations.save(invitation)))
+                                            .then(Mono.defer(() -> changes.record(workspaceId, actor, "invitation", invitation.id(),
+                                                    ChangeLog.CREATE, Map.of("email", Map.of("after", Masks.email(invitation.email().value())), "role", Map.of("after", invitation.role().name())))))
+                                            .thenReturn(invitation))
+                                    // Dos a la vez al mismo correo: el índice único deja pasar solo una.
+                                    .onErrorMap(DuplicateKeyException.class, e -> pendingInvitation())
                                     .then(sendEmail ? sendEmail(address, inviter.name(), workspace.name(), role, link) : Mono.<Void>empty())
                                     .thenReturn(new InvitationView(invitation, link))
                                     .doOnSuccess(view -> log.info(
@@ -112,6 +122,10 @@ class InviteMemberService implements InviteMemberUseCase {
                     log.error("No se pudo enviar el correo de invitación correo={}", Masks.email(address.value()), error);
                     return Mono.empty();
                 });
+    }
+
+    private static ConflictException pendingInvitation() {
+        return new ConflictException("INVITATION_PENDING", "Ya hay una invitación pendiente para ese correo");
     }
 
     private static String roleLabel(Role role) {

@@ -17,6 +17,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Currency;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -73,6 +74,43 @@ class TransactionAssembler {
                                                     toAccount.orElse(null), c.toAmount(), rate.orElse(null),
                                                     category.orElse(null), c.note(), c.projectId(), c.projectItemId())))));
         });
+    }
+
+    /** De dónde sale el último tipo de cambio guardado de una moneda a la base. */
+    interface RateSource {
+        Mono<Optional<BigDecimal>> rate(Currency from, LocalDate date);
+    }
+
+    /** Lo mismo con las cuentas y categorías del espacio ya leídas, para comprobar muchos movimientos. No acepta archivadas. */
+    Mono<TransactionDraft> draft(TransactionCommand c, Map<UUID, Account> accounts, Map<UUID, Category> categories,
+                                 RateSource rateSource, LedgerContext.Ctx ctx) {
+        return Mono.defer(() -> {
+            TransactionType type = TransactionType.parse(c.type(), "type");
+            TransactionStatus status = TransactionStatus.parseOrDefault(c.status(), "status");
+            if (c.date() == null) {
+                throw new ValidationException("date", "La fecha es obligatoria");
+            }
+            Account account = usable(accounts.get(c.accountId()), "accountId");
+            Optional<Account> toAccount = c.toAccountId() == null ? Optional.empty()
+                    : Optional.of(usable(accounts.get(c.toAccountId()), "toAccountId"));
+            Category category = c.categoryId() == null ? null : categories.get(c.categoryId());
+            if (c.categoryId() != null && (category == null || category.archived())) {
+                throw new ValidationException("categoryId", "La categoría no existe en este espacio o está archivada");
+            }
+            Mono<Optional<BigDecimal>> rate = account.currency().equals(ctx.base()) ? Mono.just(Optional.empty())
+                    : c.exchangeRate() != null ? Mono.just(Optional.of(c.exchangeRate()))
+                    : rateSource.rate(account.currency(), c.date());
+            return rate.map(found -> found.or(() -> impliedRate(c, toAccount, ctx.base())))
+                    .map(found -> new TransactionDraft(type, status, c.date(), c.amount(), account, toAccount.orElse(null),
+                            c.toAmount(), found.orElse(null), category, c.note(), c.projectId(), c.projectItemId()));
+        });
+    }
+
+    private static Account usable(Account account, String field) {
+        if (account == null || account.archived()) {
+            throw new ValidationException(field, "La cuenta no existe en este espacio o está archivada");
+        }
+        return account;
     }
 
     /** Ver {@code LedgerFacade.checkReferences}. */

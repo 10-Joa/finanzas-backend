@@ -8,6 +8,7 @@ import com.finanzas.ledger.application.port.in.ManageCategoriesUseCase;
 import com.finanzas.ledger.application.port.out.CategoryRepository;
 import com.finanzas.ledger.domain.Category;
 import com.finanzas.ledger.domain.CategoryKind;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.NotFoundException;
@@ -33,12 +34,14 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
     private final CategoryUsageGuard usage;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
-    ManageCategoriesService(CategoryRepository categories, CategoryUsageGuard usage, TransactionRunner tx, Clock clock) {
+    ManageCategoriesService(CategoryRepository categories, CategoryUsageGuard usage, TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.categories = categories;
         this.usage = usage;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -50,7 +53,8 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
             return tx.inTransaction(loadParent(workspaceId, command.parentId()).flatMap(parent -> {
                         Category category = Category.create(workspaceId, command.name(), kind, parent.orElse(null));
                         return categories.existsByName(workspaceId, kind, category.name(), category.parentId(), null)
-                                .flatMap(taken -> taken ? Mono.<Category>error(nameTaken()) : categories.save(category));
+                                .flatMap(taken -> taken ? Mono.<Category>error(nameTaken()) : categories.save(category))
+                                .flatMap(saved -> changes.created(access, "category", saved.id(), saved).thenReturn(saved));
                     }))
                     .onErrorMap(DuplicateKeyException.class, e -> nameTaken())
                     .doOnSuccess(created -> log.info("Categoría creada user={} workspace={} categoría={} tipo={}",
@@ -84,7 +88,9 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
                                                     updated.parentId(), categoryId)
                                                     .flatMap(taken -> taken
                                                             ? Mono.<Category>error(nameTaken())
-                                                            : categories.update(updated)));
+                                                            : categories.update(updated)
+                                                            .flatMap(saved -> changes.updated(access, "category", categoryId, current, saved)
+                                                                    .thenReturn(saved))));
                                         });
                             })))
                     .onErrorMap(DuplicateKeyException.class, e -> nameTaken())
@@ -105,7 +111,7 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
                                 all.add(root);
                                 Mono<Void> chain = Mono.empty();
                                 for (Category category : all) {
-                                    chain = chain.then(removeOrArchive(workspaceId, category));
+                                    chain = chain.then(removeOrArchive(access, category));
                                 }
                                 return chain;
                             })))
@@ -115,10 +121,13 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
     }
 
     /** En uso (movimientos o reglas recurrentes) se archiva: sigue en el historial. Sin uso se borra. */
-    private Mono<Void> removeOrArchive(WorkspaceId workspaceId, Category category) {
+    private Mono<Void> removeOrArchive(WorkspaceAccess access, Category category) {
+        WorkspaceId workspaceId = access.workspaceId();
         return usage.isInUse(workspaceId, category.id()).flatMap(has -> has
-                ? categories.update(category.archive()).then()
-                : categories.markDeleted(workspaceId, category.id(), clock.instant()));
+                ? categories.update(category.archive())
+                        .flatMap(archived -> changes.updated(access, "category", category.id(), category, archived))
+                : categories.markDeleted(workspaceId, category.id(), clock.instant())
+                        .then(Mono.defer(() -> changes.deleted(access, "category", category.id(), category))));
     }
 
     private Mono<Optional<Category>> loadParent(WorkspaceId workspaceId, UUID parentId) {

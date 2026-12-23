@@ -8,6 +8,7 @@ import com.finanzas.ledger.application.port.in.TransactionCommand;
 import com.finanzas.ledger.application.port.out.TransactionRepository;
 import com.finanzas.ledger.domain.Idempotency;
 import com.finanzas.ledger.domain.Transaction;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.DomainEventPublisher;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.ConflictException;
@@ -32,10 +33,11 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
     private final TransactionRunner txRunner;
     private final DomainEventPublisher events;
     private final Clock clock;
+    private final ChangeLog changes;
 
     RegisterTransactionService(LedgerContext context, TransactionAssembler assembler, ProjectLinks projectLinks,
                                TransactionRepository transactions, TransactionRunner txRunner,
-                               DomainEventPublisher events, Clock clock) {
+                               DomainEventPublisher events, Clock clock, ChangeLog changes) {
         this.context = context;
         this.assembler = assembler;
         this.projectLinks = projectLinks;
@@ -43,6 +45,7 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
         this.txRunner = txRunner;
         this.events = events;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -83,7 +86,8 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
         return context.forWorkspace(workspaceId).flatMap(ctx -> assembler.draft(access, command, keep, ctx).flatMap(draft -> {
                     Transaction movement = Transaction.register(draft, workspaceId, access.userId(), clock.instant(),
                             ctx.today(), ctx.base(), idempotency);
-                    return txRunner.inTransaction(projectLinks.check(movement).then(Mono.defer(() -> transactions.save(movement))));
+                    return txRunner.inTransaction(projectLinks.check(movement).then(Mono.defer(() -> transactions.save(movement)))
+                            .flatMap(saved -> changes.created(access, "transaction", saved.id(), saved).thenReturn(saved)));
                 }))
                 .onErrorMap(DataIntegrityViolationException.class, TransactionConstraints::translate)
                 .doOnSuccess(saved -> log.info("Movimiento registrado user={} workspace={} movimiento={} tipo={} estado={}",

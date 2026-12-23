@@ -127,6 +127,8 @@ info:
 
     | `ITEM_HAS_PAYMENTS` | 409 | El trabajo tiene pagos. |
 
+    | `TRANSACTION_NOT_RESTORABLE` | 409 | El movimiento pertenece a una cuota, un aporte o una importación deshecha. |
+
     | `IMPORT_INVALID_STATE` | 409 | El lote no está en el estado que exige la operación. |
 
     | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña actual no coincide. |
@@ -188,7 +190,8 @@ info:
     | Ajustes | `POST /auth/logout`, `GET /me`, `GET /workspaces/{workspaceId}`, `PUT /workspaces/{workspaceId}/settings`,
     `GET /workspaces/{workspaceId}/members`, `PUT /workspaces/{workspaceId}/members/{userId}/role`, `DELETE /workspaces/{workspaceId}/members/{userId}`,
     `GET /workspaces/{workspaceId}/invitations`, `DELETE /workspaces/{workspaceId}/invitations/{invitationId}`,
-    `POST /categories`, `PUT /categories/{categoryId}`, `DELETE /categories/{categoryId}`, `GET /audit-log` |
+    `POST /categories`, `PUT /categories/{categoryId}`, `DELETE /categories/{categoryId}`, `GET /audit-log`,
+    `GET /me/sessions`, `DELETE /me/sessions`, `DELETE /me/sessions/{sessionId}` |
 
     | Cambiar contraseña | `POST /auth/change-password` |
 
@@ -211,8 +214,8 @@ info:
     `DELETE /savings/goals/{goalId}/places/{placeId}`, `POST /savings/goals/{goalId}/items`, `PUT /savings/goals/{goalId}/items/{itemId}`,
     `DELETE /savings/goals/{goalId}/items/{itemId}` |
 
-    | Editar movimiento | `GET /transactions/{transactionId}`, `PUT /transactions/{transactionId}`, `DELETE /transactions/{transactionId}`
-    |
+    | Editar movimiento | `GET /transactions/{transactionId}`, `PUT /transactions/{transactionId}`, `DELETE /transactions/{transactionId}`,
+    `POST /transactions/{transactionId}/restore` |
 
     | Estado de cuenta de tarjeta | `GET /accounts/{accountId}/statements`, `PUT /accounts/{accountId}/statements/{period}`
     |
@@ -342,6 +345,9 @@ info:
   - code: ITEM_HAS_PAYMENTS
     status: 409
     when: El trabajo tiene pagos.
+  - code: TRANSACTION_NOT_RESTORABLE
+    status: 409
+    when: El movimiento pertenece a una cuota, un aporte o una importación deshecha.
   - code: IMPORT_INVALID_STATE
     status: 409
     when: El lote no está en el estado que exige la operación.
@@ -505,6 +511,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       security: []
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -542,7 +550,7 @@ paths:
         | `VALIDATION_ERROR` | 400 | Correo inválido o contraseña corta |
 
 
-        **Siempre posibles:** `VALIDATION_ERROR` (400).
+        **Siempre posibles:** `AUTH_TOO_MANY_ATTEMPTS` (429, límite por IP), `VALIDATION_ERROR` (400).
 
 
         **Cómo probarlo en Swagger UI:**
@@ -586,6 +594,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       security: []
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -794,6 +804,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       security: []
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -817,7 +829,7 @@ paths:
         - Público
 
 
-        **Siempre posibles:** `VALIDATION_ERROR` (400).
+        **Siempre posibles:** `AUTH_TOO_MANY_ATTEMPTS` (429, límite por IP), `VALIDATION_ERROR` (400).
 
 
         **Cómo probarlo en Swagger UI:**
@@ -853,6 +865,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       security: []
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -888,7 +902,7 @@ paths:
         | `TOKEN_INVALID_OR_EXPIRED` | 404 | Token inexistente, vencido o ya usado |
 
 
-        **Siempre posibles:** `VALIDATION_ERROR` (400).
+        **Siempre posibles:** `AUTH_TOO_MANY_ATTEMPTS` (429, límite por IP), `VALIDATION_ERROR` (400).
 
 
         **Cómo probarlo en Swagger UI:**
@@ -1481,7 +1495,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - Solo el dueño
+        - Solo el dueño puede quitar a otra persona
+
+        - Cualquier miembro puede salir del espacio enviando su propio `userId`
 
         - El dueño no se puede quitar
 
@@ -1721,6 +1737,144 @@ paths:
         **Cómo probarlo en Swagger UI:**
 
         1. Revoca y prueba `POST /invitations/preview` con ese token: debe dar 404'
+      x-screens:
+      - Ajustes
+  /me/sessions:
+    get:
+      tags:
+      - Auth
+      operationId: listSessions
+      summary: Mis sesiones abiertas
+      responses:
+        '200':
+          description: Sesiones abiertas, la usada más recientemente primero.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ActiveSession'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Lista los dispositivos donde tu cuenta tiene la sesión abierta.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Hay hasta 5 a la vez: al abrir otra se cierra la que lleva más tiempo sin usarse
+
+        - `current` marca la de esta petición
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Inicia sesión dos veces y ejecútalo: aparecen dos'
+      x-screens:
+      - Ajustes
+    delete:
+      tags:
+      - Auth
+      operationId: closeOtherSessions
+      summary: Cerrar las demás sesiones
+      responses:
+        '204':
+          description: Sesiones cerradas.
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Cierra la sesión en todos los demás dispositivos.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - La sesión actual sigue abierta
+
+        - Las cerradas dejan de servir de inmediato
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Ejecútalo y comprueba con `GET /me/sessions` que solo queda la actual'
+      x-screens:
+      - Ajustes
+  /me/sessions/{sessionId}:
+    delete:
+      tags:
+      - Auth
+      operationId: closeSession
+      summary: Cerrar una sesión
+      responses:
+        '204':
+          description: Sesión cerrada.
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 5f0c2b1e-7f2a-4d0a-9a53-0f3f3a0c9b11
+        description: Id de la sesión (de `GET /me/sessions`).
+      description: 'Cierra la sesión de un dispositivo.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Deja de servir de inmediato
+
+        - Si es la actual, equivale a `POST /auth/logout`
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Cierra una de las que lista `GET /me/sessions`'
       x-screens:
       - Ajustes
   /me/invitations:
@@ -3223,6 +3377,88 @@ paths:
       - Resumen
       x-error-codes:
       - TRANSACTION_NOT_PLANNED
+  /transactions/{transactionId}/restore:
+    post:
+      tags:
+      - Transactions
+      operationId: restoreTransaction
+      summary: Restaurar un movimiento borrado
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
+        description: Id del movimiento (de `GET /transactions`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: Movimiento restaurado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transaction'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Devuelve un movimiento borrado, tal como estaba. Es el «Deshacer» de `DELETE /transactions/{transactionId}`.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Semana, Editar movimiento
+
+
+        **Reglas de negocio:**
+
+        - Uno que no está borrado, o no existe, responde 404
+
+        - El que creó una cuota o un aporte no se restaura: se vuelve a hacer desde su módulo. Tampoco el de una importación deshecha: se vuelve a importar
+
+        - Si su cuenta o su categoría ya no existe, responde 400
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `TRANSACTION_NOT_RESTORABLE` | 409 | El movimiento pertenece a una cuota, un aporte o una importación deshecha |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Borra un movimiento
+
+        2. Restáuralo con el mismo id y búscalo en `GET /transactions`'
+      x-screens:
+      - Semana
+      - Editar movimiento
+      x-error-codes:
+      - TRANSACTION_NOT_RESTORABLE
   /exchange-rates:
     get:
       tags:
@@ -6713,8 +6949,8 @@ paths:
       - $ref: '#/components/parameters/Workspace'
       - name: month
         in: query
-        required: false
-        description: Mes a consultar en formato YYYY-MM. Opcional.
+        required: true
+        description: Mes a consultar en formato YYYY-MM. Obligatorio.
         schema:
           type: string
           pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
@@ -6737,7 +6973,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
       x-required-role: VIEWER
-      description: 'Lista los presupuestos por categoría, opcionalmente de un mes.
+      description: 'Lista los presupuestos por categoría de un mes.
 
 
         **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
@@ -6807,6 +7043,22 @@ paths:
 
         - `month` en formato YYYY-MM
 
+        - Responde 201 tanto al crear como al actualizar
+
+        - Solo categorías de egresos; `limitAmount` es mayor o igual que cero, en la moneda base
+
+        - El gasto del mes por categoría está en `GET /reports/by-category`
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `CATEGORY_KIND_MISMATCH` | 422 | La categoría es de ingresos |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403).
@@ -6817,6 +7069,8 @@ paths:
         1. Envía el mismo `categoryId` y `month` dos veces: la segunda actualiza'
       x-screens:
       - Reportes
+      x-error-codes:
+      - CATEGORY_KIND_MISMATCH
   /budgets/{budgetId}:
     delete:
       tags:
@@ -7484,7 +7738,17 @@ paths:
 
         - Todavía no importa nada: primero se previsualiza
 
-        - El mapeo de columnas se definirá en la fase 7 del plan
+        - CSV (separado por coma, punto y coma, tabulador o barra; UTF-8 o Windows-1252) o la primera hoja de un Excel `.xlsx`; hasta 5000 filas
+
+        - La primera fila tiene los nombres de las columnas, en cualquier orden. Obligatorias: `fecha`, `monto` y `cuenta`. Opcionales: `tipo` (Ingreso, Egreso, Transferencia), `estado` (Registrado, Pendiente), `moneda`, `categoría`, `nota`, `cuenta destino`, `monto destino` y `tipo de cambio`. También se aceptan en inglés; las demás se ignoran
+
+        - Sin `tipo`, un monto negativo es un egreso y uno positivo un ingreso
+
+        - Las cuentas y categorías se buscan por su nombre, sin distinguir mayúsculas ni tildes; una subcategoría repetida se escribe `Categoría > Subcategoría`
+
+        - Fechas `AAAA-MM-DD` o `DD/MM/AAAA`
+
+        - Sirve el archivo de `GET /reports/export.csv`
 
 
         **Errores de negocio:**
@@ -7496,7 +7760,7 @@ paths:
 
         | `FILE_TYPE_NOT_ALLOWED` | 422 | Tipo de archivo no permitido |
 
-        | `FILE_TOO_LARGE` | 422 | Archivo demasiado grande |
+        | `FILE_TOO_LARGE` | 422 | Pasa de 10 MB o de 5000 filas |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7562,6 +7826,10 @@ paths:
 
         - Duplicado = misma fecha, monto y nota que un movimiento existente
 
+        - Cada fila con error dice el motivo
+
+        - Un lote sin confirmar se borra a los 30 días
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
@@ -7616,6 +7884,23 @@ paths:
         **Pantalla(s):** Reportes
 
 
+        **Reglas de negocio:**
+
+        - Un lote sin confirmar solo se descarta
+
+        - Los movimientos que ya borraste a mano se ignoran
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `IMPORT_INVALID_STATE` | 409 | El lote ya se deshizo |
+
+
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
 
@@ -7625,6 +7910,8 @@ paths:
         1. Deshaz y verifica que los movimientos ya no están'
       x-screens:
       - Reportes
+      x-error-codes:
+      - IMPORT_INVALID_STATE
   /imports/{batchId}/confirm:
     post:
       tags:
@@ -7680,6 +7967,10 @@ paths:
 
         - Todo el lote se puede deshacer
 
+        - Las filas se vuelven a comprobar: la que dejó de valer queda con su motivo
+
+        - Se importan todas las válidas o ninguna
+
 
         **Errores de negocio:**
 
@@ -7714,7 +8005,9 @@ paths:
       - name: entity
         in: query
         required: false
-        description: Filtra por tipo de entidad cambiada (`transaction`, `account`, `project`…).
+        description: Filtra por tipo de entidad cambiada (`transaction`, `account`, `category`, `card_statement`, `exchange_rate`,
+          `recurring_rule`, `installment_plan`, `project`, `project_area`, `project_item`, `goal`, `goal_place`, `goal_item`,
+          `contribution`, `budget`, `import`, `workspace`, `member`, `invitation`).
         schema:
           type: string
           example: transaction
@@ -7742,9 +8035,7 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/AuditEntry'
+                $ref: '#/components/schemas/AuditPage'
           headers:
             X-Request-Id: *id001
         '400':
@@ -7771,6 +8062,10 @@ paths:
         - Cada entrada trae el `requestId` de la petición que hizo el cambio: con él se buscan los logs
 
         - Paginación por cursor igual que `GET /transactions`
+
+        - Un cambio aparece un instante después de hacerse
+
+        - Una importación deja una sola entrada por lote
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7821,7 +8116,7 @@ paths:
         | `TOKEN_INVALID_OR_EXPIRED` | 404 | Token inexistente, vencido, usado o revocado |
 
 
-        **Siempre posibles:** `VALIDATION_ERROR` (400).
+        **Siempre posibles:** `AUTH_TOO_MANY_ATTEMPTS` (429, límite por IP), `VALIDATION_ERROR` (400).
 
 
         **Cómo probarlo en Swagger UI:**
@@ -7847,6 +8142,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       security: []
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -7896,7 +8193,7 @@ paths:
         | `ALREADY_MEMBER` | 409 | Ya eres miembro |
 
 
-        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+        **Siempre posibles:** `AUTH_TOO_MANY_ATTEMPTS` (429, límite por IP), `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
 
 
         **Cómo probarlo en Swagger UI:**
@@ -7928,6 +8225,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       x-screens:
@@ -7968,7 +8267,7 @@ paths:
         | `TOKEN_INVALID_OR_EXPIRED` | 404 | Token inválido |
 
 
-        **Siempre posibles:** `VALIDATION_ERROR` (400).
+        **Siempre posibles:** `AUTH_TOO_MANY_ATTEMPTS` (429, límite por IP), `VALIDATION_ERROR` (400).
 
 
         **Cómo probarlo en Swagger UI:**
@@ -7986,6 +8285,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       security: []
       parameters:
       - $ref: '#/components/parameters/RequestId'
@@ -8126,6 +8427,19 @@ components:
             requestId: 7f3b2c10-1234-4567-8901-abcdef123456
       headers:
         X-Request-Id: *id001
+    TooManyRequests:
+      description: Demasiadas peticiones seguidas desde la misma dirección. `Retry-After` dice cuántos segundos esperar.
+      headers:
+        X-Request-Id: *id001
+        Retry-After:
+          description: Segundos que hay que esperar.
+          schema:
+            type: integer
+            example: 540
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   schemas:
     Role:
       type: string
@@ -10554,16 +10868,66 @@ components:
                   note: Pack royale
           description: Filas del archivo con su estado.
       description: 'Previsualización de un lote: qué filas están bien, duplicadas o con error.'
+    AuditPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+          description: Cambios de esta página, del más reciente al más antiguo.
+        nextCursor:
+          type: string
+          description: 'Cursor opaco para pedir la siguiente página: envíalo tal cual en el parámetro `cursor`.
+            No aparece cuando ya no hay más.'
+          example: YTF8MTA0Mg
+      required:
+      - items
+      description: Una página del historial con el cursor para pedir la siguiente.
+    ActiveSession:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador de la sesión. Cambia cada vez que se renueva.
+          example: 5f0c2b1e-7f2a-4d0a-9a53-0f3f3a0c9b11
+        device:
+          type: string
+          description: Navegador o aplicación (cabecera `User-Agent`). No aparece si no se conoce.
+          example: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Firefox/145.0
+        startedAt:
+          type: string
+          format: date-time
+          description: Cuándo se inició sesión.
+          example: '2026-12-01T13:00:00Z'
+        lastUsedAt:
+          type: string
+          format: date-time
+          description: Última vez que la sesión se renovó.
+          example: '2026-12-07T15:30:00Z'
+        current:
+          type: boolean
+          description: Si es la sesión con la que se hace esta petición.
+          example: true
+      required:
+      - id
+      - startedAt
+      - lastUsedAt
+      - current
+      description: Una sesión abierta de tu cuenta.
     AuditEntry:
       type: object
       properties:
         id:
           type: integer
-          description: Identificador único (UUID) generado por el servidor.
+          format: int64
+          description: Número de la entrada; crece con cada cambio.
+          example: 1042
         userId:
           type: string
           format: uuid
-          description: Identificador del usuario.
+          description: Quién hizo el cambio. No aparece si no tenía sesión (rechazar una invitación con su enlace).
           example: efbc7cfe-7639-508f-9136-4dc8018dfd06
         entity:
           type: string
@@ -10576,7 +10940,7 @@ components:
           example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
         action:
           type: string
-          description: 'Qué ocurrió: CREATE, UPDATE, DELETE, CONFIRM, LOGIN, etc.'
+          description: 'Qué ocurrió: CREATE, UPDATE, DELETE, CONFIRM, RESTORE, PAY o UNDO.'
           example: UPDATE
         changes:
           type: object

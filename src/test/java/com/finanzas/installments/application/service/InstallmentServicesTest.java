@@ -8,6 +8,7 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.identity.api.WorkspaceSettings;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.installments.application.port.in.CreatePlanCommand;
 import com.finanzas.installments.application.port.in.PayInstallmentCommand;
@@ -18,6 +19,7 @@ import com.finanzas.installments.domain.PlanStatus;
 import com.finanzas.installments.support.FakeInstallmentLedger;
 import com.finanzas.installments.support.InMemoryInstallmentPlanRepository;
 import com.finanzas.ledger.api.NewTransaction;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
@@ -45,8 +47,10 @@ class InstallmentServicesTest {
     private final WorkspaceToday today = new WorkspaceToday(id -> Mono.just(new WorkspaceSettings(id, Currency.getInstance("PEN"),
             ZoneId.of("America/Lima"), DayOfWeek.MONDAY, CardCriterion.ON_PAYMENT)), clock);
     private final PassThroughTransactionRunner tx = new PassThroughTransactionRunner();
-    private final InstallmentPlansService service = new InstallmentPlansService(plans, ledger, today, tx, clock);
-    private final PayInstallmentService payments = new PayInstallmentService(plans, ledger, today, tx);
+    private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
+    private final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
+    private final InstallmentPlansService service = new InstallmentPlansService(plans, ledger, today, tx, clock, changes);
+    private final PayInstallmentService payments = new PayInstallmentService(plans, ledger, today, tx, changes);
     private final InstallmentsLedgerHooks hooks = new InstallmentsLedgerHooks(plans, ledger);
     private final UUID card = ledger.account("PEN", true, false);
     private final UUID bank = ledger.account("PEN", false, false);
