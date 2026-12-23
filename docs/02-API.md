@@ -244,7 +244,7 @@ password_reset_tokens(id, user_id, token_hash, expires_at, used_at)
 
 **Flujo de invitación:** el dueño escribe el correo y el rol → el sistema envía un correo con un enlace de un solo uso (caduca en 7 días, guardado como hash) → quien lo recibe abre el enlace: si ya tiene cuenta, inicia sesión y acepta; si no, crea su cuenta (con el correo de la invitación fijo) y entra directo al espacio. Además conserva su propio espacio. Si ya tiene cuenta, también ve la invitación pendiente dentro de la app. El dueño también puede compartir ese mismo enlace por WhatsApp o copiarlo, sin pasar por correo. El enlace lleva el token en el fragmento (`#token=...`), que el navegador no envía al servidor; el frontend lo lee y lo manda en el cuerpo de `POST /invitations/...`. Aceptar exige sesión con el mismo correo de la invitación.
 
-**Flujo de recuperar contraseña:** pedir enlace con el correo → respuesta siempre genérica ("si el correo existe, te llegará un enlace") para no revelar qué correos están registrados → enlace de un solo uso (caduca en 1 hora) → nueva contraseña → se revocan todos los refresh tokens. Dentro de Ajustes también hay "Cambiar contraseña" (pide la actual).
+**Flujo de recuperar contraseña:** pedir enlace con el correo → respuesta siempre genérica ("si el correo existe, te llegará un enlace") para no revelar qué correos están registrados → enlace de un solo uso (caduca en 15 minutos) → nueva contraseña → se revocan todos los refresh tokens. Dentro de Ajustes también hay "Cambiar contraseña" (pide la actual).
 
 **Alta de cuenta y primer uso:** crear cuenta → se crea el usuario y su espacio → configuración inicial única (nombre del espacio, moneda base, zona horaria detectada, criterio de tarjetas, primera cuenta).
 

@@ -822,7 +822,7 @@ paths:
 
         - **Siempre responde 202**, exista o no el correo (evita saber qué correos están registrados)
 
-        - El enlace vale 1 hora y se usa una sola vez; lleva el token en el fragmento (`#token=…`)
+        - El enlace vale 15 minutos y se usa una sola vez; lleva el token en el fragmento (`#token=…`)
 
         - Se limita la cantidad de pedidos por correo y por IP
 
@@ -1607,7 +1607,8 @@ paths:
         - Por defecto, si el correo está configurado, también se envía por correo. Con `sendEmail: false` no se envía
         nada (la persona elige compartir por WhatsApp o copiar el enlace)
 
-        - El campo `link` solo se devuelve aquí
+        - Los campos `link` y `emailSent` solo se devuelven aquí. Si el correo falla, la invitación se crea igual y
+        `emailSent` es `false`: comparte el enlace
 
 
         **Errores de negocio:**
@@ -8992,7 +8993,12 @@ components:
           description: Enlace de un solo uso para la invitación. Solo se devuelve al crearla. El token va en el
             fragmento (#token=…), que el navegador no envía al servidor. Sirve para correo, WhatsApp o copiar.
           example: https://app.finanzas.com/invitations#token=Xk3f9...
-      description: Invitación a un espacio. El campo `link` solo se devuelve al crearla.
+        emailSent:
+          type: boolean
+          description: Si el servidor de correo aceptó el mensaje. En `false` no salió (falló, no se pidió o el correo
+            está desactivado) y hay que compartir el enlace. Solo se devuelve al crearla.
+          example: true
+      description: Invitación a un espacio. Los campos `link` y `emailSent` solo se devuelven al crearla.
     InvitationPreview:
       type: object
       properties:

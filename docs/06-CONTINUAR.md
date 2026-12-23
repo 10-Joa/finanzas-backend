@@ -22,8 +22,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 11 | Presupuestos e importación CSV o Excel | Hecho (G22, ADR 0018) |
 | 12 | Historial de cambios | Hecho (G23, ADR 0019) |
 | 13 | Cierre: sesiones, límites, Flyway, producción | Hecho (G24, ADR 0020) |
-| 14 | Envío real de correos: elegir proveedor externo o SMTP propio | **Siguiente** |
-| F0 en adelante | Frontend (`05-PLAN.md`, sección 6) | Pendiente |
+| 14 | Envío real de correos | Hecho (G25, ADR 0021) |
+| F0 en adelante | Frontend (`05-PLAN.md`, sección 6) | **Siguiente** |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
 
@@ -96,26 +96,25 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 3. **`GET /me/invitations` es informativo** (no trae token ni id); la invitación se acepta solo con el enlace. Ver ADR 0008.
 4. **Tipo de cambio escrito en un movimiento no se guarda** como tipo de cambio del día; la sugerencia «último usado» sale de `POST /exchange-rates`. Decisión abierta (cambio pequeño y aditivo).
 5. **Límites en memoria:** el de peticiones por IP y el de intentos de login valen para una sola instancia. Con varias, haría falta un almacén compartido.
-6. **Correo real** (paso 14): hasta decidirlo, no publicar con `MAIL_ENABLED=false`, porque los enlaces de recuperación quedarían en el log.
+6. **Correo real:** hecho (ADR 0021). No publicar con `MAIL_ENABLED=false`, porque los enlaces de recuperación quedarían en el log. Al tener dominio, pasar de Gmail a Resend.
 7. **`EventMetadata`/propagación al MDC** (`RequestIdContext`, `WorkspaceResolverFilter`): escritas pero solo verificables en el entorno real (`EventMetadataTest`, `WorkspaceResolverFilterTest`).
 8. **`amount_base` no guarda su moneda base**: cambiar la moneda base de un espacio no recalcula lo guardado.
 9. **Retiro de efectivo desde una tarjeta** (transferencia de la tarjeta a otra cuenta): los reportes no lo cuentan como ingreso (ADR 0011; caso explicado en `05-PLAN.md`, paso 5).
 10. **Una regla recurrente que falla de forma permanente** (por ejemplo, cuenta en dólares sin tipo de cambio) solo se ve en el log; el contrato no tiene un campo para mostrarlo. Decisión abierta (cambio aditivo).
 
-## 7. Cómo continuar con el siguiente paso (paso 14: envío real de correos)
+## 7. Cómo continuar (frontend)
 
-1. **Primero analizar, no programar.** La persona pidió comparar un proveedor externo con un servidor SMTP propio: costo, límites, entrega en Gmail y Outlook, dominio (SPF, DKIM, DMARC) y mantenimiento. Proponer una opción y esperar su decisión.
-2. Hoy se envían dos correos: invitación y recuperación de contraseña. Salen por el puerto `SendEmailPort`; cambiar el medio no toca los casos de uso.
-3. Revisar plantillas HTML, reintentos si el envío falla y qué ve la persona cuando un correo no llega.
-4. Los valores van en `deploy/.env` (`MAIL_*`). Nunca en el repositorio.
-5. Después, el frontend: `05-PLAN.md`, sección 6.
+1. El backend está completo. Lo siguiente es el frontend: `05-PLAN.md`, sección 6.
+2. Las pantallas `/reset-password` e `/invitations` leen el token del fragmento (`#token=…`): son las que abren los correos.
+3. Al invitar, si `emailSent` es `false`, mostrar el enlace para compartirlo.
+4. Publicación: La carpeta `deploy/` y `application-prod.yaml` aún no están en el repositorio: se revisan y se suben al preparar la publicación.
 
 ## 8. Herramientas del repo (`postman/`)
 
 | Archivo | Uso |
 |---|---|
-| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
-| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
+| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
+| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.
 

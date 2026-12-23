@@ -15,8 +15,8 @@ public class RecordingEmailPort implements SendEmailPort {
     }
 
     @Override
-    public Mono<Void> send(EmailMessage message) {
+    public Mono<Boolean> send(EmailMessage message) {
         sent.add(message);
-        return Mono.empty();
+        return Mono.just(true);
     }
 }

@@ -31,7 +31,7 @@ public final class WorkspaceWebMapper {
     public static InvitationResponse toResponse(InvitationView view) {
         Invitation i = view.invitation();
         return new InvitationResponse(i.id(), i.email().value(), i.role().name(), i.expiresAt(), i.acceptedAt(),
-                i.revokedAt(), view.link());
+                i.revokedAt(), view.link(), view.emailSent());
     }
 
     public static InvitationPreviewResponse toResponse(InvitationPreviewView view) {

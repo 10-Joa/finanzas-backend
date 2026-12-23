@@ -32,8 +32,8 @@ Plantilla de mensaje:
 | 10 | Reportes completos y exportación (reports B); quitar la foto de una meta | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G21 y `docs/adr/0017` |
 | 11 | Presupuestos e importación CSV o Excel; restaurar movimientos | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G22 y `docs/adr/0018` |
 | 12 | Auditoría | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G23 y `docs/adr/0019` |
-| 13 | Cierre del backend: endurecimiento y operación | **Hecho, salvo el correo real**; probado con Postman. Detalle en `03-BACK.md` G24 y `docs/adr/0020` |
-| 14 | Envío real de correos | Pendiente: primero elegir entre proveedor externo y servidor SMTP |
+| 13 | Cierre del backend: endurecimiento y operación | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G24 y `docs/adr/0020` |
+| 14 | Envío real de correos (Gmail para probar; Resend con dominio propio) | **Hecho; probado con Mailpit**. Detalle en `03-BACK.md` G25 y `docs/adr/0021` |
 
 Endpoints del contrato: **108** (dos agregados en el paso 9B, uno en el 10 y cuatro en el 13); **todos implementados**.
 
@@ -766,7 +766,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 **Reglas y decisiones:**
 
 - **Flyway:** adoptar con `baseline-on-migrate: true` y `baseline-version: 9`; las migraciones nuevas son `V10…`
-- **Correo real:** elegir proveedor (plan gratis de un proveedor transaccional o SMTP de Gmail/Outlook para la demo), configurar `MAIL_ENABLED=true` y `MAIL_*`, y plantillas HTML
+- **Correo real:** hecho en el paso 14 (ADR 0021)
 - **Límites de pedidos** en `register`, `forgot-password`, `reset-password` y en la aceptación de invitaciones (por IP y por correo); mover el contador de intentos de login a un almacén compartido si habrá más de una instancia
 - **CORS** solo para el origen del frontend; cabeceras de seguridad (HSTS, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`); actuator público solo en `health`
 - **Claves JWT** de producción desde secretos y `JWT_GENERATE_KEYS_IF_MISSING=false`; endpoint JWKS y rotación con dos claves
@@ -819,7 +819,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 
 ## 7. Decisiones abiertas y huecos del contrato
 
-- **Correo real (paso 14, lo siguiente):** comparar un proveedor externo con un servidor SMTP propio. Mientras tanto el correo sale en el log o en Mailpit. El puerto `SendEmailPort` ya permite cambiarlo sin tocar los casos de uso.
+- **Correo real:** resuelto en el paso 14 (ADR 0021). Falta comprar el dominio y pasar de Gmail a Resend al publicar.
 - **Almacenamiento de las fotos de metas:** resuelto en el 9B, en PostgreSQL (ADR 0016).
 - **Quitar la foto de una meta** sin poner otra: resuelto en el paso 10 con `DELETE /savings/goals/{goalId}/cover`.
 - **Mapeo de columnas de la importación** y **restaurar movimientos borrados**: resueltos (ADR 0018 y 0020).
@@ -827,7 +827,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 - **Abandonar un espacio:** resuelto en el paso 13. **Transferir la propiedad** sigue fuera del contrato.
 - **Categorías iniciales:** la lista propuesta en el paso 3 está pendiente de tu aprobación.
 - **Rotación de claves JWT con JWKS** y caché de la comprobación de sesión: descartadas por ahora (ADR 0020).
-- **Despliegue:** la pila está lista en `deploy/`; falta elegir servidor y dominio.
+- **Despliegue:** falta elegir servidor y dominio. La carpeta `deploy/` y `application-prod.yaml` aún no están en el repositorio: se revisan y se suben al preparar la publicación.
 
 ## 8. Cómo cerrar un paso
 

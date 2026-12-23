@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ejecuta las colecciones de Postman contra el API real con PostgreSQL y Mailpit TEMPORALES (no toca la base de desarrollo).
-# Uso:  bash postman/run-postman.sh 10       (una o varias: 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13)
+# Uso:  bash postman/run-postman.sh 10       (una o varias: 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14)
 # Requisitos: Docker, JDK 25 y Node (newman se descarga con npx). Puertos: 55432, 18080, 11025 y 18025
 # (PG_PORT, API_PORT, SMTP_PORT y MAIL_UI_PORT los cambian, por ejemplo para ejecutar varias a la vez).
 set -euo pipefail
@@ -19,7 +19,8 @@ for _ in $(seq 60); do docker exec "$NAME" pg_isready -q -h 127.0.0.1 -U finanza
 
 # Flyway crea las tablas al arrancar. El límite por IP sube: aquí todas las colecciones salen de la misma dirección.
 # El job de recurrentes corre cada 2 s para no esperar un minuto en la colección del paso 6
-DB_PORT=$PG_PORT SERVER_PORT=$API_PORT MAIL_ENABLED=true MAIL_PORT=$SMTP_PORT RECURRING_JOB_INTERVAL=${RECURRING_JOB_INTERVAL:-2s} \
+# LOCAL_ENV_FILE: no lee tu .env, así que nunca envía correos de verdad
+LOCAL_ENV_FILE=ninguno MAIL_HOST=localhost DB_PORT=$PG_PORT SERVER_PORT=$API_PORT MAIL_ENABLED=true MAIL_PORT=$SMTP_PORT RECURRING_JOB_INTERVAL=${RECURRING_JOB_INTERVAL:-2s} \
   RATE_LIMIT_MAX_REQUESTS=${RATE_LIMIT_MAX_REQUESTS:-1000} \
   JWT_PRIVATE_KEY_LOCATION="$TMP/private.pem" JWT_PUBLIC_KEY_LOCATION="$TMP/public.pem" \
   java -jar build/libs/finanzas-api-*.jar > "$TMP/api.log" 2>&1 &
@@ -31,7 +32,7 @@ RESULT=0
 for paso in "$@"; do
   npx --yes newman@6 run "postman/finanzas-paso$paso.postman_collection.json" \
     --env-var "baseUrl=http://localhost:$API_PORT/api/v1" --env-var "serverUrl=http://localhost:$API_PORT" \
-    --env-var "mailUrl=http://localhost:$MAIL_UI_PORT" --reporters cli --reporter-cli-no-success-assertions --reporter-cli-no-banner --reporter-cli-no-console || RESULT=1
+    --env-var "mailUrl=http://localhost:$MAIL_UI_PORT" --env-var "myEmail=correo$$@example.com" --reporters cli --reporter-cli-no-success-assertions --reporter-cli-no-banner --reporter-cli-no-console || RESULT=1
 done
 if grep -q ' ERROR ' "$TMP/api.log"; then echo "--- Errores en el log del API"; grep ' ERROR ' "$TMP/api.log" | head; RESULT=1; fi
 exit $RESULT

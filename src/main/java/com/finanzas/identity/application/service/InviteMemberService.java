@@ -7,7 +7,6 @@ import com.finanzas.identity.application.port.out.InvitationRepository;
 import com.finanzas.identity.application.port.out.MembershipRepository;
 import com.finanzas.identity.application.port.out.OpaqueTokens;
 import com.finanzas.identity.application.port.out.SendEmailPort;
-import com.finanzas.identity.application.port.out.SendEmailPort.EmailMessage;
 import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.application.port.out.WorkspaceRepository;
 import com.finanzas.identity.domain.EmailAddress;
@@ -102,33 +101,24 @@ class InviteMemberService implements InviteMemberUseCase {
                                             .thenReturn(invitation))
                                     // Dos a la vez al mismo correo: el índice único deja pasar solo una.
                                     .onErrorMap(DuplicateKeyException.class, e -> pendingInvitation())
-                                    .then(sendEmail ? sendEmail(address, inviter.name(), workspace.name(), role, link) : Mono.<Void>empty())
-                                    .thenReturn(new InvitationView(invitation, link))
+                                    .then(Mono.defer(() -> sendEmail ? sendEmail(address, inviter.name(), workspace.name(), role, link) : Mono.just(false)))
+                                    .map(sent -> new InvitationView(invitation, link, sent))
                                     .doOnSuccess(view -> log.info(
                                             "Invitación creada user={} workspace={} invitación={} rol={} correo={} enviado={}",
                                             actor.value(), workspaceId.value(), invitation.id(), role,
-                                            Masks.email(address.value()), sendEmail));
+                                            Masks.email(address.value()), view.emailSent()));
                         }));
     }
 
-    private Mono<Void> sendEmail(EmailAddress address, String inviterName, String workspaceName, Role role, String link) {
-        String body = "Hola,\n\n" + inviterName + " te invitó al espacio «" + workspaceName + "» de Finanzas Personales "
-                + "como " + roleLabel(role) + ".\n\n"
-                + "Abre este enlace para aceptar o rechazar la invitación (vale 7 días y se usa una sola vez):\n\n"
-                + link + "\n\n"
-                + "Si no esperabas esta invitación, ignora este mensaje: no pasa nada.\n";
-        return email.send(new EmailMessage(address.value(), inviterName + " te invitó a «" + workspaceName + "»", body))
+    private Mono<Boolean> sendEmail(EmailAddress address, String inviterName, String workspaceName, Role role, String link) {
+        return email.send(EmailTemplates.invitation(address.value(), inviterName, workspaceName, role, link))
                 .onErrorResume(error -> {
                     log.error("No se pudo enviar el correo de invitación correo={}", Masks.email(address.value()), error);
-                    return Mono.empty();
+                    return Mono.just(false);
                 });
     }
 
     private static ConflictException pendingInvitation() {
         return new ConflictException("INVITATION_PENDING", "Ya hay una invitación pendiente para ese correo");
-    }
-
-    private static String roleLabel(Role role) {
-        return role == Role.EDITOR ? "Editor (puede registrar y editar)" : "Visualizador (solo consulta)";
     }
 }

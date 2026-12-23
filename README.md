@@ -24,6 +24,8 @@ Para probar los correos (invitaciones y recuperación de contraseña) sin enviar
 docker run -d --name finanzas-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
 ```
 
+Para enviarlos de verdad, copia `.env.example` como `.env`, completa los datos de Gmail o Resend y reinicia el API. `.env` no se sube.
+
 Las colecciones de Postman están en `postman/`. `bash postman/run-postman.sh 6` ejecuta la del paso 6 contra una base temporal.
 
 | Qué | URL |
@@ -32,7 +34,7 @@ Las colecciones de Postman están en `postman/`. `bash postman/run-postman.sh 6`
 | Contrato OpenAPI | http://localhost:8080/openapi.yaml |
 | Salud | http://localhost:8080/actuator/health |
 
-El contrato describe los 108 endpoints, todos implementados. Para publicarlo en un servidor, ver `deploy/README.md`.
+El contrato describe los 108 endpoints, todos implementados. Los archivos para publicarlo (`deploy/`) se subirán más adelante.
 
 ## Estructura
 

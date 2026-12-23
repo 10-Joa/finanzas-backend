@@ -1119,7 +1119,7 @@ Cada paso es **una rama, varios commits pequeños y un merge a `main`** cuando e
 | **Access token revocable** | Cada access token lleva `sid` (el refresh token con el que nació) y en cada petición se comprueba que esa sesión no esté anulada (`SELECT … FROM refresh_tokens WHERE id = :sid AND revoked_at IS NULL`, por clave primaria). Al **renovar**, **cerrar sesión**, **cambiar o restablecer la contraseña** o detectar **reutilización**, el access token anterior deja de servir **de inmediato**, sin esperar los 15 minutos. Cuesta una consulta indexada por petición autenticada |
 | Contraseñas | `DelegatingPasswordEncoder` (hoy bcrypt; el hash guarda su prefijo y se puede migrar a otro algoritmo). De 8 caracteres a 72 bytes. El cálculo corre en `boundedElastic` para no frenar el hilo reactivo |
 | Inicio de sesión | Respuesta idéntica si el correo no existe o la contraseña es incorrecta, y se compara contra un hash de relleno para que tarde lo mismo. Tras 5 fallos seguidos (por correo) bloquea 15 minutos (429). El contador es **en memoria**: sirve para una instancia |
-| Recuperación | `forgot-password` responde siempre 202. El enlace (`{frontend}/reset-password#token=…`) vale 1 hora y se usa una vez; el token va en el cuerpo de `reset-password`. Al restablecer o cambiar la contraseña se anulan todos los refresh tokens |
+| Recuperación | `forgot-password` responde siempre 202. El enlace (`{frontend}/reset-password#token=…`) vale 15 minutos y se usa una vez; el token va en el cuerpo de `reset-password`. Al restablecer o cambiar la contraseña se anulan todos los refresh tokens |
 | Registro | En una sola transacción: usuario, espacio propio «Mis finanzas» (moneda y zona del body, o `PEN` y `America/Lima` por defecto) y membresía `OWNER`; abre sesión |
 | Correo | Puerto `SendEmailPort`. Con `app.mail.enabled=false` (por defecto) `LoggingEmailAdapter` escribe el correo en el log (`[CORREO SIMULADO]`, con el enlace); con `true`, `SmtpEmailAdapter` envía por SMTP. **Nunca dejar `false` en producción** |
 | Seguridad global | `SecurityConfig`: todo exige JWT salvo 7 rutas públicas POST (`register`, `login`, `refresh`, `forgot-password`, `reset-password`, `invitations/preview`, `invitations/decline`) y las de salud y Swagger. Sin estado (sin sesión ni CSRF). Los 401 y 403 salen como `problem+json` con `requestId` |
@@ -1611,7 +1611,7 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 
 ## G24. Paso 13 implementado: cierre del backend
 
-**Estado:** hecho; probado con Postman y con la pila de `deploy/` en contenedores temporales. Falta el correo real. Decisiones en `docs/adr/0020`.
+**Estado:** hecho; probado con Postman y con la pila de `deploy/` en contenedores temporales. Decisiones en `docs/adr/0020`.
 
 | Tema | Qué hay |
 |---|---|
@@ -1633,6 +1633,17 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - 53 mutaciones de las reglas nuevas, todas detectadas.
 - 105 000 movimientos y 200 000 entradas de historial: listados y reportes en menos de 60 ms; exportarlo todo, 0,9 s. Importar 5000 filas: 0,2 s al subir y 5 s al confirmar.
 - La pila de producción completa, incluida una copia y su restauración, y la actualización de una base V9 con datos.
+
+## G25. Paso 14 implementado: correo real
+
+**Estado:** hecho; probado con Mailpit. Decisiones en `docs/adr/0021`.
+
+- `SmtpEmailAdapter` envía texto y HTML, con tiempos máximos de espera y hasta 2 reintentos si el fallo es pasajero. `LoggingEmailAdapter` sigue siendo el modo por defecto (`MAIL_ENABLED=false`).
+- `EmailTemplates` arma los dos correos (invitación y recuperación). Los nombres van escapados en el HTML.
+- `POST /workspaces/{id}/invitations` devuelve `emailSent`. `POST /auth/forgot-password` responde sin esperar al correo.
+- **Configuración:** copiar `.env.example` como `.env`. Las variables `MAIL_*` sirven para Gmail, Resend o cualquier SMTP.
+- **Vigencia del enlace de recuperación:** `app.identity.reset-token-ttl`, 15 minutos. Se cambia con `RESET_TOKEN_TTL` (por ejemplo `10m`) y el texto del correo usa ese mismo valor.
+- **Regresión:** `run-postman.sh` y las pruebas nunca leen `.env`.
 
 # PARTE II · Referencia
 
@@ -1780,7 +1791,7 @@ password_reset_tokens(id, user_id, token_hash, expires_at, used_at)
 
 **Flujo de invitación:** el dueño escribe el correo y el rol → el sistema envía un correo con un enlace de un solo uso (caduca en 7 días, guardado como hash) → quien lo recibe abre el enlace: si ya tiene cuenta, inicia sesión y acepta; si no, crea su cuenta (con el correo de la invitación fijo) y entra directo al espacio. Además conserva su propio espacio. Si ya tiene cuenta, también ve la invitación pendiente dentro de la app. El dueño también puede compartir ese mismo enlace por WhatsApp o copiarlo, sin pasar por correo. El enlace lleva el token en el fragmento (`#token=...`), que el navegador no envía al servidor; el frontend lo lee y lo manda en el cuerpo de `POST /invitations/...`. Aceptar exige sesión con el mismo correo de la invitación.
 
-**Flujo de recuperar contraseña:** pedir enlace con el correo → respuesta siempre genérica ("si el correo existe, te llegará un enlace") para no revelar qué correos están registrados → enlace de un solo uso (caduca en 1 hora) → nueva contraseña → se revocan todos los refresh tokens. Dentro de Ajustes también hay "Cambiar contraseña" (pide la actual).
+**Flujo de recuperar contraseña:** pedir enlace con el correo → respuesta siempre genérica ("si el correo existe, te llegará un enlace") para no revelar qué correos están registrados → enlace de un solo uso (caduca en 15 minutos) → nueva contraseña → se revocan todos los refresh tokens. Dentro de Ajustes también hay "Cambiar contraseña" (pide la actual).
 
 **Alta de cuenta y primer uso:** crear cuenta → se crea el usuario y su espacio → configuración inicial única (nombre del espacio, moneda base, zona horaria detectada, criterio de tarjetas, primera cuenta).
 
@@ -2138,7 +2149,7 @@ Java 21 (records para DTOs y value objects, `sealed` donde modele estados); sin 
 | Espacios y roles | Cada persona con su espacio propio; Dueño, Editor, Visualizador; sin administrador global con acceso a finanzas |
 | Invitaciones | Por correo, enlace de un solo uso; si no hay cuenta se crea al aceptar |
 | Contraseñas | Recuperación por correo con respuesta genérica; cambio dentro de Ajustes |
-| Correo | Puerto con adaptador (SMTP o proveedor); Mailpit en desarrollo; para la demo, SMTP de Gmail u Outlook o plan gratis de un proveedor |
+| Correo | Puerto con adaptador (SMTP o proveedor); Mailpit en desarrollo; Gmail para probar; Resend con dominio propio al publicar (ADR 0021) |
 | Nombres de cuentas | Libres; sin cuentas por defecto; el tipo es solo una etiqueta de comportamiento |
 | Nombre del módulo | "Proyectos" (antes "Obras"), en toda la interfaz |
 | Módulos por espacio | Mismos módulos en todos los espacios, activables o desactivables en Ajustes; datos independientes sin transferencias entre espacios |

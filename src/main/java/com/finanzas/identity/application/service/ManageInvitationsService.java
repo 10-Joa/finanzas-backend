@@ -44,7 +44,7 @@ class ManageInvitationsService implements ManageInvitationsUseCase {
     public Flux<InvitationView> listPending(UserId actor, WorkspaceId workspaceId) {
         return access.require(actor, workspaceId, Role.OWNER)
                 .flatMapMany(owner -> invitations.listPending(workspaceId, clock.instant()))
-                .map(invitation -> new InvitationView(invitation, null));
+                .map(invitation -> new InvitationView(invitation, null, null));
     }
 
     @Override

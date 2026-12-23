@@ -11,7 +11,7 @@ public final class TestProperties {
     /** 3 intentos antes de bloquear, para que las pruebas sean cortas. */
     public static IdentityProperties defaults() {
         return new IdentityProperties("keys/test-private.pem", "keys/test-public.pem", false, "finanzas-api",
-                Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofHours(1),
+                Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofMinutes(15),
                 "PEN", "America/Lima", 3, Duration.ofMinutes(15), 5, "http://localhost:4200");
     }
 }

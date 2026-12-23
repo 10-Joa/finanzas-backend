@@ -5,7 +5,6 @@ import com.finanzas.identity.application.port.in.ForgotPasswordUseCase;
 import com.finanzas.identity.application.port.out.OpaqueTokens;
 import com.finanzas.identity.application.port.out.PasswordResetTokenRepository;
 import com.finanzas.identity.application.port.out.SendEmailPort;
-import com.finanzas.identity.application.port.out.SendEmailPort.EmailMessage;
 import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.PasswordResetToken;
@@ -63,29 +62,30 @@ class ForgotPasswordService implements ForgotPasswordUseCase {
                 log.warn("Recuperación de contraseña omitida: demasiadas solicitudes correo={}", Masks.email(address.value()));
                 return Mono.<Void>empty();   // responde igual que siempre: no revela nada
             }
-            return users.findByEmail(address)
-                    .filter(User::isEnabled)
-                    .flatMap(user -> issueAndSend(user, address))
-                    .onErrorResume(error -> {
-                        log.error("No se pudo procesar la recuperación de contraseña", error);
-                        return Mono.empty();
-                    })
-                    .then();
+            // En segundo plano: si la respuesta esperara al correo, su demora revelaría qué direcciones tienen cuenta.
+            return Mono.deferContextual(context -> {
+                users.findByEmail(address)
+                        .filter(User::isEnabled)
+                        .flatMap(user -> issueAndSend(user, address))
+                        .onErrorResume(error -> {
+                            log.error("No se pudo procesar la recuperación de contraseña", error);
+                            return Mono.empty();
+                        })
+                        .contextWrite(context)
+                        .subscribe();
+                return Mono.<Void>empty();
+            });
         });
     }
 
-    private Mono<Void> issueAndSend(User user, EmailAddress address) {
+    private Mono<Boolean> issueAndSend(User user, EmailAddress address) {
         Instant now = clock.instant();
         String plain = opaqueTokens.generate();
         PasswordResetToken token = new PasswordResetToken(UUID.randomUUID(), user.id(), opaqueTokens.hash(plain),
                 now.plus(properties.resetTokenTtl()), null);
         String link = properties.frontendUrl() + "/reset-password#token=" + plain;
-        String body = "Hola " + user.name() + ",\n\n"
-                + "Recibimos una solicitud para cambiar tu contraseña. Abre este enlace para elegir una nueva "
-                + "(vale 1 hora y se usa una sola vez):\n\n" + link + "\n\n"
-                + "Si no fuiste tú, ignora este mensaje: tu contraseña no cambia.\n";
         log.info("Recuperación de contraseña solicitada user={} correo={}", user.id().value(), Masks.email(address.value()));
         return resetTokens.save(token)
-                .then(email.send(new EmailMessage(address.value(), "Recupera tu contraseña", body)));
+                .then(email.send(EmailTemplates.passwordReset(address.value(), user.name(), link, properties.resetTokenTtl())));
     }
 }
