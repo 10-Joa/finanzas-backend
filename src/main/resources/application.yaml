@@ -8,6 +8,12 @@ spring:
     pool:
       initial-size: 2
       max-size: 10
+  flyway:                                 # crea y actualiza las tablas al arrancar (src/main/resources/db/migration)
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finanzas}
+    user: ${DB_USER:finanzas}
+    password: ${DB_PASSWORD:finanzas}
+    baseline-on-migrate: true             # una base creada con db/finanzas-schema.sql ya tiene de la V1 a la V9
+    baseline-version: 9
   mail:
     host: ${MAIL_HOST:localhost}          # Mailpit en desarrollo (SMTP 1025)
     port: ${MAIL_PORT:1025}
@@ -18,7 +24,7 @@ spring:
       mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
   webflux:
     multipart:
-      max-disk-usage-per-part: 5MB        # tope de cada archivo subido (fotos de metas)
+      max-disk-usage-per-part: 10MB       # tope de cada archivo subido (importaciones; las fotos, 5 MB)
       max-parts: 5
   reactor:
     context-propagation: auto             # propaga el X-Request-Id (MDC) entre hilos de WebFlux
@@ -40,7 +46,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health
   health:
     mail:
       enabled: false                      # que /actuator/health no dependa del servidor SMTP
@@ -55,6 +61,12 @@ app:
   recurring:
     job-enabled: ${RECURRING_JOB_ENABLED:true}
     job-interval: ${RECURRING_JOB_INTERVAL:1m}   # cada cuánto se buscan reglas que ya tocan (cada una genera una vez al mes)
+  cleanup:
+    job-enabled: ${CLEANUP_JOB_ENABLED:true}
+    job-interval: 24h                     # sesiones y enlaces vencidos, importaciones sin confirmar
+  rate-limit:                             # por dirección IP y ruta (crear cuenta, entrar, recuperar contraseña, invitaciones)
+    max-requests: ${RATE_LIMIT_MAX_REQUESTS:30}
+    window: 10m
   frontend-url: ${FRONTEND_URL:http://localhost:4200}   # base de los enlaces de invitación y recuperación
   mail:
     enabled: ${MAIL_ENABLED:false}        # false: los correos solo se escriben en el log (desarrollo). true: se envían por SMTP
@@ -72,4 +84,5 @@ app:
     default-timezone: America/Lima        # zona horaria del espacio si el registro no la envía
     max-login-attempts: 5                 # intentos fallidos seguidos antes de bloquear
     lock-duration: 15m
+    max-sessions: 5                       # al abrir una más se cierra la que lleva más tiempo sin usarse
     frontend-url: ${app.frontend-url}

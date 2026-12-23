@@ -24,14 +24,19 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 
-	// Seguridad: JWT propio (HS256) validado con oauth2-resource-server
+	// Seguridad: JWT propio (RS256) validado con oauth2-resource-server
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	implementation("org.springframework.boot:spring-boot-starter-oauth2-resource-server")
 
-	// Datos: R2DBC para la aplicación; el driver JDBC lo usará Flyway cuando lo agreguemos
+	// Datos: R2DBC para la aplicación; el driver JDBC lo usa Flyway, que crea y actualiza las tablas al arrancar
 	implementation("org.springframework.boot:spring-boot-starter-data-r2dbc")
 	runtimeOnly("org.postgresql:r2dbc-postgresql")
 	runtimeOnly("org.postgresql:postgresql")
+	implementation("org.springframework.boot:spring-boot-starter-flyway")
+	runtimeOnly("org.flywaydb:flyway-database-postgresql")
+
+	// Lectura de los CSV que se importan
+	implementation("org.apache.commons:commons-csv:1.14.1")
 
 	// Correo (invitaciones y recuperación de contraseña)
 	implementation("org.springframework.boot:spring-boot-starter-mail")
@@ -39,6 +44,7 @@ dependencies {
 	// Swagger UI (muestra src/main/resources/static/openapi.yaml) y trazabilidad (X-Request-Id en los logs)
 	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.2.1")
 	implementation("io.micrometer:context-propagation")
+	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
 	// Pruebas
 	testImplementation("org.springframework.boot:spring-boot-starter-actuator-test")
