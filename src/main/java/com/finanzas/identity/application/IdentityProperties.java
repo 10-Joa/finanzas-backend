@@ -17,5 +17,6 @@ public record IdentityProperties(
         String defaultTimezone,
         int maxLoginAttempts,
         Duration lockDuration,
+        int maxSessions,
         String frontendUrl) {
 }

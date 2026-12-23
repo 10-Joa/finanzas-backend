@@ -9,12 +9,14 @@ import com.finanzas.identity.application.port.out.WorkspaceRepository;
 import com.finanzas.identity.domain.Invitation;
 import com.finanzas.identity.domain.Membership;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import java.time.Clock;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -33,9 +35,10 @@ class AcceptInvitationService implements AcceptInvitationUseCase {
     private final WorkspaceRepository workspaces;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
     AcceptInvitationService(InvitationLookup lookup, UserRepository users, MembershipRepository memberships,
-                            InvitationRepository invitations, WorkspaceRepository workspaces, TransactionRunner tx, Clock clock) {
+                            InvitationRepository invitations, WorkspaceRepository workspaces, TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.lookup = lookup;
         this.users = users;
         this.memberships = memberships;
@@ -43,6 +46,7 @@ class AcceptInvitationService implements AcceptInvitationUseCase {
         this.workspaces = workspaces;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     /** El token por sí solo no basta: la cuenta que acepta debe tener el mismo correo al que se invitó. */
@@ -74,6 +78,8 @@ class AcceptInvitationService implements AcceptInvitationUseCase {
                     return Mono.<WorkspaceView>error(InvitationLookup.invalidToken());
                 }
                 return memberships.save(new Membership(user.id(), invitation.workspaceId(), invitation.role()))
+                        .then(Mono.defer(() -> changes.record(invitation.workspaceId(), user.id(), "member", user.id().value(), ChangeLog.CREATE,
+                                Map.of("name", Map.of("after", user.name()), "role", Map.of("after", invitation.role().name())))))
                         .then(workspaces.findById(invitation.workspaceId()))
                         .switchIfEmpty(Mono.error(InvitationLookup::invalidToken))
                         .map(workspace -> new WorkspaceView(workspace, invitation.role()));

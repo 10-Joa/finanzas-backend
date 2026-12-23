@@ -74,6 +74,17 @@ class R2dbcInvitationRepository implements InvitationRepository {
     }
 
     @Override
+    public Mono<Void> revokeExpired(WorkspaceId workspaceId, EmailAddress email, Instant now) {
+        return db.sql("UPDATE invitations SET revoked_at = :at WHERE workspace_id = :workspace AND lower(email) = :email "
+                        + "AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= :now")
+                .bind("at", RowMapping.timestamp(now))
+                .bind("workspace", workspaceId.value())
+                .bind("email", email.value())
+                .bind("now", RowMapping.timestamp(now))
+                .fetch().rowsUpdated().then();
+    }
+
+    @Override
     public Flux<Invitation> listPending(WorkspaceId workspaceId, Instant now) {
         return db.sql("SELECT " + COLUMNS + " FROM invitations WHERE workspace_id = :workspace AND " + PENDING
                         + " ORDER BY created_at DESC")

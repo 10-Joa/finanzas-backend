@@ -7,12 +7,15 @@ import com.finanzas.identity.domain.CardAccountingMode;
 import com.finanzas.identity.domain.ModuleName;
 import com.finanzas.identity.domain.Role;
 import com.finanzas.identity.domain.WeekStart;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.domain.ChangeSet;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.ZoneId;
 import java.util.Currency;
+import java.util.Map;
 import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,11 +30,13 @@ class UpdateWorkspaceSettingsService implements UpdateWorkspaceSettingsUseCase {
     private final WorkspaceAccessService access;
     private final WorkspaceRepository workspaces;
     private final TransactionRunner tx;
+    private final ChangeLog changes;
 
-    UpdateWorkspaceSettingsService(WorkspaceAccessService access, WorkspaceRepository workspaces, TransactionRunner tx) {
+    UpdateWorkspaceSettingsService(WorkspaceAccessService access, WorkspaceRepository workspaces, TransactionRunner tx, ChangeLog changes) {
         this.access = access;
         this.workspaces = workspaces;
         this.tx = tx;
+        this.changes = changes;
     }
 
     /** Primero se comprueba el permiso (NOT_A_MEMBER / ROLE_INSUFFICIENT) y después se valida lo enviado. */
@@ -46,7 +51,12 @@ class UpdateWorkspaceSettingsService implements UpdateWorkspaceSettingsUseCase {
             Mono<WorkspaceView> action = workspaces.findById(workspaceId)
                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El espacio")))
                     .flatMap(current -> workspaces.update(
-                            current.withSettings(command.name(), currency, zone, weekStart, mode, modules)))
+                                    current.withSettings(command.name(), currency, zone, weekStart, mode, modules))
+                            .flatMap(updated -> {
+                                Map<String, Object> fields = ChangeSet.between(current, updated);
+                                return (fields.isEmpty() ? Mono.<Void>empty() : changes.record(workspaceId, userId, "workspace",
+                                        workspaceId.value(), ChangeLog.UPDATE, fields)).thenReturn(updated);
+                            }))
                     .map(updated -> new WorkspaceView(updated, Role.OWNER));
             return tx.inTransaction(action).doOnSuccess(view ->
                     log.info("Ajustes del espacio actualizados user={} workspace={}", userId.value(), workspaceId.value()));

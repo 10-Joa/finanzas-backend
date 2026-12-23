@@ -3,6 +3,7 @@ package com.finanzas.shared.web;
 import java.util.UUID;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
@@ -25,7 +26,8 @@ class RequestIdFilter implements WebFilter {
         String requestId = isUuid(incoming) ? incoming : UUID.randomUUID().toString();
         exchange.getAttributes().put(RequestIdContext.KEY, requestId);
         exchange.getResponse().getHeaders().set(RequestIdContext.HEADER, requestId);
-        return chain.filter(exchange).contextWrite(ctx -> ctx.put(RequestIdContext.KEY, requestId));
+        return chain.filter(exchange).contextWrite(ctx -> ClientDevice.write(ctx.put(RequestIdContext.KEY, requestId),
+                exchange.getRequest().getHeaders().getFirst(HttpHeaders.USER_AGENT)));
     }
 
     private static boolean isUuid(String value) {

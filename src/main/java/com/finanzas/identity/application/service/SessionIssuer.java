@@ -8,6 +8,7 @@ import com.finanzas.identity.application.port.out.RefreshTokenRepository;
 import com.finanzas.identity.application.port.out.TokenIssuer;
 import com.finanzas.identity.domain.RefreshToken;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.web.ClientDevice;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
@@ -34,16 +35,18 @@ class SessionIssuer {
     }
 
     Mono<AuthSession> open(User user) {
-        return open(user, UUID.randomUUID());
+        return open(user, UUID.randomUUID(), clock.instant());
     }
 
-    Mono<AuthSession> open(User user, UUID refreshTokenId) {
+    /** Si con esta la persona pasa del máximo de sesiones, se cierra la que lleva más tiempo sin usarse. */
+    Mono<AuthSession> open(User user, UUID refreshTokenId, Instant startedAt) {
         Instant now = clock.instant();
         String plainRefresh = opaqueTokens.generate();
-        RefreshToken refresh = new RefreshToken(refreshTokenId, user.id(), opaqueTokens.hash(plainRefresh),
-                now.plus(properties.refreshTokenTtl()), null, null);
         TokenIssuer.AccessToken access = tokenIssuer.issue(user, refreshTokenId);
-        return refreshTokens.save(refresh)
+        return ClientDevice.current()
+                .flatMap(device -> refreshTokens.save(new RefreshToken(refreshTokenId, user.id(), opaqueTokens.hash(plainRefresh),
+                        now.plus(properties.refreshTokenTtl()), null, null, startedAt, device.orElse(null))))
+                .then(Mono.defer(() -> refreshTokens.closeOldest(user.id(), properties.maxSessions(), now)))
                 .thenReturn(new AuthSession(UserView.from(user), access.value(), plainRefresh, access.expiresInSeconds()));
     }
 }

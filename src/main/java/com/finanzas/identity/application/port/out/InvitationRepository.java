@@ -22,6 +22,9 @@ public interface InvitationRepository {
     /** ¿Hay una pendiente (sin aceptar, sin revocar y sin vencer) para ese correo en el espacio? */
     Mono<Boolean> existsPendingByEmail(WorkspaceId workspaceId, EmailAddress email, Instant now);
 
+    /** Cierra las vencidas de ese correo en el espacio, para poder invitarlo otra vez. */
+    Mono<Void> revokeExpired(WorkspaceId workspaceId, EmailAddress email, Instant now);
+
     /** Pendientes del espacio, la más reciente primero. */
     Flux<Invitation> listPending(WorkspaceId workspaceId, Instant now);
 
