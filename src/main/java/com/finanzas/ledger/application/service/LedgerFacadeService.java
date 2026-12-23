@@ -1,12 +1,25 @@
 package com.finanzas.ledger.application.service;
 
 import com.finanzas.identity.api.WorkspaceAccess;
+import com.finanzas.identity.api.RoleGuard;
+import com.finanzas.identity.api.WorkspaceRole;
+import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import com.finanzas.ledger.application.port.in.RegisterTransactionUseCase;
 import com.finanzas.ledger.application.port.in.TransactionCommand;
+import com.finanzas.ledger.application.port.in.CategoryCommand;
+import com.finanzas.ledger.application.port.in.ListCategoriesQuery;
+import com.finanzas.ledger.application.port.in.ManageCategoriesUseCase;
+import com.finanzas.ledger.application.port.out.AccountRepository;
+import com.finanzas.ledger.application.port.out.TransactionRepository;
+import com.finanzas.ledger.domain.Category;
 import com.finanzas.ledger.domain.Transaction;
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.Currency;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -17,10 +30,24 @@ class LedgerFacadeService implements LedgerFacade {
 
     private final RegisterTransactionUseCase register;
     private final TransactionAssembler assembler;
+    private final AccountRepository accounts;
+    private final ExchangeRateLookup rates;
+    private final ListCategoriesQuery listCategories;
+    private final ManageCategoriesUseCase manageCategories;
+    private final TransactionRepository transactions;
+    private final Clock clock;
 
-    LedgerFacadeService(RegisterTransactionUseCase register, TransactionAssembler assembler) {
+    LedgerFacadeService(RegisterTransactionUseCase register, TransactionAssembler assembler, AccountRepository accounts,
+                        ExchangeRateLookup rates, ListCategoriesQuery listCategories,
+                        ManageCategoriesUseCase manageCategories, TransactionRepository transactions, Clock clock) {
         this.register = register;
         this.assembler = assembler;
+        this.accounts = accounts;
+        this.rates = rates;
+        this.listCategories = listCategories;
+        this.manageCategories = manageCategories;
+        this.transactions = transactions;
+        this.clock = clock;
     }
 
     @Override
@@ -36,6 +63,35 @@ class LedgerFacadeService implements LedgerFacade {
     @Override
     public Mono<Void> checkReferences(WorkspaceAccess access, String type, UUID accountId, UUID categoryId, UUID currentCategoryId) {
         return assembler.checkReferences(access.workspaceId(), type, accountId, categoryId, currentCategoryId);
+    }
+
+    @Override
+    public Mono<AccountInfo> findAccount(WorkspaceAccess access, UUID accountId) {
+        return accounts.findById(access.workspaceId(), accountId)
+                .map(a -> new AccountInfo(a.id(), a.currency(), a.isCreditCard(), a.archived()));
+    }
+
+    @Override
+    public Mono<BigDecimal> findExchangeRate(WorkspaceAccess access, Currency from, Currency to, LocalDate date) {
+        return rates.rate(access.workspaceId(), from, to, date).flatMap(Mono::justOrEmpty);
+    }
+
+    @Override
+    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String name) {
+        return listCategories.list(access, "EXPENSE")
+                .filter(c -> c.isRoot() && Category.nameKey(c.name()).equals(Category.nameKey(name)))
+                .next()
+                .switchIfEmpty(Mono.defer(() -> manageCategories.create(access, new CategoryCommand(name, "EXPENSE", null))))
+                .map(Category::id);
+    }
+
+    @Override
+    public Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            return transactions.findByIdempotencyKey(access.workspaceId(), idempotencyKey)
+                    .flatMap(t -> transactions.markDeleted(access.workspaceId(), t.id(), clock.instant()));
+        });
     }
 
     private static TransactionCommand toCommand(NewTransaction t) {

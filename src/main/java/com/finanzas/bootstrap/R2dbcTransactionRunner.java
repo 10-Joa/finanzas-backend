@@ -2,7 +2,10 @@ package com.finanzas.bootstrap;
 
 import com.finanzas.shared.application.TransactionRunner;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.NoTransactionException;
 import org.springframework.transaction.ReactiveTransactionManager;
+import org.springframework.transaction.reactive.TransactionSynchronization;
+import org.springframework.transaction.reactive.TransactionSynchronizationManager;
 import org.springframework.transaction.reactive.TransactionalOperator;
 import reactor.core.publisher.Mono;
 
@@ -19,5 +22,26 @@ class R2dbcTransactionRunner implements TransactionRunner {
     @Override
     public <T> Mono<T> inTransaction(Mono<T> action) {
         return operator.transactional(action);
+    }
+
+    @Override
+    public Mono<Void> afterCommit(Runnable action) {
+        return TransactionSynchronizationManager.forCurrentTransaction()
+                .filter(TransactionSynchronizationManager::isSynchronizationActive)
+                .onErrorResume(NoTransactionException.class, none -> Mono.empty())
+                .map(manager -> {
+                    manager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public Mono<Void> afterCommit() {
+                            return Mono.fromRunnable(action);
+                        }
+                    });
+                    return true;
+                })
+                .switchIfEmpty(Mono.fromSupplier(() -> {
+                    action.run();
+                    return true;
+                }))
+                .then();
     }
 }

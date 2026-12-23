@@ -83,14 +83,13 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
                     return txRunner.inTransaction(transactions.save(movement));
                 }))
                 .onErrorMap(DataIntegrityViolationException.class, TransactionConstraints::translate)
-                .doOnSuccess(saved -> {
-                    log.info("Movimiento registrado user={} workspace={} movimiento={} tipo={} estado={}",
-                            access.userId().value(), workspaceId.value(), saved.id(), saved.type(), saved.status());
-                    // El evento sale después de confirmar la transacción: quien lo escucha ya encuentra el movimiento.
-                    if (saved.isPosted()) {
-                        TransactionEvents.posted(events, clock, saved);
-                    }
-                });
+                .doOnSuccess(saved -> log.info("Movimiento registrado user={} workspace={} movimiento={} tipo={} estado={}",
+                        access.userId().value(), workspaceId.value(), saved.id(), saved.type(), saved.status()))
+                // El evento sale después de confirmar la transacción (también la de otro módulo que registre varias cosas
+                // a la vez, como pagar una cuota): quien lo escucha ya encuentra el movimiento.
+                .flatMap(saved -> saved.isPosted()
+                        ? txRunner.afterCommit(() -> TransactionEvents.posted(events, clock, saved)).thenReturn(saved)
+                        : Mono.just(saved));
     }
 
     private Mono<Transaction> replay(Transaction existing, Idempotency incoming) {

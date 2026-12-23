@@ -3,6 +3,7 @@ package com.finanzas.ledger.api;
 import com.finanzas.identity.api.WorkspaceAccess;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Currency;
 import java.util.UUID;
 import reactor.core.publisher.Mono;
 
@@ -29,6 +30,18 @@ public interface LedgerFacade {
      * @param currentCategoryId la que ya tenía lo que se edita (null al crear): se acepta aunque esté archivada
      */
     Mono<Void> checkReferences(WorkspaceAccess access, String type, UUID accountId, UUID categoryId, UUID currentCategoryId);
+
+    /** Una cuenta del espacio (también archivada), o vacío si no existe. */
+    Mono<AccountInfo> findAccount(WorkspaceAccess access, UUID accountId);
+
+    /** Unidades de {@code to} por 1 de {@code from}: el último tipo de cambio guardado hasta ese día, o vacío si no hay. */
+    Mono<BigDecimal> findExchangeRate(WorkspaceAccess access, Currency from, Currency to, LocalDate date);
+
+    /** La categoría de egresos con ese nombre (aunque esté archivada); si no existe, la crea. */
+    Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String name);
+
+    /** Borra (lógicamente) el movimiento registrado con esa clave de idempotencia; si no existe o ya se borró, nada. */
+    Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey);
 
     /** Atajo: un egreso (el paso de proyectos y de cuotas lo usan). {@code status} null = POSTED. */
     default Mono<RegisteredTransaction> registerExpense(WorkspaceAccess access, LocalDate date, BigDecimal amount,
