@@ -1,0 +1,33 @@
+package com.finanzas.installments.application.port.out;
+
+import com.finanzas.installments.domain.InstallmentPlan;
+import com.finanzas.shared.domain.WorkspaceId;
+import java.time.Instant;
+import java.util.UUID;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/** Puerto de salida: planes con sus cuotas. Los borrados no se ven en ninguna consulta. */
+public interface InstallmentPlanRepository {
+
+    /** Guarda el plan y sus cuotas; debe llamarse dentro de una transacción. */
+    Mono<InstallmentPlan> save(InstallmentPlan plan);
+
+    Mono<InstallmentPlan> findById(WorkspaceId workspaceId, UUID id);
+
+    /** Igual que {@link #findById}, pero bloquea el plan hasta que termine la transacción: dos pagos a la vez van en fila. */
+    Mono<InstallmentPlan> findByIdForUpdate(WorkspaceId workspaceId, UUID id);
+
+    /** En orden de creación. */
+    Flux<InstallmentPlan> findAll(WorkspaceId workspaceId);
+
+    /** Guarda el pago de esa cuota y el estado del plan. */
+    Mono<Void> savePayment(InstallmentPlan plan, int number);
+
+    /** La cuota pagada con ese movimiento vuelve a pendiente y su plan a activo; responde si había alguna. */
+    Mono<Boolean> reopenPaidWith(WorkspaceId workspaceId, UUID transactionId);
+
+    Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at);
+
+    Mono<Boolean> existsActiveWithCard(WorkspaceId workspaceId, UUID accountId);
+}
