@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ejecuta las colecciones de Postman contra el API real con PostgreSQL y Mailpit TEMPORALES (no toca la base de desarrollo).
-# Uso:  bash postman/run-postman.sh 10       (una o varias: 1 2 3 4 5 6 7 8 9a 9b 10)
+# Uso:  bash postman/run-postman.sh 10       (una o varias: 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13)
 # Requisitos: Docker, JDK 25 y Node (newman se descarga con npx). Puertos: 55432, 18080, 11025 y 18025
 # (PG_PORT, API_PORT, SMTP_PORT y MAIL_UI_PORT los cambian, por ejemplo para ejecutar varias a la vez).
 set -euo pipefail
@@ -16,10 +16,11 @@ docker run -d --name "$NAME-mail" -p "$SMTP_PORT:1025" -p "$MAIL_UI_PORT:8025" a
 docker run -d --name "$NAME" -e POSTGRES_DB=finanzas -e POSTGRES_USER=finanzas -e POSTGRES_PASSWORD=finanzas -p "$PG_PORT:5432" postgres:17 >/dev/null
 # Por TCP: durante la inicialización de la imagen el servidor solo escucha en el socket local
 for _ in $(seq 60); do docker exec "$NAME" pg_isready -q -h 127.0.0.1 -U finanzas && break; sleep 0.5; done
-docker exec -i "$NAME" psql -q -U finanzas -d finanzas -v ON_ERROR_STOP=1 < db/finanzas-schema.sql >/dev/null
 
+# Flyway crea las tablas al arrancar. El límite por IP sube: aquí todas las colecciones salen de la misma dirección.
 # El job de recurrentes corre cada 2 s para no esperar un minuto en la colección del paso 6
 DB_PORT=$PG_PORT SERVER_PORT=$API_PORT MAIL_ENABLED=true MAIL_PORT=$SMTP_PORT RECURRING_JOB_INTERVAL=${RECURRING_JOB_INTERVAL:-2s} \
+  RATE_LIMIT_MAX_REQUESTS=${RATE_LIMIT_MAX_REQUESTS:-1000} \
   JWT_PRIVATE_KEY_LOCATION="$TMP/private.pem" JWT_PUBLIC_KEY_LOCATION="$TMP/public.pem" \
   java -jar build/libs/finanzas-api-*.jar > "$TMP/api.log" 2>&1 &
 API_PID=$!
