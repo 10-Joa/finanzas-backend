@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **75 rutas, 108 operaciones, 90 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **77 rutas, 110 operaciones, 90 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -24,7 +24,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (108 operaciones)
+## 3. Endpoints (110 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -60,6 +60,8 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | POST | `/auth/logout` | Cerrar sesión (revoca el refresh token) | sesión |
 | POST | `/auth/forgot-password` | Pedir enlace de recuperación (respuesta siempre genérica) | público |
 | POST | `/auth/reset-password` | Definir contraseña nueva con el token del correo | público |
+| POST | `/auth/verify-email` | Confirmar mi correo con el token recibido | sesión |
+| POST | `/auth/resend-verification` | Enviarme otra vez el correo de confirmación | sesión |
 | POST | `/auth/change-password` | Cambiar contraseña (pide la actual) | sesión |
 | GET | `/me` | Usuario actual | sesión |
 | GET | `/me/sessions` | Mis sesiones abiertas (hasta 5) | sesión |
@@ -248,6 +250,8 @@ password_reset_tokens(id, user_id, token_hash, expires_at, used_at)
 
 **Alta de cuenta y primer uso:** crear cuenta → se crea el usuario y su espacio → configuración inicial única (nombre del espacio, moneda base, zona horaria detectada, criterio de tarjetas, primera cuenta).
 
+**Confirmar el correo:** al registrarse llega un enlace que vale 24 horas. Se confirma con la sesión de esa misma cuenta. Mientras tanto se usan las finanzas propias, pero no se invita ni se ven o aceptan invitaciones (403 `EMAIL_NOT_VERIFIED`). Recuperar la contraseña también lo confirma.
+
 **Zona horaria:** el navegador la detecta (`Intl.DateTimeFormat().resolvedOptions().timeZone`) y se propone al crear el espacio, editable. No cambia sola: si luego se abre desde otra zona, la app pregunta si se quiere cambiar la del espacio, para no alterar los límites de semana y mes de datos existentes.
 
 Enviar un correo siempre pasa por un servidor SMTP, propio o de un proveedor; el código solo le habla. En Spring Boot se usa `JavaMailSender` (`spring-boot-starter-mail`) ejecutado fuera del hilo reactivo, o la API HTTP del proveedor. En la arquitectura hexagonal es un puerto con varios adaptadores intercambiables:
@@ -360,6 +364,7 @@ Cada error de negocio responde `application/problem+json` con un `code` estable;
 | `NOT_A_MEMBER` | 403 | No perteneces al espacio indicado. |
 | `ROLE_INSUFFICIENT` | 403 | Tu rol no permite esta acción. |
 | `INVITATION_EMAIL_MISMATCH` | 403 | El correo de tu cuenta no es el de la invitación. |
+| `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar el correo de la cuenta. |
 | `NOT_FOUND` | 404 | El recurso no existe en el espacio actual. |
 | `TOKEN_INVALID_OR_EXPIRED` | 404 | Token de invitación o recuperación inexistente, vencido, usado o revocado. |
 | `MEMBER_NOT_FOUND` | 404 | Esa persona no es miembro del espacio. |

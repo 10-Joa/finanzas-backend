@@ -35,8 +35,9 @@ Plantilla de mensaje:
 | 13 | Cierre del backend: endurecimiento y operación | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G24 y `docs/adr/0020` |
 | 14 | Envío real de correos (Gmail para probar; Resend con dominio propio) | **Hecho; probado con Mailpit**. Detalle en `03-BACK.md` G25 y `docs/adr/0021` |
 | 15 | Correcciones de la revisión de seguridad | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G26 y `docs/adr/0022` |
+| 16 | Confirmar el correo al registrarse | **Hecho; probado con Postman y Mailpit**. Detalle en `03-BACK.md` G27 y `docs/adr/0023` |
 
-Endpoints del contrato: **108** (dos agregados en el paso 9B, uno en el 10 y cuatro en el 13); **todos implementados**.
+Endpoints del contrato: **110** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13 y dos en el 16); **todos implementados**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -766,7 +767,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 **Reglas y decisiones:**
 
-- **Flyway:** adoptar con `baseline-on-migrate: true` y `baseline-version: 9`; las migraciones nuevas son `V12…`
+- **Flyway:** adoptar con `baseline-on-migrate: true` y `baseline-version: 9`; las migraciones nuevas son `V13…`
 - **Correo real:** hecho en el paso 14 (ADR 0021)
 - **Límites de pedidos** en `register`, `forgot-password`, `reset-password` y en la aceptación de invitaciones (por IP y por correo); mover el contador de intentos de login a un almacén compartido si habrá más de una instancia
 - **CORS** solo para el origen del frontend; cabeceras de seguridad (HSTS, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`); actuator público solo en `health`
@@ -804,7 +805,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 |---|---|---|
 | F0 · Fundación del repo `finanzas-web` | Angular estable (componentes standalone, signals, OnPush, TypeScript estricto, ESLint y Prettier); estructura por funcionalidades con carga diferida; tokens de diseño (sección 5 de `04-FRONT.md`); cliente HTTP **generado desde `openapi.yaml`**; interceptores: `Authorization`, **renovación automática** (ante un 401 `AUTH_TOKEN_INVALID` pide un `refresh` una sola vez y reintenta las peticiones en espera), `X-Request-Id` (`crypto.randomUUID()`), `X-Workspace-Id` y traducción de `problem+json` (mostrar el `code`/`detail` y el `requestId` como «código de soporte»); `LOCALE_ID` y moneda por espacio; layout responsive (barra lateral, riel y barra inferior) | paso 1 |
 | F1 · Acceso | Login, Crear cuenta, Recuperar contraseña, Revisa tu correo, Nueva contraseña, Cambiar contraseña. **Decisión a tomar aquí:** dónde guardar los tokens (access en memoria; refresh en `sessionStorage` o `IndexedDB`; la alternativa de cookie `HttpOnly` exige un cambio de contrato) | paso 1 |
-| F2 · Espacios y ajustes | Configuración inicial (zona detectada con `Intl`), Cambiar de espacio, Ajustes (workspace, miembros y roles, módulos activos), Invitar miembro (correo, WhatsApp `wa.me`, copiar enlace), Aceptar invitación e Invitación sin cuenta (el token se lee del fragmento `#token=` y se limpia la URL) | paso 2 |
+| F2 · Espacios y ajustes | Configuración inicial (zona detectada con `Intl`), Cambiar de espacio, Ajustes (workspace, miembros y roles, módulos activos), Invitar miembro (correo, WhatsApp `wa.me`, copiar enlace), Confirmar correo, Aceptar invitación e Invitación sin cuenta (el token se lee del fragmento `#token=` y se limpia la URL) | paso 2 |
 | F3 · Cuentas y categorías | Cuentas (web y móvil), Nueva cuenta, Estado de cuenta de tarjeta, gestión de categorías en Ajustes | paso 3 |
 | F4 · Movimientos, Semana y Resumen | Nuevo movimiento (web), Registro rápido (móvil, con cola sin conexión y `Idempotency-Key`), Editar movimiento, Semana (web) y agenda (móvil), Resumen (web y móvil) | paso 4, 5 |
 | F5 · Recurrentes y cuotas | Cuotas (web y móvil), Nueva compra en cuotas, pendientes del Resumen y alta de reglas recurrentes | paso 6, 7 |

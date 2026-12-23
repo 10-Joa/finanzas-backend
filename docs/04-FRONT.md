@@ -300,6 +300,9 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - **Historial:** solo para el dueño. La respuesta es `{ items, nextCursor }`. `changes` trae por campo `before` y `after`; falta el que no exista.
 - **Sesiones** (Ajustes): `device` es el `User-Agent` completo; muestra navegador y sistema. Marca la que trae `current`.
 - **Salir de un espacio:** `DELETE /workspaces/{id}/members/{miUserId}`; después cambia a otro espacio.
+- **Confirmar el correo:** `emailVerified` viene en `user` (registro, login y `GET /me`). En `false`, muestra un aviso con «Reenviar» (`POST /auth/resend-verification`) y no llames a `GET /me/invitations`: responde 403 `EMAIL_NOT_VERIFIED`, igual que invitar y aceptar.
+- **Pantalla `/verify-email`:** lee `#token=`, limpia la URL y llama a `POST /auth/verify-email`. Si no hay sesión, pide iniciarla y continúa después. Con 404, ofrece reenviar.
+- **Invitación sin cuenta:** crear cuenta → confirmar el correo → aceptar. Guarda el token de la invitación mientras tanto.
 - **Borrar la compra de un plan de cuotas activo** responde 409 `TRANSACTION_IN_USE`: mostrar el mensaje y un acceso a Cuotas para borrar el plan.
 - **429:** `Retry-After` dice cuántos segundos esperar. También puede llegar al cambiar la contraseña y al subir una importación. El navegador puede leer `X-Request-Id`, `Content-Disposition`, `ETag` y `Retry-After`.
 - El API solo acepta peticiones desde `FRONTEND_URL` (en desarrollo, `http://localhost:4200`).

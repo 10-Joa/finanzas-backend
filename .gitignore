@@ -55,3 +55,6 @@ PASO-*-LEEME.md
 ### Claves JWT (nunca al repositorio) ###
 keys/
 *.pem
+
+### Informes de revisión: pueden describir fallos sin corregir (solo locales) ###
+docs/revision-*.md

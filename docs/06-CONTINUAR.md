@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 15 (correcciones de la revisión) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 16 (confirmar el correo) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -24,6 +24,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 13 | Cierre: sesiones, límites, Flyway, producción | Hecho (G24, ADR 0020) |
 | 14 | Envío real de correos | Hecho (G25, ADR 0021) |
 | 15 | Correcciones de la revisión de seguridad | Hecho (G26, ADR 0022) |
+| 16 | Confirmar el correo al registrarse | Hecho (G27, ADR 0023) |
 | F0 en adelante | Frontend (`05-PLAN.md`, sección 6) | **Siguiente** |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
@@ -92,7 +93,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 ## 6. Deuda conocida y decisiones abiertas
 
-1. **Base de datos:** los cambios van en una migración nueva (`V12__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
+1. **Base de datos:** los cambios van en una migración nueva (`V13__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
 2. **Reactivar cuentas/categorías archivadas**: `AccountInput`/`CategoryInput` no llevan `archived`. Si se necesita, campo opcional (cambio aditivo del contrato).
 3. **`GET /me/invitations` es informativo** (no trae token ni id); la invitación se acepta solo con el enlace. Ver ADR 0008.
 4. **Tipo de cambio escrito en un movimiento no se guarda** como tipo de cambio del día; la sugerencia «último usado» sale de `POST /exchange-rates`. Decisión abierta (cambio pequeño y aditivo).
@@ -103,10 +104,10 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 9. **Retiro de efectivo desde una tarjeta** (transferencia de la tarjeta a otra cuenta): los reportes no lo cuentan como ingreso (ADR 0011; caso explicado en `05-PLAN.md`, paso 5).
 10. **Una regla recurrente que falla de forma permanente** (por ejemplo, cuenta en dólares sin tipo de cambio) solo se ve en el log; el contrato no tiene un campo para mostrarlo. Decisión abierta (cambio aditivo).
 11. **La compra de un plan de cuotas activo no se borra** (409 `TRANSACTION_IN_USE`): primero se borra el plan. Editarla no cambia el plan, igual que con los pagos (ADR 0013).
-12. **El correo no se verifica al registrarse** (SEC-10): quien se registra con el de otra persona ve quién la invitó. Verificarlo añade un paso y una pantalla. Decisión abierta; conviene resolverla antes de abrir el registro al público.
-13. **El registro responde `AUTH_EMAIL_TAKEN`**, que revela si un correo tiene cuenta. Es cómodo y habitual; se resuelve junto con lo anterior.
+12. **`EMAIL_VERIFICATION=false` es solo para pruebas:** las cuentas nacen confirmadas. Las colecciones 1 a 14 lo necesitan, porque registran cuentas `@correo.com`, un dominio real. Al publicar debe quedar en `true`. **Pendiente para las pruebas de extremo a extremo con el front:** el flujo completo con correo real (registro, confirmar, invitar y aceptar). Con Gmail se comprobó que el correo de confirmación llega; el resto, con Mailpit.
+13. **El registro responde `AUTH_EMAIL_TAKEN`**, que revela si un correo tiene cuenta. Es cómodo y habitual; el límite por IP frena las consultas en masa. Aceptado.
 14. **Listas sin paginar** (tipos de cambio, planes de cuotas, proyectos; ARQ-04): paginarlas cambia el contrato. Con el uso de una familia no hace falta.
-15. **Al publicar hay que crear el despliegue y el perfil `prod`** (hubo una primera versión y se retiró). Requisitos, con los hallazgos de `revision-backend-2026-12-23.md`:
+15. **Al publicar hay que crear el despliegue y el perfil `prod`** (hubo una primera versión y se retiró). Requisitos, con los códigos de los hallazgos de la revisión (informe interno, solo en local):
     - Solo el proxy (HTTPS) publica puertos. Debe borrar la cabecera `Forwarded` que envíe el cliente (SEC-06, **alta**).
     - `server.forward-headers-strategy: native`, secretos sin valor por defecto, claves JWT sin autogenerar, Swagger apagado (`/openapi.yaml` puede seguir público: SEC-17, aceptado), logs JSON y actuator en un puerto interno.
     - Un usuario de PostgreSQL para Flyway y otro con menos permisos para el API (SEC-16).
@@ -125,8 +126,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 | Archivo | Uso |
 |---|---|
-| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
-| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
+| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14`; la 16 va sola) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
+| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14,16}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.
 
