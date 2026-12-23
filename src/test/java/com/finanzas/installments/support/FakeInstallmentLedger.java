@@ -25,6 +25,8 @@ public class FakeInstallmentLedger implements LedgerFacade {
     public final List<String> deletedKeys = new ArrayList<>();
     public final List<String> keys = new ArrayList<>();
     public BigDecimal exchangeRate;
+    /** Tipo de cambio a la moneda base con el que queda cada movimiento. */
+    public BigDecimal baseRate;
     private final Map<UUID, AccountInfo> accounts = new HashMap<>();
 
     public UUID account(String currency, boolean card, boolean archived) {
@@ -38,7 +40,8 @@ public class FakeInstallmentLedger implements LedgerFacade {
         return Mono.fromSupplier(() -> {
             movements.add(t);
             keys.add(key);
-            return new RegisteredTransaction(UUID.randomUUID(), t.type(), "POSTED", t.date(), t.amount(), "PEN", null, null, t.accountId(), t.categoryId(),
+            return new RegisteredTransaction(UUID.randomUUID(), t.type(), "POSTED", t.date(), t.amount(), "PEN", baseRate, null, t.accountId(),
+                    t.toAccountId(), t.toAmount(), t.categoryId(),
                     t.note(), t.projectId(), t.projectItemId(), access.userId().value(), Instant.EPOCH, 0);
         });
     }

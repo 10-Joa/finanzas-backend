@@ -1,0 +1,159 @@
+package com.finanzas.savings.support;
+
+import com.finanzas.savings.application.port.out.ContributionRepository;
+import com.finanzas.savings.application.port.out.GoalRepository;
+import com.finanzas.savings.domain.Contribution;
+import com.finanzas.savings.domain.GoalItem;
+import com.finanzas.savings.domain.GoalPlace;
+import com.finanzas.savings.domain.GoalStatus;
+import com.finanzas.savings.domain.SavingsGoal;
+import com.finanzas.shared.domain.WorkspaceId;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/** Metas y aportes en memoria; las sumas se calculan al leer, como en la base de datos. */
+public class InMemoryGoals implements GoalRepository, ContributionRepository {
+
+    private final Map<UUID, SavingsGoal> goals = new LinkedHashMap<>();
+    private final Map<UUID, GoalPlace> places = new LinkedHashMap<>();
+    private final Map<UUID, GoalItem> items = new LinkedHashMap<>();
+    private final Map<UUID, Contribution> contributions = new LinkedHashMap<>();
+    private final Map<UUID, Contribution> deleted = new LinkedHashMap<>();
+
+    @Override
+    public Mono<SavingsGoal> save(SavingsGoal goal) {
+        return put(goals, goal.id(), goal);
+    }
+
+    @Override
+    public Mono<SavingsGoal> update(SavingsGoal goal) {
+        return put(goals, goal.id(), goal);
+    }
+
+    @Override
+    public Flux<SavingsGoal> findAll(WorkspaceId workspaceId, GoalStatus status) {
+        return Flux.defer(() -> Flux.fromIterable(List.copyOf(goals.values()))).filter(g -> g.workspaceId().equals(workspaceId))
+                .filter(g -> status == null || g.status() == status).map(this::withSums);
+    }
+
+    private SavingsGoal withSums(SavingsGoal g) {
+        BigDecimal total = items.values().stream().filter(i -> i.goalId().equals(g.id())).map(GoalItem::amount).reduce(new BigDecimal("0.00"), BigDecimal::add);
+        BigDecimal saved = contributions.values().stream().filter(c -> c.goalId().equals(g.id())).map(Contribution::amount).reduce(new BigDecimal("0.00"), BigDecimal::add);
+        return new SavingsGoal(g.id(), g.workspaceId(), g.name(), g.status(), g.manualTarget(), g.currency(), g.targetDate(),
+                g.datePrecision(), g.plannedMonthly(), g.expectedReturnRate(), g.linkedAccountId(), g.priority(), g.profile(),
+                g.achievedAt(), total, saved);
+    }
+
+    @Override
+    public Mono<SavingsGoal> findById(WorkspaceId workspaceId, UUID id) {
+        return findAll(workspaceId, null).filter(g -> g.id().equals(id)).next();
+    }
+
+    @Override
+    public Mono<SavingsGoal> findByIdForUpdate(WorkspaceId workspaceId, UUID id) {
+        return findById(workspaceId, id);
+    }
+
+    @Override
+    public Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at) {
+        return Mono.fromRunnable(() -> goals.remove(id));
+    }
+
+    @Override
+    public Mono<Boolean> existsOpenWithAccount(WorkspaceId workspaceId, UUID accountId) {
+        return findAll(workspaceId, null).any(g -> accountId.equals(g.linkedAccountId()));
+    }
+
+    @Override
+    public Flux<GoalPlace> findPlaces(WorkspaceId workspaceId, UUID goalId) {
+        return Flux.defer(() -> Flux.fromIterable(List.copyOf(places.values()))).filter(p -> p.goalId().equals(goalId));
+    }
+
+    @Override
+    public Mono<GoalPlace> savePlace(WorkspaceId workspaceId, GoalPlace place) {
+        return put(places, place.id(), place);
+    }
+
+    @Override
+    public Mono<GoalPlace> updatePlace(WorkspaceId workspaceId, GoalPlace place) {
+        return put(places, place.id(), place);
+    }
+
+    @Override
+    public Mono<Void> markPlaceDeleted(WorkspaceId workspaceId, UUID placeId, Instant at) {
+        return Mono.fromRunnable(() -> places.remove(placeId));
+    }
+
+    @Override
+    public Flux<GoalItem> findItems(WorkspaceId workspaceId, UUID goalId) {
+        return Flux.defer(() -> Flux.fromIterable(List.copyOf(items.values()))).filter(i -> i.goalId().equals(goalId));
+    }
+
+    @Override
+    public Mono<GoalItem> saveItem(WorkspaceId workspaceId, GoalItem item) {
+        return put(items, item.id(), item);
+    }
+
+    @Override
+    public Mono<GoalItem> updateItem(WorkspaceId workspaceId, GoalItem item) {
+        return put(items, item.id(), item);
+    }
+
+    @Override
+    public Mono<Void> markItemDeleted(WorkspaceId workspaceId, UUID itemId, Instant at) {
+        return Mono.fromRunnable(() -> items.remove(itemId));
+    }
+
+    @Override
+    public Mono<Contribution> save(WorkspaceId workspaceId, Contribution contribution) {
+        return put(contributions, contribution.id(), contribution);
+    }
+
+    @Override
+    public Mono<Void> update(WorkspaceId workspaceId, Contribution contribution) {
+        return put(contributions, contribution.id(), contribution).then();
+    }
+
+    @Override
+    public Flux<Contribution> findByGoal(WorkspaceId workspaceId, UUID goalId) {
+        return Flux.defer(() -> Flux.fromIterable(List.copyOf(contributions.values()))).filter(c -> c.goalId().equals(goalId));
+    }
+
+    @Override
+    public Mono<Contribution> findAnyById(WorkspaceId workspaceId, UUID id) {
+        return Mono.fromSupplier(() -> contributions.getOrDefault(id, deleted.get(id)));
+    }
+
+    @Override
+    public Mono<Contribution> findByTransaction(WorkspaceId workspaceId, UUID transactionId) {
+        return Flux.defer(() -> Flux.fromIterable(List.copyOf(contributions.values())))
+                .filter(c -> transactionId.equals(c.transactionId())).next();
+    }
+
+    @Override
+    public Mono<Void> markDeletedByTransaction(WorkspaceId workspaceId, UUID transactionId, Instant at) {
+        return findByTransaction(workspaceId, transactionId).doOnNext(this::delete).then();
+    }
+
+    @Override
+    public Mono<Void> markDeletedByGoal(WorkspaceId workspaceId, UUID goalId, Instant at) {
+        return findByGoal(workspaceId, goalId).doOnNext(this::delete).then();
+    }
+
+    private void delete(Contribution c) {
+        deleted.put(c.id(), contributions.remove(c.id()));
+    }
+
+    private static <T> Mono<T> put(Map<UUID, T> map, UUID id, T value) {
+        return Mono.fromSupplier(() -> {
+            map.put(id, value);
+            return value;
+        });
+    }
+}

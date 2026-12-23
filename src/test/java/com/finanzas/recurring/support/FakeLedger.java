@@ -68,7 +68,7 @@ public class FakeLedger implements LedgerFacade {
                 return Mono.error(new ConflictException("IDEMPOTENCY_KEY_REUSED", "otro cuerpo"));
             }
             authors.add(access);
-            return Mono.just(new RegisteredTransaction(UUID.randomUUID(), t.type(), t.status(), t.date(), t.amount(), "PEN", null, null, t.accountId(), t.categoryId(),
+            return Mono.just(new RegisteredTransaction(UUID.randomUUID(), t.type(), t.status(), t.date(), t.amount(), "PEN", null, null, t.accountId(), t.toAccountId(), t.toAmount(), t.categoryId(),
                     t.note(), t.projectId(), t.projectItemId(), access.userId().value(), Instant.EPOCH, 0));
         });
     }
