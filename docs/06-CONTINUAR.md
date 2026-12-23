@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 9A hecho.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 9B hecho.
 
 ## 1. Qué es y en qué punto está
 
@@ -17,7 +17,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 7 | Compras en cuotas | Hecho (G17, ADR 0013) |
 | 8 | Proyectos, áreas, trabajos y pagos | Hecho (G18, ADR 0014) |
 | 9A | Metas de ahorro: ficha, lugares, rubros, aportes y resumen | Hecho (G19, ADR 0015) |
-| 9B en adelante | Ver `05-PLAN.md` (9B = avance, simulador, opciones por plazo y foto) | Pendiente |
+| 9B | Metas de ahorro: avance, simulador, opciones por plazo y foto | Hecho (G20, ADR 0016) |
+| 10 en adelante | Ver `05-PLAN.md` (10 = reportes completos y exportación CSV) | Pendiente |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
 
@@ -91,21 +92,22 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 10. **Una regla recurrente que falla de forma permanente** (por ejemplo, cuenta en dólares sin tipo de cambio) solo se ve en el log; el contrato no tiene un campo para mostrarlo. Decisión abierta (cambio aditivo).
 11. **Correo real:** al terminar todo el backend, comparar un proveedor externo con un servidor SMTP propio. La persona lo dejó expresamente para el final.
 
-## 7. Cómo continuar con el siguiente paso (paso 9B: avance, simulador, opciones por plazo y foto)
+## 7. Cómo continuar con el siguiente paso (paso 10: reportes completos y exportación CSV)
 
-1. Leer el paso 9 en `05-PLAN.md`, G19 en `03-BACK.md` y en `openapi.yaml` las rutas `progress`, `projection`, `term-options` y `cover`.
-2. Las proyecciones son dominio puro sobre `SavingsGoal` (`target()`, `remaining()`, `saved()`): probarlas con los ejemplos del contrato. Sin monto objetivo, 422 `GOAL_NO_TARGET`.
-3. Foto: el contrato no tiene endpoint para descargarla. La propuesta es `GET /savings/goals/{goalId}/cover`, con sesión; avisar del cambio en el contrato.
-4. La foto usa la tabla `assets` y `savings_goals.cover_asset_id`, que `R2dbcGoalRepository` todavía no lee ni escribe.
-5. Colección `gen_paso9b.py` a partir de `gen_paso9a.py`.
-6. Entregar como dice la sección 2. Pasos 10–13: ver `05-PLAN.md`.
+1. Leer el paso 10 en `05-PLAN.md`, sus rutas en `openapi.yaml` (`/reports…`), G15 en `03-BACK.md` y el ADR 0011 (criterio de tarjetas).
+2. Son 5 endpoints de solo lectura: ampliar `ReportQueryPort` y `R2dbcReportQuery`, con pruebas contra PostgreSQL.
+3. `commitments` lee con SQL las cuotas, las reglas recurrentes y los movimientos `PLANNED` (también los pagos programados de proyectos): comprobar que una regla que ya generó su movimiento no se cuente dos veces.
+4. El CSV se envía por partes y debe evitar la inyección de fórmulas.
+5. Colección `gen_paso10.py` a partir de `gen_paso9b.py`.
+6. Agregar también `DELETE /savings/goals/{goalId}/cover` (quitar la foto; aprobado por la persona): contrato, `CoverAssetRepository` y colección.
+7. Entregar como dice la sección 2. Pasos 11–13: ver `05-PLAN.md`.
 
 ## 8. Herramientas del repo (`postman/`)
 
 | Archivo | Uso |
 |---|---|
-| `run-postman.sh` | `bash postman/run-postman.sh 9a` (o `1 2 3 4 5 6 7 8 9a`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
-| `generadores/gen_paso{2,3,4,5,6,7,8,9a}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso9a.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
+| `run-postman.sh` | `bash postman/run-postman.sh 9b` (o `1 2 3 4 5 6 7 8 9a 9b`) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
+| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso9b.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.
 
@@ -115,7 +117,7 @@ La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http
 import yaml
 d = yaml.safe_load(open('src/main/resources/static/openapi.yaml', encoding='utf-8'))
 for p, ops in d['paths'].items():
-    if p.startswith('/savings'):   # cambiar el prefijo
+    if p.startswith('/reports'):   # cambiar el prefijo
         for m, op in ops.items():
             if m in ('get', 'put', 'post', 'delete'):
                 desc = op.get('description', ''); i = desc.find('**Reglas'); j = desc.find('**Cómo probarlo')

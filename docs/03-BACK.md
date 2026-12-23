@@ -13,8 +13,8 @@ Lo que ya existe:
 
 | Pieza | Archivo | Estado |
 |---|---|---|
-| Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 26 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (71 rutas, 101 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 46 códigos de error | Validado como OpenAPI 3.0.3 |
+| Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
+| Contrato del API | `openapi.yaml` (72 rutas, 103 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 46 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-api | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -37,7 +37,7 @@ docker exec finanzas-postgres psql -U finanzas -d finanzas -v ON_ERROR_STOP=1 -f
 docker exec finanzas-postgres psql -U finanzas -d finanzas -c "\dt"
 ```
 
-**Qué hace:** no crea otra base de datos ni otro esquema. Crea las 26 tablas (más una función) dentro de la base `finanzas` que ya tienes, en su esquema `public` (el esquema por defecto de PostgreSQL). Al final `\dt` debe listar 26 tablas.
+**Qué hace:** no crea otra base de datos ni otro esquema. Crea las 27 tablas (más una función) dentro de la base `finanzas` que ya tienes, en su esquema `public` (el esquema por defecto de PostgreSQL). Al final `\dt` debe listar 27 tablas.
 
 El script es todo-o-nada (corre dentro de una transacción). También puedes abrir el `.sql` en DBeaver o pgAdmin y ejecutarlo como script.
 
@@ -135,7 +135,7 @@ springdoc:
     path: /swagger-ui.html
 ```
 
-Sobre las migraciones: como ya creaste las tablas con el script, **por ahora no uses Flyway**. Cuando quieras que Flyway las gestione, agrega el starter de Flyway, copia las migraciones `V1` a `V8` a `src/main/resources/db/migration` y configura `spring.flyway.url` (JDBC), `user`, `password`, `baseline-on-migrate: true` y `baseline-version: 8`. Así Flyway toma tu base como ya migrada hasta la V8 y aplica solo lo nuevo (`V9` en adelante).
+Sobre las migraciones: como ya creaste las tablas con el script, **por ahora no uses Flyway**. Cuando quieras que Flyway las gestione, agrega el starter de Flyway, copia las secciones `V1` a `V9` del script como migraciones a `src/main/resources/db/migration` y configura `spring.flyway.url` (JDBC), `user`, `password`, `baseline-on-migrate: true` y `baseline-version: 9`. Así Flyway toma tu base como ya migrada hasta la V9 y aplica solo lo nuevo (`V10` en adelante).
 
 **7. Crear la estructura de carpetas.** Ejecuta el script en la **raíz del proyecto**: la carpeta donde están `build.gradle.kts`, `gradlew` y `src` (no dentro de `src`). El script crea solo `src/main/java/...` por su cuenta y se detiene con un mensaje si no encuentra `build.gradle(.kts)`.
 
@@ -157,7 +157,7 @@ powershell -ExecutionPolicy Bypass -File .\crear-estructura.ps1
 
 El paquete debe ser **el mismo en el que Initializr puso tu clase `FinanzasApiApplication`** (míralo en `src/main/java`). Crea los 109 paquetes de la sección G4, cada uno con un `package-info.java` que explica qué va ahí (así queda documentado en el código y git conserva las carpetas vacías). Puedes ejecutarlo más de una vez sin problema.
 
-**8. Arrancar:** `./gradlew bootRun` (Windows: `gradlew.bat bootRun`) y abre `http://localhost:8080/swagger-ui.html`. Verás los 101 endpoints. "Try it out" responderá 404 hasta que implementes cada uno.
+**8. Arrancar:** `./gradlew bootRun` (Windows: `gradlew.bat bootRun`) y abre `http://localhost:8080/swagger-ui.html`. Verás los 103 endpoints. "Try it out" responderá 404 hasta que implementes cada uno.
 
 ## G3. Arquitectura hexagonal explicada desde cero
 
@@ -540,7 +540,13 @@ src/main/java/com/finanzas/
 │   │   ├── ProjectionStrategy.java
 │   │   ├── SimpleProjection.java
 │   │   ├── CompoundProjection.java
-│   │   └── TermOptionsCalculator.java
+│   │   ├── GoalForecast.java
+│   │   ├── GoalProgress.java
+│   │   ├── GoalProjection.java
+│   │   ├── TermOption.java
+│   │   ├── TermOptions.java
+│   │   ├── CoverAsset.java
+│   │   └── ImageType.java
 │   ├── application/                          
 │   │   ├── port/                             
 │   │   │   ├── in/                             Casos de uso (interfaces)
@@ -548,35 +554,34 @@ src/main/java/com/finanzas/
 │   │   │   │   ├── GoalsQuery.java
 │   │   │   │   ├── ManageGoalDetailsUseCase.java
 │   │   │   │   ├── ContributionsUseCase.java
-│   │   │   │   ├── UploadGoalCoverUseCase.java
-│   │   │   │   ├── GetGoalProgressQuery.java
-│   │   │   │   ├── ProjectGoalQuery.java
-│   │   │   │   └── GetTermOptionsQuery.java
+│   │   │   │   ├── GoalForecastQuery.java
+│   │   │   │   └── GoalCoverUseCase.java
 │   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
 │   │   │       ├── GoalRepository.java
 │   │   │       ├── ContributionRepository.java
-│   │   │       └── FileStoragePort.java
+│   │   │       └── CoverAssetRepository.java
 │   │   └── service/                            Implementa los casos de uso
 │   │       ├── GoalsService.java
 │   │       ├── GoalDetailsService.java
 │   │       ├── ContributionsService.java
 │   │       ├── SavingsLedgerHooks.java
-│   │       └── GetGoalProgressService.java
+│   │       ├── GoalForecastService.java
+│   │       └── GoalCoverService.java
 │   └── adapter/                              
 │       ├── in/                               
 │       │   └── web/                            Controladores HTTP
 │       │       ├── SavingsController.java
+│       │       ├── GoalForecastController.java
 │       │       ├── dto/                        Peticiones y respuestas JSON
 │       │       └── mapper/                     DTO a Command, dominio a respuesta
 │       └── out/                              
 │           ├── persistence/                    Repositorios R2DBC
 │           │   ├── R2dbcGoalRepository.java
 │           │   ├── R2dbcContributionRepository.java
+│           │   ├── R2dbcCoverAssetRepository.java
 │           │   ├── row/                        Filas de tablas
 │           │   └── mapper/                     Fila a dominio y dominio a fila
-│           └── storage/                        Archivos (fotos)
-│               ├── LocalFileStorage.java
-│               └── S3FileStorage.java
+│           └── storage/                        Archivos fuera de la base de datos (sin usar)
 ├── reports/                                    Reportes de solo lectura (CQRS ligero: SQL directo, sin dominio rico)
 │   ├── api/                                    Puerta pública del módulo
 │   ├── application/                          
@@ -698,7 +703,7 @@ src/main/java/com/finanzas/
 | `adapter/out/persistence/mapper` | Fila a dominio y dominio a fila |
 | `adapter/out/mail` | Envío de correo: SMTP, o solo log en desarrollo |
 | `adapter/out/security` | Hash de contraseñas y emisión de JWT |
-| `adapter/out/storage` | Guardado de fotos (disco local o tipo S3) |
+| `adapter/out/storage` | Archivos fuera de la base de datos. Sin usar: las fotos van en PostgreSQL (ADR 0016) |
 | `adapter/out/parser` | Lectura de archivos de importación (CSV) |
 
 | Carpeta global | Para qué sirve |
@@ -714,7 +719,7 @@ Más allá de `java/`:
 src/main/resources/
 ├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
 ├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
-└── db/migration/                   migraciones Flyway V1..V8 (cuando uses Flyway)
+└── db/migration/                   migraciones Flyway V1..V9 (cuando uses Flyway)
 src/test/java/com/finanzas/
 ├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
 ├── shared/domain/                  pruebas de Money y del kernel
@@ -1002,7 +1007,7 @@ Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
 | Errores | El `ProblemDetail` incluye `requestId`; el frontend lo muestra como "código de soporte" |
 | Logs | Todas las líneas de esa petición llevan el id (vía MDC) |
 | Auditoría | `audit_log.request_id` (columna agregada a la base) une cada cambio con sus logs |
-| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 101 endpoints y como cabecera en todas las respuestas |
+| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 103 endpoints y como cabecera en todas las respuestas |
 
 ### G8.2 Piezas (carpeta `shared/web` y `bootstrap`)
 
@@ -1132,7 +1137,7 @@ Cada paso es **una rama, varios commits pequeños y un merge a `main`** cuando e
 | **6** | `recurring` | Reglas recurrentes y el job diario idempotente | 4 | Una regla genera su movimiento del mes |
 | **7** | `installments` | Planes de cuotas, cronograma (la última absorbe el resto), pago de cuota | 5 | Crear 3,400 en 6 cuotas y pagar una |
 | **8** | `projects` | Proyectos, áreas, trabajos, pagos y pagos programados, resumen con estados derivados | 14 | Pago de proyecto que aparece también como movimiento |
-| **9** | `savings` | Metas, ficha, lugares, rubros, aportes, progreso, proyección y opciones por plazo, foto (`FileStoragePort`) | 21 | Simulador y opciones por plazo |
+| **9** | `savings` | Metas, ficha, lugares, rubros, aportes, progreso, proyección y opciones por plazo, foto | 23 | Simulador y opciones por plazo |
 | **10** | `reports` (B) | Por categoría, ahorro neto, compromisos, compras con tarjeta por categoría, exportar CSV | 5 | Pantalla Reportes |
 | **11** | `budgets`, `imports` | Presupuestos por categoría; importación CSV con previsualización y deshacer | 3 + 4 | Importar un CSV |
 | **12** | `audit` | Historial de cambios alimentado por eventos, con `request_id` | 1 | Listar el historial y buscar un `requestId` |
@@ -1563,6 +1568,44 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - Colecciones 1 a 8 y 9A con `postman/run-postman.sh`.
 - 37 mutaciones de las reglas: todas detectadas.
 
+## G20. Paso 9B implementado: avance, simulador, opciones por plazo y foto
+
+**Estado:** hecho; probado con Postman. Completa `/savings`: 23 endpoints. **Base de datos:** tabla nueva `asset_contents` y `assets.storage_key` opcional (`db/V9__asset_contents.sql`). **Contrato:** dos operaciones nuevas, `GET …/cover` y `DELETE …/contributions/{contributionId}`. Decisiones en `docs/adr/0016`.
+
+### G20.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Cálculos | `GoalForecast` (dominio puro) con la meta, lo aportado en la ventana del promedio y «hoy»; no se guarda nada |
+| Rendimiento | `ProjectionStrategy`: `SimpleProjection` con `BigDecimal`, o `CompoundProjection` si la meta tiene rendimiento |
+| Aporte necesario | Se redondea hacia arriba al céntimo: aportándolo se llega en el plazo |
+| Fecha objetivo | Cuentan los meses de calendario; en el último mes, o con la fecha pasada, hace falta todo lo que queda |
+| Foto: formato y tamaño | Se reconoce por sus primeros bytes; 5 MB, cortados ya al leer el formulario |
+| Foto: contenido | En `asset_contents`, en la misma transacción que su referencia; la anterior se borra |
+| Foto: descarga | Con sesión y rol, `ETag` por foto y `nosniff` |
+| Borrar un aporte | Solo el de seguimiento, sin dejar la meta en negativo |
+
+### G20.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `savings/domain` | `GoalForecast`, `ProjectionStrategy`, `SimpleProjection`, `CompoundProjection`, `GoalProgress`, `GoalProjection`, `TermOption`, `TermOptions`, `CoverAsset`, `ImageType` |
+| `savings/application` | `GoalForecastQuery`, `GoalCoverUseCase`; `CoverAssetRepository`; `GoalForecastService`, `GoalCoverService` |
+| `savings/adapter` | `GoalForecastController` y DTOs, `R2dbcCoverAssetRepository` |
+
+### G20.3 Configuración
+
+| Propiedad | Para qué |
+|---|---|
+| `spring.webflux.multipart.max-disk-usage-per-part: 5MB` | Tope por archivo. El valor por defecto de Spring Boot es 1 MB |
+
+### G20.4 Verificación
+
+- `./gradlew test` completo: 509 pruebas.
+- Colecciones 1 a 8, 9A y 9B con `postman/run-postman.sh`.
+- `V9__asset_contents.sql` sobre una base anterior con datos, dos veces: los conserva y el esquema queda igual que el de una base nueva.
+- 33 mutaciones de las reglas: todas detectadas.
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
@@ -1653,7 +1696,7 @@ Los puertos y casos de uso devuelven `Mono`/`Flux` (WebFlux es el stack elegido)
 | Datos | R2DBC + PostgreSQL | SQL explícito; `date_trunc`, JSONB, agregaciones |
 | Migraciones | Flyway (con dependencia JDBC solo para migrar) | |
 | Seguridad | Spring Security + JWT (access corto + refresh rotativo) | Login con Google más adelante |
-| Archivos (fotos de metas) | Almacenamiento compatible con S3 (MinIO en local) o volumen | En BD solo se guarda la clave |
+| Archivos (fotos de metas) | En PostgreSQL (`asset_contents`) | Una sola copia de seguridad; si crecen mucho, otro adaptador de `CoverAssetRepository` |
 | Correo | Puerto `SendEmailPort` con adaptadores SMTP y de log; Mailpit en desarrollo (ver sección 4) |
 | Frontend | Angular + PWA | Ver sección 12 |
 | Despliegue | Docker Compose, VPS o Railway/Fly.io | HTTPS y backups obligatorios |
@@ -1819,7 +1862,8 @@ savings_goals(
 
 goal_places(id, goal_id, name, note, estimated_cost NULL, visited, sort_order)   -- lugares por visitar
 goal_items(id, goal_id, name, amount, sort_order)                                  -- presupuesto por rubros
-assets(id, workspace_id, kind, storage_key, mime, size_bytes, created_at)
+assets(id, workspace_id, kind, storage_key NULL, mime, size_bytes, created_at)
+asset_contents(asset_id, workspace_id, content)
 
 savings_contributions(
   id, goal_id, workspace_id, date, amount,     -- positivo = aporte, negativo = retiro

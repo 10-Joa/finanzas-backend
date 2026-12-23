@@ -264,8 +264,19 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - Aporte real: `fromAccountId` es siempre la cuenta de la que sale el dinero. En un retiro (monto negativo) es la cuenta de ahorro.
 - Si la otra cuenta está en otra moneda, envía `exchangeRate` (unidades de esa cuenta por 1 de la meta) o se usa el último guardado; si no hay, 422 `EXCHANGE_RATE_REQUIRED`: pídelo.
 - Envía siempre `Idempotency-Key` al aportar.
-- No hay endpoint para editar o borrar un aporte. Uno real se corrige o se borra en `/transactions/{transactionId}`; uno de seguimiento se compensa con otro de signo contrario.
+- Un aporte real (con `transactionId`) se corrige o se borra en `/transactions/{transactionId}`. Uno de seguimiento se borra con `DELETE …/contributions/{contributionId}`; para corregirlo, bórralo y apúntalo de nuevo.
 - `PUT` de la meta reemplaza los datos: lo que no envíes se borra, menos `status`, `currency` y `priority`. La ficha va aparte, en `/profile`, y no se toca.
 - `priority` 0 = sin prioridad, al final de la lista.
 - En `GET /savings/summary`, `totalSaved` va en la moneda base. Si viene `currenciesWithoutRate`, falta un tipo de cambio y esas metas no están sumadas: avísalo.
-- `coverUrl` todavía no viene (paso 9B).
+- `coverUrl` no viene si la meta no tiene foto (ver las notas del paso 9B).
+
+### Notas del paso 9B (avance, simulador y foto)
+
+- Lo que no se puede calcular **no viene**: sin monto objetivo solo llegan `saved` y `averageMonthly`; sin fecha objetivo no vienen `requiredMonthly` ni `onTrack`; sin ritmo de ahorro, o si se tardaría más de 100 años, no vienen los meses ni la fecha.
+- El ritmo es `plannedMonthly` o, si no hay, el promedio real. `onTrack` y `reachable` usan siempre el promedio real.
+- `averageMonthly` cuenta el mes en curso y los 5 anteriores, divide siempre entre 6 y puede ser negativo si hubo más retiros que aportes.
+- Los aportes necesarios llegan con céntimos (1,866.67); redondea hacia arriba solo al mostrarlos.
+- El simulador se puede llamar mientras se mueve el control: espera unos 300 ms entre cambios.
+- Foto: súbela con `FormData` en el campo `file`, sin fijar `Content-Type` a mano. Las fotos del celular suelen pesar más de 5 MB: redúcelas antes de enviarlas.
+- `coverUrl` exige sesión y `X-Workspace-Id`, así que no sirve directamente en un `<img src>`: pídela con el cliente HTTP y usa `URL.createObjectURL`. Cambia con cada foto, y la respuesta lleva `ETag`.
+- No se puede borrar un aporte si después hubo retiros que dependen de él (400 en `contributionId`): hay que borrar antes esos retiros.

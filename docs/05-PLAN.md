@@ -28,13 +28,13 @@ Plantilla de mensaje:
 | 7 | Compras en cuotas | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G17 y `docs/adr/0013` |
 | 8 | Proyectos, áreas, trabajos y pagos | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G18 y `docs/adr/0014` |
 | 9A | Metas de ahorro: ficha, lugares, rubros, aportes y resumen | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G19 y `docs/adr/0015` |
-| 9B | Metas de ahorro: avance, simulador, opciones por plazo y foto | Pendiente |
+| 9B | Metas de ahorro: avance, simulador, opciones por plazo, foto y borrado de aportes de seguimiento | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G20 y `docs/adr/0016` |
 | 10 | Reportes completos y exportación (reports B) | Pendiente |
 | 11 | Presupuestos e importación CSV | Pendiente |
 | 12 | Auditoría | Pendiente |
 | 13 | Cierre del backend: endurecimiento y operación | Pendiente |
 
-Endpoints del contrato: **101**; implementados (pasos 1 a 9A): **84**; pendientes: **17**.
+Endpoints del contrato: **103** (dos agregados en el paso 9B); implementados (pasos 1 a 9B): **90**; pendientes: **13**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -56,7 +56,7 @@ Endpoints del contrato: **101**; implementados (pasos 1 a 9A): **84**; pendiente
 - Metas: el aporte se guarda aparte y, si es real, sigue a su transferencia cuando se corrige o se borra (ADR 0015).
 - Cuentas y categorías: borrar = archivar si hay movimientos; otros módulos impiden borrar una cuenta implementando `AccountUsageContributor`; un nivel de subcategorías; categorías iniciales por evento, arranque y red de seguridad al listar (ADR 0009).
 - Permisos: los endpoints de negocio toman el espacio de `X-Workspace-Id` (filtro que comprueba la membresía y entrega un `WorkspaceAccess` con `@CurrentWorkspace`); los de `/workspaces/{id}/…` lo comprueban en el caso de uso. `RoleGuard`/`WorkspaceRole` están en `identity.api`. `WorkspaceCreatedEvent` se publica después de confirmar la transacción.
-- Base de datos creada con el script manual `db/finanzas-schema.sql`; las migraciones inmutables `V1…V8` están en el repo; Flyway se adopta en el paso 13 con `baseline-version: 8`.
+- Base de datos creada con el script manual `db/finanzas-schema.sql`; sus secciones `V1…V9` serán las migraciones; Flyway se adopta en el paso 13 con `baseline-version: 9`.
 
 ## 3. Reglas de trabajo (valen para todos los pasos)
 
@@ -549,9 +549,9 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ### Paso 9: Metas de ahorro, ficha y aportes
 
-**Dividido en dos entregas.** 9A (**hecho**): metas, ficha, lugares, rubros, aportes y `GET /savings/summary` (17 endpoints). 9B (**pendiente**): `cover`, `progress`, `projection` y `term-options` (4 endpoints), más uno nuevo para ver la foto.
+**Dividido en dos entregas.** 9A (**hecho**): metas, ficha, lugares, rubros, aportes y `GET /savings/summary` (17 endpoints). 9B (**hecho**): `cover`, `progress`, `projection` y `term-options`, más dos nuevos en el contrato: ver la foto y borrar un aporte de seguimiento (6 endpoints).
 
-**Depende de:** Paso 4.  **Tablas:** `savings_goals`, `goal_places`, `goal_items`, `savings_contributions`, `assets`; escritura en `transactions` vía `LedgerFacade`.
+**Depende de:** Paso 4.  **Tablas:** `savings_goals`, `goal_places`, `goal_items`, `savings_contributions`, `assets`, `asset_contents`; escritura en `transactions` vía `LedgerFacade`.
 
 **Objetivo.** Metas con detalle opcional (ficha, lugares, rubros), aportes (con o sin movimiento real) y las proyecciones del simulador.
 
@@ -566,6 +566,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 | DELETE | `/savings/goals/{goalId}` | Borrar (lógico) | EDITOR |
 | PUT | `/savings/goals/{goalId}/profile` | Ficha: destino, duración, frase y notas | EDITOR |
 | POST | `/savings/goals/{goalId}/cover` | Subir la foto de la meta | EDITOR |
+| GET | `/savings/goals/{goalId}/cover` | Ver la foto (con sesión) | VIEWER |
 | GET | `/savings/goals/{goalId}/places` | Lugares por visitar | VIEWER |
 | POST | `/savings/goals/{goalId}/places` | Agregar lugar | EDITOR |
 | PUT | `/savings/goals/{goalId}/places/{placeId}` | Editar lugar | EDITOR |
@@ -579,6 +580,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 | GET | `/savings/goals/{goalId}/term-options` | Opciones por plazo (1, 2, 3, 5, 7, 10, 15 años) y plazo libre | VIEWER |
 | GET | `/savings/goals/{goalId}/contributions` | Aportes | VIEWER |
 | POST | `/savings/goals/{goalId}/contributions` | Agregar aporte (seguimiento o transferencia real) | EDITOR |
+| DELETE | `/savings/goals/{goalId}/contributions/{contributionId}` | Borrar un aporte de seguimiento | EDITOR |
 | GET | `/savings/summary` | Resumen de ahorro de todo el espacio | VIEWER |
 
 **Códigos de error de negocio de este paso:** `AMOUNT_MUST_BE_POSITIVE`, `FILE_TOO_LARGE`, `FILE_TYPE_NOT_ALLOWED`, `GOAL_NO_TARGET`, `TRANSFER_SAME_ACCOUNT`.
@@ -590,33 +592,33 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 - Aporte: solo seguimiento (solo `amount`) o transferencia real de `fromAccountId` a `toAccountId`, que crea una `TRANSFER` y guarda su `transactionId`; monto negativo = retiro (la cuenta de ahorro es la de origen) y no puede pasar de lo ahorrado; acepta `Idempotency-Key`; con cuentas de distinta moneda usa `exchangeRate` o el último guardado
 - Corregir o borrar esa transferencia desde `/transactions` corrige o borra el aporte
 - `saved` = suma de aportes; `progressPct = saved / target × 100` (vacío sin monto)
-- `averageMonthly` = promedio de los últimos 6 meses (los meses sin aporte cuentan 0); `monthsToGoal` y `estimatedDate` usan `plannedMonthly` o, si no hay, el promedio
+- `averageMonthly` = promedio del mes en curso y los 5 anteriores (los meses sin aporte cuentan 0); `monthsToGoal` y `estimatedDate` usan `plannedMonthly` o, si no hay, el promedio
 - Proyección: `meses = ⌈falta / aporte⌉`; con `expectedReturnRate` r, interés compuesto mensual `i = (1+r)^(1/12) − 1` y `n = ln(1 + falta·i/aporte) / ln(1+i)`; `requiredMonthly` si hay fecha objetivo
 - Opciones por plazo: 1, 2, 3, 5, 7, 10 y 15 años (`falta / (años·12)`, con rendimiento si lo hay); `reachable` si cabe en el promedio real; `years` agrega `custom`; sin monto, 422 `GOAL_NO_TARGET`
-- Foto: `multipart/form-data` (no base64: agranda el archivo un tercio y obliga a cargarlo entero en memoria); JPEG, PNG o WebP de hasta 5 MB validando el contenido real (no solo la extensión); detrás de `FileStoragePort` (`LocalFileStorage` ahora, tipo S3 después)
+- Foto: `multipart/form-data` (no base64: agranda el archivo un tercio y obliga a cargarlo entero en memoria); JPEG, PNG o WebP de hasta 5 MB validando el contenido real (no solo la extensión); se guarda en PostgreSQL (`asset_contents`), detrás de `CoverAssetRepository`
 - Borrar la meta es lógico; los aportes de seguimiento se van con ella y las transferencias reales ya hechas se conservan como movimientos; implementa `AccountUsageContributor` por `linkedAccountId`
 
 **Piezas a crear:**
 
-- Dominio: `SavingsGoal`, `GoalPlace`, `GoalItem`, `Contribution`, `ProjectionStrategy` (`SimpleProjection`, `CompoundProjection`), `TermOptionsCalculator`
-- Puertos: casos de uso de metas/ficha/aportes/consultas, `GoalRepository`, `FileStoragePort`
-- Adaptadores: `SavingsController`, `LocalFileStorage`, repositorios R2DBC
+- Dominio: `SavingsGoal`, `GoalPlace`, `GoalItem`, `Contribution`, `ProjectionStrategy` (`SimpleProjection`, `CompoundProjection`), `GoalForecast`
+- Puertos: casos de uso de metas/ficha/aportes/consultas, `GoalRepository`, `ContributionRepository`, `CoverAssetRepository`
+- Adaptadores: `SavingsController`, `GoalForecastController`, repositorios R2DBC
 
 **Trampas a evitar:**
 
-- **Hueco del contrato:** `coverUrl` apunta a un archivo, pero no hay endpoint para servirlo. Decide al empezar este paso: añadir `GET /savings/goals/{goalId}/cover` (con sesión) y actualizar el contrato
+- **Hueco del contrato (resuelto en 9B):** `coverUrl` apuntaba a un archivo sin endpoint para servirlo. Se añadió `GET /savings/goals/{goalId}/cover` (con sesión)
 - Multipart en WebFlux: `@RequestPart("file") Mono<FilePart>` y ajusta `spring.codec.max-in-memory-size`
-- Las fórmulas son dominio puro: pruébalas con los ejemplos del contrato (falta 112,000 a 1,500/mes = 75 meses; en 5 años, 1,867 al mes)
+- Las fórmulas son dominio puro: pruébalas con los ejemplos del contrato (falta 112,000 a 1,500/mes = 75 meses; en 5 años, 1,866.67 al mes)
 
 **Pruebas a escribir:**
 
-- `ProjectionStrategy` y `TermOptionsCalculator` con casos numéricos y con rendimiento
+- `GoalForecast` con casos numéricos y con rendimiento
 - Aporte con transferencia real: el saldo de las cuentas cambia y la meta suma
 - Subida de foto: tipo inválido, tamaño excedido, éxito
 
 **Criterios de aceptación** (se comprueban con la colección de Postman):
 
-- Meta de 120,000 con 8,000 ahorrados: `projection?monthly=1500` da 75 meses; `term-options` da 1,867 para 5 años
+- Meta de 120,000 con 8,000 ahorrados: `projection?monthly=1500` da 75 meses; `term-options` da 1,866.67 para 5 años
 - Un aporte con transferencia aparece en `GET /accounts/balances`
 
 **Commit sugerido:** `feat(savings): metas, ficha, aportes, proyecciones y foto de portada`
@@ -761,7 +763,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 **Reglas y decisiones:**
 
-- **Flyway:** adoptar con `baseline-on-migrate: true` y `baseline-version: 8`; las migraciones nuevas son `V9…`
+- **Flyway:** adoptar con `baseline-on-migrate: true` y `baseline-version: 9`; las migraciones nuevas son `V10…`
 - **Correo real:** elegir proveedor (plan gratis de un proveedor transaccional o SMTP de Gmail/Outlook para la demo), configurar `MAIL_ENABLED=true` y `MAIL_*`, y plantillas HTML
 - **Límites de pedidos** en `register`, `forgot-password`, `reset-password` y en la aceptación de invitaciones (por IP y por correo); mover el contador de intentos de login a un almacén compartido si habrá más de una instancia
 - **CORS** solo para el origen del frontend; cabeceras de seguridad (HSTS, `X-Content-Type-Options`, `Referrer-Policy: no-referrer`); actuator público solo en `health`
@@ -816,7 +818,8 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 ## 7. Decisiones abiertas y huecos del contrato
 
 - **Correo real:** se decide al terminar todo el backend (paso 13), comparando un proveedor externo con un servidor SMTP propio. Mientras tanto el correo sale en el log o en Mailpit. El puerto `SendEmailPort` ya permite cambiarlo sin tocar los casos de uso.
-- **Almacenamiento de las fotos de metas:** disco local o almacenamiento tipo S3 (paso 9); falta el endpoint para servirlas.
+- **Almacenamiento de las fotos de metas:** resuelto en el 9B, en PostgreSQL (ADR 0016).
+- **Quitar la foto de una meta** sin poner otra: aprobado; se agrega `DELETE /savings/goals/{goalId}/cover` al contrato junto con el paso 10.
 - **Mapeo de columnas de la importación** (paso 11) y **restaurar movimientos borrados** (paso 13): hoy no están en el contrato.
 - **Dónde guarda el frontend el refresh token** (F1): `sessionStorage`/`IndexedDB` o cookie `HttpOnly` (esto último cambia el contrato).
 - **Abandonar un espacio** (que un miembro se salga por su cuenta) y transferir la propiedad: fuera del contrato actual.

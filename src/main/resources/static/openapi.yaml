@@ -5512,7 +5512,7 @@ paths:
 
         - Reemplaza la foto anterior
 
-        - Se guarda en el almacenamiento de archivos; la base solo guarda su referencia
+        - Se guarda en la base de datos, aparte de los datos de la meta
 
 
         **Errores de negocio:**
@@ -5541,6 +5541,77 @@ paths:
       x-error-codes:
       - FILE_TYPE_NOT_ALLOWED
       - FILE_TOO_LARGE
+    get:
+      tags:
+      - Savings
+      operationId: getGoalCover
+      summary: Ver la foto de la meta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: La foto. La cabecera `ETag` cambia con cada foto.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-Id: *id001
+        '304':
+          description: La foto no cambió desde el `ETag` enviado en `If-None-Match`.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: VIEWER
+      description: 'Devuelve el archivo de la foto. Es la dirección que trae `coverUrl`.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **VIEWER**.
+
+
+        **Pantalla(s):** Ficha de meta
+
+
+        **Reglas de negocio:**
+
+        - Exige sesión y `X-Workspace-Id`: no sirve directamente en un `<img src>`
+
+        - 404 si la meta no tiene foto
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Sube una foto con `POST` y ejecútalo'
+      x-screens:
+      - Ficha de meta
   /savings/goals/{goalId}/places:
     get:
       tags:
@@ -6108,9 +6179,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - `averageMonthly` = promedio de aportes de los últimos 6 meses (meses sin aporte cuentan 0)
+        - `averageMonthly` = promedio de aportes del mes en curso y los 5 anteriores (meses sin aporte cuentan 0)
 
-        - `monthsToGoal` y `estimatedDate` usan el aporte planificado o, si no hay, el promedio real
+        - `monthsToGoal` y `estimatedDate` usan el aporte planificado o, si no hay, el promedio real; no vienen si se tardaría más de 100 años
 
         - `requiredMonthly` y `onTrack` solo existen si la meta tiene fecha objetivo
 
@@ -6174,6 +6245,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Simulador: cuánto tardarías en llegar a la meta con un aporte mensual dado.
 
@@ -6188,6 +6261,8 @@ paths:
         **Reglas de negocio:**
 
         - Meses = ⌈falta ÷ aporte mensual⌉ (con rendimiento esperado, interés compuesto mensual)
+
+        - Si se tardaría más de 100 años, `months` y `estimatedDate` no vienen
 
         - Si la meta tiene fecha objetivo, también devuelve el aporte necesario para llegar a tiempo
 
@@ -6239,6 +6314,7 @@ paths:
         schema:
           type: number
           minimum: 0.1
+          maximum: 100
           example: 6.5
       responses:
         '200':
@@ -6257,6 +6333,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Devuelve el aporte mensual necesario para lograr la meta en 1, 2, 3, 5, 7, 10 y 15 años, y para
         un plazo libre.
@@ -6271,7 +6349,7 @@ paths:
 
         **Reglas de negocio:**
 
-        - Aporte = falta ÷ (años × 12)
+        - Aporte = falta ÷ (años × 12), redondeado hacia arriba al céntimo; con rendimiento esperado, interés compuesto mensual
 
         - `reachable` es verdadero si cabe en tu promedio real de aportes
 
@@ -6294,7 +6372,7 @@ paths:
 
         **Cómo probarlo en Swagger UI:**
 
-        1. Con falta de 112,000, 5 años da 1,867 al mes
+        1. Con falta de 112,000, 5 años da 1,866.67 al mes
 
         2. Prueba `years=6.5`'
       x-screens:
@@ -6461,6 +6539,71 @@ paths:
       - TRANSFER_SAME_ACCOUNT
       - EXCHANGE_RATE_REQUIRED
       - IDEMPOTENCY_KEY_REUSED
+  /savings/goals/{goalId}/contributions/{contributionId}:
+    delete:
+      tags:
+      - Savings
+      operationId: deleteContribution
+      summary: Borrar un aporte de solo seguimiento
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        description: Id de la meta (de `GET /savings/goals`).
+      - name: contributionId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 7870d62b-a9bc-5971-8716-b0b492973929
+        description: Id del aporte (de `GET /savings/goals/{goalId}/contributions`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Aporte eliminado.
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: EDITOR
+      description: 'Elimina un aporte (o retiro) que era solo un apunte, por ejemplo si te equivocaste.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Ficha de meta
+
+
+        **Reglas de negocio:**
+
+        - Un aporte con `transactionId` movió dinero: bórralo con `DELETE /transactions/{transactionId}` y se irá con él (aquí responde 400)
+
+        - No se puede borrar si hay retiros que dependen de él (400): borra antes esos retiros
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Apunta un aporte sin cuentas y bórralo: 204'
+      x-screens:
+      - Ficha de meta
   /savings/summary:
     get:
       tags:
@@ -9652,8 +9795,8 @@ components:
           example: Quiero ver el amanecer en Machu Picchu.
         coverUrl:
           type: string
-          description: Dirección de la foto de portada de la meta. Vacío si no hay foto.
-          example: /files/goal-covers/9f3a.jpg
+          description: Dirección de la foto de portada (exige sesión y `X-Workspace-Id`); cambia con cada foto. No viene si no hay foto.
+          example: /api/v1/savings/goals/6714a46e-9bc5-52fe-8057-f0264e937b44/cover?v=9f3a1c52-7d0b-4e6a-8f21-5b7c0d9e4a13
         notes:
           type: string
           description: Notas libres de la meta.
@@ -9935,7 +10078,7 @@ components:
         requiredMonthly:
           type: number
           description: Aporte mensual necesario para llegar a la fecha objetivo.
-          example: 1867
+          example: 1866.67
         onTrack:
           type: boolean
           description: Verdadero si tu ritmo real alcanza para llegar a la fecha objetivo (promedio real ≥ aporte
@@ -9962,7 +10105,7 @@ components:
           type: number
           description: Aporte mensual necesario para llegar a la fecha objetivo de la meta. Vacío si la meta no
             tiene fecha.
-          example: 1867
+          example: 1866.67
       description: 'Resultado del simulador: cuánto tardas con un aporte mensual dado.'
     TermOption:
       type: object
@@ -9974,7 +10117,7 @@ components:
         requiredMonthly:
           type: number
           description: Aporte mensual necesario para llegar a la fecha objetivo.
-          example: 1867
+          example: 1866.67
         reachable:
           type: boolean
           description: Verdadero si el aporte necesario cabe en tu promedio real de aportes.

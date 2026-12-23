@@ -10,8 +10,8 @@ Aplicación web (PWA) para llevar finanzas personales, que reemplaza un Excel: i
 
 | Documento | Contiene | Adjúntalo cuando vayas a trabajar en |
 |---|---|---|
-| `01-BD.md` | Esquema real (V1 a V8), convenciones, reglas de integridad, modelo por módulo, cómo levantar Postgres | Migraciones, consultas, reportes SQL |
-| `02-API.md` | Contrato OpenAPI: convenciones, las 101 operaciones, flujos de invitación y contraseña, reportes | Controladores, DTOs, cliente del frontend |
+| `01-BD.md` | Esquema real (V1 a V9), convenciones, reglas de integridad, modelo por módulo, cómo levantar Postgres | Migraciones, consultas, reportes SQL |
+| `02-API.md` | Contrato OpenAPI: convenciones, las 103 operaciones, flujos de invitación y contraseña, reportes | Controladores, DTOs, cliente del frontend |
 | `03-BACK.md` | Estado del código, arquitectura hexagonal y modular, seguridad, reglas de dominio, buenas prácticas, pruebas, próximos pasos | Casos de uso, dominio, adaptadores |
 | `04-FRONT.md` | Pantallas, principios de experiencia, tokens de diseño, arquitectura Angular, responsive, integración con el API | Interfaz |
 | `05-PLAN.md` | Plan paso a paso para terminar el back y el front: estado, reglas de trabajo, cada paso con endpoints, reglas, piezas, trampas y pruebas, decisiones abiertas y cómo retomar en un chat nuevo | Al retomar el trabajo o planificar el siguiente paso |
@@ -23,12 +23,12 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 | Pieza | Estado |
 |---|---|
 | Diseño visual (canvas, 41 pantallas) | Hecho: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y |
-| Base de datos | Migraciones V1 a V8 hechas y probadas en PostgreSQL 16 |
-| Contrato del API | Hecho: 71 rutas, 101 operaciones, validado; 84 operaciones implementadas |
-| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman; paso 9A (metas de ahorro y aportes) probado con Postman |
+| Base de datos | Script único `db/finanzas-schema.sql` (equivale a V1 a V9), probado en PostgreSQL 17 |
+| Contrato del API | Hecho: 72 rutas, 103 operaciones, validado; 90 operaciones implementadas |
+| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman; paso 9A (metas de ahorro y aportes) probado con Postman; paso 9B (avance, simulador y foto de las metas) probado con Postman |
 | Frontend | Solo diseño; sin código |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
-| Siguiente | Paso 9B: avance, simulador, opciones por plazo y foto de las metas (ver `05-PLAN.md`). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
+| Siguiente | Paso 10: reportes completos y exportación CSV (ver `05-PLAN.md`). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
 
 ## 4. Repositorios
 
