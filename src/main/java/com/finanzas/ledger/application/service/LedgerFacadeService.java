@@ -76,7 +76,7 @@ class LedgerFacadeService implements LedgerFacade {
 
     @Override
     public Mono<AccountInfo> findAccount(WorkspaceAccess access, UUID accountId) {
-        return accounts.findById(access.workspaceId(), accountId)
+        return accounts.findByIdForShare(access.workspaceId(), accountId)
                 .map(a -> new AccountInfo(a.id(), a.currency(), a.isCreditCard(), a.archived()));
     }
 

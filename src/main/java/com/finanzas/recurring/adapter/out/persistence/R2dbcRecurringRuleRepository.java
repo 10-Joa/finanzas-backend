@@ -55,7 +55,16 @@ class R2dbcRecurringRuleRepository implements RecurringRuleRepository {
 
     @Override
     public Mono<RecurringRule> findById(WorkspaceId workspaceId, UUID id) {
-        return db.sql(SELECT + "AND workspace_id = :ws AND id = :id")
+        return find(workspaceId, id, "");
+    }
+
+    @Override
+    public Mono<RecurringRule> findByIdForUpdate(WorkspaceId workspaceId, UUID id) {
+        return find(workspaceId, id, " FOR UPDATE");
+    }
+
+    private Mono<RecurringRule> find(WorkspaceId workspaceId, UUID id, String lock) {
+        return db.sql(SELECT + "AND workspace_id = :ws AND id = :id" + lock)
                 .bind("ws", workspaceId.value())
                 .bind("id", id)
                 .map(R2dbcRecurringRuleRepository::toRule)

@@ -17,6 +17,9 @@ public interface RecurringRuleRepository {
 
     Mono<RecurringRule> findById(WorkspaceId workspaceId, UUID id);
 
+    /** Como {@link #findById}, y hasta terminar la transacción nadie más puede cambiarla: dos ediciones a la vez van en fila. */
+    Mono<RecurringRule> findByIdForUpdate(WorkspaceId workspaceId, UUID id);
+
     /** En orden de creación. */
     Flux<RecurringRule> findAll(WorkspaceId workspaceId);
 

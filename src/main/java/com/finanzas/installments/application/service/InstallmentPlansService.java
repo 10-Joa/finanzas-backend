@@ -73,15 +73,15 @@ class InstallmentPlansService implements ManageInstallmentPlansUseCase, Installm
             if (c.principalAmount() == null) {
                 throw new ValidationException("principalAmount", "El monto es obligatorio");
             }
-            return card(access, c.cardAccountId()).flatMap(card -> {
+            return tx.inTransaction(card(access, c.cardAccountId()).flatMap(card -> {
                 InstallmentPlan plan = InstallmentPlan.create(access.workspaceId(), new PlanDraft(card.id(), c.description(),
                         new Money(c.principalAmount(), card.currency()), c.installmentsCount(),
                         InterestType.parseOrDefault(c.interestType()), c.annualRate(), c.firstDueDate(),
                         c.estimatedInstallment() == null ? null : new Money(c.estimatedInstallment(), card.currency())));
-                return tx.inTransaction((c.registerPurchase() ? registerPurchase(access, c, plan) : Mono.just(plan))
+                return (c.registerPurchase() ? registerPurchase(access, c, plan) : Mono.just(plan))
                         .flatMap(plans::save)
-                        .flatMap(saved -> changes.created(access, "installment_plan", saved.id(), saved).thenReturn(saved)));
-            }).doOnSuccess(saved -> log.info("Plan de cuotas creado user={} workspace={} plan={} cuotas={}",
+                        .flatMap(saved -> changes.created(access, "installment_plan", saved.id(), saved).thenReturn(saved));
+            })).doOnSuccess(saved -> log.info("Plan de cuotas creado user={} workspace={} plan={} cuotas={}",
                     access.userId().value(), access.workspaceId().value(), saved.id(), saved.installments().size()));
         });
     }

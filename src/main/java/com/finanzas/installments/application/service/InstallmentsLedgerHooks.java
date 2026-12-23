@@ -41,9 +41,9 @@ class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDel
 
     @Override
     public Mono<Void> onTransactionDeleted(WorkspaceAccess access, UUID transactionId) {
-        return plans.existsActiveWithPurchase(access.workspaceId(), transactionId).flatMap(isPurchase -> isPurchase
+        return plans.existsWithPurchase(access.workspaceId(), transactionId).flatMap(isPurchase -> isPurchase
                 ? Mono.error(new ConflictException("TRANSACTION_IN_USE",
-                        "Es la compra de un plan de cuotas activo. Si fue un error, borra primero el plan"))
+                        "Es la compra de un plan de cuotas. Si fue un error, borra primero los pagos de sus cuotas y después el plan"))
                 : reopen(access, transactionId));
     }
 

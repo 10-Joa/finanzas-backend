@@ -31,6 +31,6 @@ public interface InstallmentPlanRepository {
 
     Mono<Boolean> existsActiveWithCard(WorkspaceId workspaceId, UUID accountId);
 
-    /** Si ese movimiento es la compra de un plan activo. */
-    Mono<Boolean> existsActiveWithPurchase(WorkspaceId workspaceId, UUID transactionId);
+    /** Si ese movimiento es la compra de un plan, también terminado: si se deshace un pago, vuelve a estar activo. */
+    Mono<Boolean> existsWithPurchase(WorkspaceId workspaceId, UUID transactionId);
 }
