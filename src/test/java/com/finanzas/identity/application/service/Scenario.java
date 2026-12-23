@@ -53,8 +53,9 @@ class Scenario {
                 TestProperties.defaults(), clock, changes);
     }
 
+    /** Con el correo ya confirmado. */
     User user(String name, String email) {
-        return users.save(User.register(new EmailAddress(email), "h", name)).block();
+        return users.save(User.register(new EmailAddress(email), "h", name).withEmailVerified(clock.instant())).block();
     }
 
     /** Crea un espacio con el caso de uso real: la persona queda como dueña. */

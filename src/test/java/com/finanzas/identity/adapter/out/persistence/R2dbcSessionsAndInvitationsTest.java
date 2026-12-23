@@ -2,7 +2,9 @@ package com.finanzas.identity.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.identity.domain.EmailVerificationToken;
 import com.finanzas.identity.domain.PasswordResetToken;
+import com.finanzas.identity.domain.User;
 import java.time.temporal.ChronoUnit;
 import org.springframework.dao.DuplicateKeyException;
 import com.finanzas.identity.domain.ActiveSession;
@@ -77,6 +79,27 @@ class R2dbcSessionsAndInvitationsTest {
         assertThat(links.consume(expired.id(), now).block()).isFalse();
         links.revokeAllForUser(user, now).block();
         assertThat(links.consume(pending.id(), now).block()).isFalse();
+    }
+
+    @Test
+    void confirma_el_correo_una_sola_vez_y_conserva_la_fecha() {
+        R2dbcEmailVerificationTokenRepository links = new R2dbcEmailVerificationTokenRepository(DB);
+        R2dbcUserRepository users = new R2dbcUserRepository(DB);
+        User eva = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Eva")).block();
+        assertThat(users.findById(eva.id()).block()).isEqualTo(eva);
+        links.save(new EmailVerificationToken(UUID.randomUUID(), eva.id(), "h-" + eva.id().value(), now.plusSeconds(60))).block();
+        links.save(new EmailVerificationToken(UUID.randomUUID(), eva.id(), "v-" + eva.id().value(), now.minusSeconds(60))).block();
+
+        assertThat(links.consume(user, "h-" + eva.id().value(), now).block()).isFalse();
+        assertThat(links.consume(eva.id(), "v-" + eva.id().value(), now).block()).isFalse();
+        assertThat(Flux.range(0, 6).flatMap(i -> links.consume(eva.id(), "h-" + eva.id().value(), now)).collectList().block()).containsOnlyOnce(true);
+        assertThat(links.deleteExpired(now).block()).isEqualTo(1);
+
+        users.markEmailVerified(eva.id(), now).block();
+        users.markEmailVerified(eva.id(), now.plusSeconds(5)).block();
+        assertThat(users.findById(eva.id()).block().emailVerifiedAt()).isEqualTo(now);
+        User born = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Leo").withEmailVerified(now)).block();
+        assertThat(users.findById(born.id()).block()).isEqualTo(born);
     }
 
     @Test

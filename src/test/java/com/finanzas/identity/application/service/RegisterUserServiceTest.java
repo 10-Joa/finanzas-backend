@@ -2,6 +2,7 @@ package com.finanzas.identity.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.identity.application.IdentityProperties;
 import com.finanzas.identity.application.port.in.AuthSession;
 import com.finanzas.identity.application.port.in.RegisterUserUseCase.RegisterUserCommand;
 import com.finanzas.identity.api.WorkspaceCreatedEvent;
@@ -10,11 +11,13 @@ import com.finanzas.identity.domain.Workspace;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.identity.support.FakePasswordHasher;
 import com.finanzas.identity.support.FakeTokenIssuer;
+import com.finanzas.identity.support.InMemoryEmailVerificationTokenRepository;
 import com.finanzas.identity.support.InMemoryMembershipRepository;
 import com.finanzas.identity.support.InMemoryRefreshTokenRepository;
 import com.finanzas.identity.support.InMemoryUserRepository;
 import com.finanzas.identity.support.InMemoryWorkspaceRepository;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
+import com.finanzas.identity.support.RecordingEmailPort;
 import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
@@ -22,6 +25,7 @@ import com.finanzas.identity.support.TestProperties;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ValidationException;
 import org.junit.jupiter.api.Test;
+import reactor.core.publisher.Mono;
 
 class RegisterUserServiceTest {
 
@@ -32,9 +36,12 @@ class RegisterUserServiceTest {
     private final SessionIssuer sessions = new SessionIssuer(new FakeTokenIssuer(), new SequentialOpaqueTokens(),
             refreshTokens, TestProperties.defaults(), new TestClock());
     private final RecordingEventPublisher events = new RecordingEventPublisher();
+    private final RecordingEmailPort emails = new RecordingEmailPort();
+    private final EmailVerificationSender verification = new EmailVerificationSender(new InMemoryEmailVerificationTokenRepository(),
+            new SequentialOpaqueTokens(), emails, TestProperties.defaults(), new TestClock());
     private final RegisterUserService service = new RegisterUserService(users, workspaces, memberships,
             new FakePasswordHasher(), sessions, new PassThroughTransactionRunner(), TestProperties.defaults(),
-            events, new TestClock());
+            events, new TestClock(), verification);
 
     private RegisterUserCommand command(String email, String password, String timezone, String currency) {
         return new RegisterUserCommand("Ana Torres", email, password, timezone, currency);
@@ -77,6 +84,39 @@ class RegisterUserServiceTest {
         AuthSession session = service.register(command("ana@correo.com", "MiClave2026", null, null)).block();
         assertThat(session.accessToken()).isNotNull();
         assertThat(users.all()).hasSize(1);
+    }
+
+    @Test
+    void la_cuenta_nace_sin_confirmar_y_sale_el_correo_sin_el_nombre_que_se_escribio() {
+        AuthSession session = service.register(command("ana@correo.com", "MiClave2026", null, null)).block();
+        assertThat(session.user().emailVerified()).isFalse();
+        assertThat(emails.sent()).singleElement().satisfies(mail -> {
+            assertThat(mail.to()).isEqualTo("ana@correo.com");
+            assertThat(mail.text()).contains("http://localhost:4200/verify-email#token=").contains("24 horas").doesNotContain("Ana Torres");
+        });
+        Expect.thrown(ConflictException.class, () -> service.register(command("ana@correo.com", "MiClave2026", null, null)).block());
+        assertThat(emails.sent()).hasSize(1);
+    }
+
+    @Test
+    void si_el_correo_no_sale_la_cuenta_se_crea_igual() {
+        EmailVerificationSender broken = new EmailVerificationSender(new InMemoryEmailVerificationTokenRepository(), new SequentialOpaqueTokens(),
+                message -> Mono.error(new IllegalStateException("sin servidor")), TestProperties.defaults(), new TestClock());
+        RegisterUserService unlucky = new RegisterUserService(users, workspaces, memberships, new FakePasswordHasher(), sessions,
+                new PassThroughTransactionRunner(), TestProperties.defaults(), events, new TestClock(), broken);
+        assertThat(unlucky.register(command("ana@correo.com", "MiClave2026", null, null)).block().accessToken()).isNotNull();
+    }
+
+    @Test
+    void sin_verificacion_la_cuenta_nace_confirmada_y_no_sale_ningun_correo() {
+        IdentityProperties d = TestProperties.defaults();
+        IdentityProperties off = new IdentityProperties(d.jwtPrivateKeyLocation(), d.jwtPublicKeyLocation(), false, d.jwtIssuer(), d.accessTokenTtl(),
+                d.refreshTokenTtl(), d.resetTokenTtl(), false, d.verificationTokenTtl(), d.defaultBaseCurrency(), d.defaultTimezone(),
+                d.maxLoginAttempts(), d.lockDuration(), d.maxSessions(), d.frontendUrl());
+        RegisterUserService testing = new RegisterUserService(users, workspaces, memberships, new FakePasswordHasher(), sessions,
+                new PassThroughTransactionRunner(), off, events, new TestClock(), verification);
+        assertThat(testing.register(command("ana@correo.com", "MiClave2026", null, null)).block().user().emailVerified()).isTrue();
+        assertThat(emails.sent()).isEmpty();
     }
 
     @Test

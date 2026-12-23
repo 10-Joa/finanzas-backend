@@ -71,7 +71,7 @@ class LoginServiceTest {
     @Test
     void una_cuenta_deshabilitada_no_entra() {
         User disabled = new User(new UserId(UUID.randomUUID()), new EmailAddress("baja@correo.com"),
-                FakePasswordHasher.hashOf("MiClave2026"), "Baja", "es-PE", clock.instant());
+                FakePasswordHasher.hashOf("MiClave2026"), "Baja", "es-PE", clock.instant(), null);
         users.save(disabled).block();
         ForbiddenException e = Expect.thrown(ForbiddenException.class, () -> service.login(new LoginCommand("baja@correo.com", "MiClave2026")).block());
         assertThat(e.code()).isEqualTo("AUTH_ACCOUNT_DISABLED");

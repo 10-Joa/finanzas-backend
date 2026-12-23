@@ -8,6 +8,7 @@ import com.finanzas.identity.domain.RefreshToken;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.identity.support.FakeTokenIssuer;
+import com.finanzas.identity.support.InMemoryEmailVerificationTokenRepository;
 import com.finanzas.identity.support.InMemoryPasswordResetTokenRepository;
 import com.finanzas.identity.support.InMemoryRefreshTokenRepository;
 import com.finanzas.identity.support.InMemoryUserRepository;
@@ -32,7 +33,7 @@ class SessionsServiceTest {
     private final InMemoryPasswordResetTokenRepository resets = new InMemoryPasswordResetTokenRepository();
     private final SessionIssuer issuer = new SessionIssuer(new FakeTokenIssuer(), opaque, tokens, TestProperties.defaults(), clock);
     private final RefreshSessionService refresh = new RefreshSessionService(tokens, users, opaque, issuer, new PassThroughTransactionRunner(), clock);
-    private final SessionsService service = new SessionsService(tokens, resets, clock);
+    private final SessionsService service = new SessionsService(tokens, resets, new InMemoryEmailVerificationTokenRepository(), clock);
     private final User ana = user("ana@correo.com");
     private final User luis = user("luis@correo.com");
 
