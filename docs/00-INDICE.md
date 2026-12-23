@@ -10,8 +10,8 @@ Aplicación web (PWA) para llevar finanzas personales, que reemplaza un Excel: i
 
 | Documento | Contiene | Adjúntalo cuando vayas a trabajar en |
 |---|---|---|
-| `01-BD.md` | Esquema real (V1 a V9), convenciones, reglas de integridad, modelo por módulo, cómo levantar Postgres | Migraciones, consultas, reportes SQL |
-| `02-API.md` | Contrato OpenAPI: convenciones, las 104 operaciones, flujos de invitación y contraseña, reportes | Controladores, DTOs, cliente del frontend |
+| `01-BD.md` | Esquema real (V1 a V10), convenciones, reglas de integridad, modelo por módulo, cómo levantar Postgres | Migraciones, consultas, reportes SQL |
+| `02-API.md` | Contrato OpenAPI: convenciones, las 108 operaciones, flujos de invitación y contraseña, reportes | Controladores, DTOs, cliente del frontend |
 | `03-BACK.md` | Estado del código, arquitectura hexagonal y modular, seguridad, reglas de dominio, buenas prácticas, pruebas, próximos pasos | Casos de uso, dominio, adaptadores |
 | `04-FRONT.md` | Pantallas, principios de experiencia, tokens de diseño, arquitectura Angular, responsive, integración con el API | Interfaz |
 | `05-PLAN.md` | Plan paso a paso para terminar el back y el front: estado, reglas de trabajo, cada paso con endpoints, reglas, piezas, trampas y pruebas, decisiones abiertas y cómo retomar en un chat nuevo | Al retomar el trabajo o planificar el siguiente paso |
@@ -23,12 +23,12 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 | Pieza | Estado |
 |---|---|
 | Diseño visual (canvas, 41 pantallas) | Hecho: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y |
-| Base de datos | Script único `db/finanzas-schema.sql` (equivale a V1 a V9), probado en PostgreSQL 17 |
-| Contrato del API | Hecho: 72 rutas, 104 operaciones, validado; 96 operaciones implementadas |
-| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman; paso 9A (metas de ahorro y aportes) probado con Postman; paso 9B (avance, simulador y foto de las metas) probado con Postman; paso 10 (reportes completos y exportación CSV) probado con Postman |
+| Base de datos | Migraciones de Flyway V1 a V10 (`src/main/resources/db/migration`); se aplican solas al arrancar el API |
+| Contrato del API | Hecho: 75 rutas, 108 operaciones, validado; todas implementadas |
+| Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman; paso 9A (metas de ahorro y aportes) probado con Postman; paso 9B (avance, simulador y foto de las metas) probado con Postman; paso 10 (reportes completos y exportación CSV) probado con Postman; pasos 11 a 13 (presupuestos, importación, historial, sesiones, límites, Flyway y despliegue) probados con Postman. **Backend terminado, salvo elegir cómo se envía el correo real** |
 | Frontend | Solo diseño; sin código |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
-| Siguiente | Paso 11: presupuestos e importación CSV (ver `05-PLAN.md`). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
+| Siguiente | Decidir el envío real de correos (proveedor externo o servidor SMTP) y después el frontend (`05-PLAN.md`, sección 6). **Para retomar el trabajo lee primero `06-CONTINUAR.md`** |
 
 ## 4. Repositorios
 
@@ -36,7 +36,7 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 |---|---|
 | `finanzas-api` | Backend Spring Boot WebFlux + Gradle, migraciones, contrato OpenAPI |
 | `finanzas-web` | Frontend Angular PWA (por crear) |
-| `finanzas-deploy` | `docker-compose`, Nginx, `.env.example`, scripts de backup |
+| `finanzas-api/deploy` | Producción: `docker-compose`, Caddy (HTTPS), `.env.example`, copias y restauración. No es un repo aparte |
 
 ## 5. Levantar la base de datos
 

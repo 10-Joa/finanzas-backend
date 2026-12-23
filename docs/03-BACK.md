@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (72 rutas, 104 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 46 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (75 rutas, 108 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 47 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-api | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -135,7 +135,7 @@ springdoc:
     path: /swagger-ui.html
 ```
 
-Sobre las migraciones: como ya creaste las tablas con el script, **por ahora no uses Flyway**. Cuando quieras que Flyway las gestione, agrega el starter de Flyway, copia las secciones `V1` a `V9` del script como migraciones a `src/main/resources/db/migration` y configura `spring.flyway.url` (JDBC), `user`, `password`, `baseline-on-migrate: true` y `baseline-version: 9`. Así Flyway toma tu base como ya migrada hasta la V9 y aplica solo lo nuevo (`V10` en adelante).
+Sobre las migraciones: desde el paso 13 las gestiona **Flyway** al arrancar. Una base creada con el script se toma como V9 (`baseline-version: 9`) y recibe solo lo posterior; una vacía se crea entera. Las migraciones son **inmutables**: todo cambio va en una nueva.
 
 **7. Crear la estructura de carpetas.** Ejecuta el script en la **raíz del proyecto**: la carpeta donde están `build.gradle.kts`, `gradlew` y `src` (no dentro de `src`). El script crea solo `src/main/java/...` por su cuenta y se detiene con un mensaje si no encuentra `build.gradle(.kts)`.
 
@@ -157,7 +157,7 @@ powershell -ExecutionPolicy Bypass -File .\crear-estructura.ps1
 
 El paquete debe ser **el mismo en el que Initializr puso tu clase `FinanzasApiApplication`** (míralo en `src/main/java`). Crea los 109 paquetes de la sección G4, cada uno con un `package-info.java` que explica qué va ahí (así queda documentado en el código y git conserva las carpetas vacías). Puedes ejecutarlo más de una vez sin problema.
 
-**8. Arrancar:** `./gradlew bootRun` (Windows: `gradlew.bat bootRun`) y abre `http://localhost:8080/swagger-ui.html`. Verás los 104 endpoints. "Try it out" responderá 404 hasta que implementes cada uno.
+**8. Arrancar:** `./gradlew bootRun` (Windows: `gradlew.bat bootRun`) y abre `http://localhost:8080/swagger-ui.html`. Verás los 108 endpoints. "Try it out" responderá 404 hasta que implementes cada uno.
 
 ## G3. Arquitectura hexagonal explicada desde cero
 
@@ -613,78 +613,25 @@ src/main/java/com/finanzas/
 │       └── out/                              
 │           └── persistence/                    Repositorios R2DBC
 │               └── R2dbcReportQuery.java
-├── imports/                                    Importación de movimientos desde CSV o Excel (fase 7)
-│   ├── api/                                    Puerta pública del módulo
-│   ├── domain/                                 Reglas de negocio (Java puro)
-│   │   ├── ImportBatch.java
-│   │   ├── ImportRow.java
-│   │   ├── ImportStatus.java
-│   │   └── DuplicateDetector.java
-│   ├── application/                          
-│   │   ├── port/                             
-│   │   │   ├── in/                             Casos de uso (interfaces)
-│   │   │   │   ├── UploadImportUseCase.java
-│   │   │   │   ├── PreviewImportUseCase.java
-│   │   │   │   ├── ConfirmImportUseCase.java
-│   │   │   │   └── UndoImportUseCase.java
-│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
-│   │   │       ├── ImportBatchRepository.java
-│   │   │       └── ImportParser.java
-│   │   └── service/                            Implementa los casos de uso
-│   │       ├── PreviewImportService.java
-│   │       └── ConfirmImportService.java
-│   └── adapter/                              
-│       ├── in/                               
-│       │   └── web/                            Controladores HTTP
-│       │       ├── ImportController.java
-│       │       ├── dto/                        Peticiones y respuestas JSON
-│       │       └── mapper/                     DTO a Command, dominio a respuesta
-│       └── out/                              
-│           ├── persistence/                    Repositorios R2DBC
-│           │   ├── R2dbcImportBatchRepository.java
-│           │   ├── row/                        Filas de tablas
-│           │   └── mapper/                     Fila a dominio y dominio a fila
-│           └── parser/                         Lectura de CSV
-│               └── CsvImportParser.java
-├── budgets/                                    Presupuestos por categoría (fase 7)
-│   ├── domain/                                 Reglas de negocio (Java puro)
-│   │   └── Budget.java
-│   ├── application/                          
-│   │   ├── port/                             
-│   │   │   ├── in/                             Casos de uso (interfaces)
-│   │   │   │   └── UpsertBudgetUseCase.java
-│   │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
-│   │   │       └── BudgetRepository.java
-│   │   └── service/                            Implementa los casos de uso
-│   │       └── UpsertBudgetService.java
-│   └── adapter/                              
-│       ├── in/                               
-│       │   └── web/                            Controladores HTTP
-│       │       ├── BudgetController.java
-│       │       └── dto/                        Peticiones y respuestas JSON
-│       └── out/                              
-│           └── persistence/                    Repositorios R2DBC
-│               ├── R2dbcBudgetRepository.java
-│               └── row/                        Filas de tablas
-└── audit/                                      Historial de cambios del espacio (se alimenta de los eventos de los demás módulos)
-    ├── application/                          
-    │   ├── port/                             
-    │   │   ├── in/                             Casos de uso (interfaces)
-    │   │   │   ├── RecordAuditEntryUseCase.java
-    │   │   │   └── ListAuditQuery.java
-    │   │   └── out/                            Lo que el negocio necesita del exterior (interfaces)
-    │   │       └── AuditRepository.java
-    │   └── service/                            Implementa los casos de uso
-    │       └── RecordAuditEntryService.java
-    └── adapter/                              
-        ├── in/                               
-        │   └── web/                            Controladores HTTP
-        │       ├── AuditController.java
-        │       └── dto/                        Peticiones y respuestas JSON
-        └── out/                              
-            └── persistence/                    Repositorios R2DBC
-                ├── R2dbcAuditRepository.java
-                └── row/                        Filas de tablas
+├── imports/                                    Importación de movimientos desde CSV o Excel
+│   ├── domain/                                 ImportBatch, ImportRow, ImportColumn, RowValues, SourceTable, Texts
+│   ├── application/
+│   │   ├── port/in/                            ImportsUseCase, CleanUpImportsUseCase
+│   │   ├── port/out/                           ImportParser, ImportRepository
+│   │   └── service/                            ImportsService, RowInterpreter, ImportedTransactions
+│   └── adapter/
+│       ├── in/web/                             ImportController y DTOs
+│       ├── in/job/                             ImportsCleanUpJob
+│       ├── out/parser/                         DetectingImportParser, CsvReader, XlsxReader
+│       └── out/persistence/                    R2dbcImportRepository
+├── budgets/                                    Presupuestos por categoría
+│   ├── domain/                                 Budget
+│   ├── application/                            ManageBudgetsUseCase, BudgetRepository, BudgetsService
+│   └── adapter/                                BudgetController, R2dbcBudgetRepository
+└── audit/                                      Historial de cambios (se alimenta de EntityChangedEvent)
+    ├── domain/                                 AuditEntry, AuditCursor
+    ├── application/                            ListAuditQuery, RecordAuditEntryUseCase, AuditRepository, AuditService
+    └── adapter/                                EntityChangedListener, AuditController, R2dbcAuditRepository
 ```
 
 ### G4.2 Qué es cada carpeta
@@ -721,7 +668,7 @@ Más allá de `java/`:
 src/main/resources/
 ├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
 ├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
-└── db/migration/                   migraciones Flyway V1..V9 (cuando uses Flyway)
+└── db/migration/                   migraciones Flyway V1..V10 (se aplican al arrancar)
 src/test/java/com/finanzas/
 ├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
 ├── shared/domain/                  pruebas de Money y del kernel
@@ -1009,7 +956,7 @@ Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
 | Errores | El `ProblemDetail` incluye `requestId`; el frontend lo muestra como "código de soporte" |
 | Logs | Todas las líneas de esa petición llevan el id (vía MDC) |
 | Auditoría | `audit_log.request_id` (columna agregada a la base) une cada cambio con sus logs |
-| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 104 endpoints y como cabecera en todas las respuestas |
+| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 108 endpoints y como cabecera en todas las respuestas |
 
 ### G8.2 Piezas (carpeta `shared/web` y `bootstrap`)
 
@@ -1276,7 +1223,7 @@ RoleGuard.require(access, WorkspaceRole.EDITOR);  // 403 ROLE_INSUFFICIENT si es
 - **`RoleGuard` y el rol viven en `identity.api`, no en `shared.domain`.** El plan lo ubicaba en `shared.domain` con `Role.EDITOR`, pero `Role` es del dominio de `identity` y otros módulos no pueden verlo (ArchUnit). `identity.api` expone `WorkspaceRole` (misma jerarquía) y `RoleGuard`. `shared.web` ya depende de `identity.api` por el filtro, así que no se añade ninguna dependencia nueva.
 - **`GET /me/invitations` es informativo (decisión tomada).** No trae `id` ni token (en la base solo existe el hash), así que la invitación se acepta o rechaza **siempre con el enlace** (`/invitations/accept` y `/decline`). No se añadieron endpoints para aceptar por `id`: las pantallas solo contemplan el flujo por enlace («Te invitaron» y «Únete a Hogar»), un segundo camino duplicaría superficie y pruebas sin ninguna pantalla que lo use, y el flujo por enlace ya cubre a quien tiene cuenta (inicia sesión, abre el enlace y acepta) y a quien no (se registra con el correo de la invitación). El listado sirve para avisar «tienes una invitación pendiente». Se corrigió el texto del contrato que prometía aceptar desde la app.
 - **`sendEmail` en `POST …/invitations` (opcional, por defecto `true`).** La pantalla «Invitar» ofrece correo, WhatsApp o copiar enlace; con `sendEmail: false` se crea la invitación y se devuelve el enlace sin enviar correo. Cambio aditivo y compatible: sin el campo todo se comporta como antes.
-- **Carrera al invitar:** dos invitaciones simultáneas al mismo correo podrían crear dos pendientes (no hay índice único parcial porque «pendiente» depende de la hora). Se resuelve en el paso 13 si importa.
+- **Carrera al invitar:** dos invitaciones simultáneas al mismo correo podrían crear dos pendientes (no hay índice único parcial porque «pendiente» depende de la hora). Resuelto en el paso 13 con un índice único (V10).
 - **Rechazo = revocación:** no se distingue en la base quién anuló la invitación.
 - **Tras el cambio de rol o la salida de un miembro** no hay que invalidar sesiones: el permiso se calcula en cada petición con la membresía.
 
@@ -1380,7 +1327,7 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 - **`EventMetadata` y la propagación al MDC** no se pudieron ejecutar fuera de Spring (necesitan logback y `context-propagation`); las cubre la prueba `EventMetadataTest` en tu entorno.
 - **Tipo de cambio escrito en un movimiento no se guarda** como el del día (decisión abierta, ver ADR 0010).
 - **Proyecto/trabajo**: hasta el paso de proyectos solo los comprueba la clave foránea.
-- **Auditoría de cambios:** el contrato dice que una edición «queda en el historial». El paso 12 necesitará eventos de edición y de borrado (hoy solo existe `TransactionPostedEvent`).
+- **Auditoría de cambios:** el contrato dice que una edición «queda en el historial». Resuelto en el paso 12 con `EntityChangedEvent`.
 - **Restaurar movimientos borrados:** el contrato lo menciona para después; el borrado es lógico y la clave de idempotencia sigue consumida.
 - **`balanceBase`:** usa el último tipo de cambio hasta hoy; si cambias la moneda base del espacio, los `amountBase` ya guardados no se recalculan.
 - **Cuentas archivadas:** no aparecen en `/accounts/balances` (su saldo no entra en ningún total).
@@ -1638,6 +1585,54 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - Colecciones 1 a 8, 9A, 9B y 10 con `postman/run-postman.sh`.
 - 39 mutaciones de las reglas: todas detectadas.
 - CSV de 300 000 movimientos (84 MB) con el API limitado a 160 MB de memoria: completo, y el primer byte llega en 0,1 s.
+
+## G22. Paso 11 implementado: presupuestos e importación (budgets, imports)
+
+**Estado:** hecho; probado con Postman. Cierra `/budgets` (3) e `/imports` (4). Decisiones en `docs/adr/0018`.
+
+| Pieza | Decisión |
+|---|---|
+| Presupuesto | Uno por categoría de egresos y mes; `POST` crea o actualiza y siempre responde 201 |
+| Formato | Se reconoce por el contenido, no por la extensión: `.xlsx` (primera hoja) o texto separado por `,` `;` tabulador o barra, en UTF-8 o Windows-1252 |
+| Columnas | Por el nombre de la cabecera, en español o inglés y en cualquier orden. Obligatorias: fecha, monto y cuenta. Sirve el CSV de `/reports/export.csv` |
+| Filas | Cada una por separado, con las reglas de `POST /transactions` (`TransactionImporter` en `ledger.api`). El error de una no afecta a las demás |
+| Confirmar | Bloquea el lote, vuelve a comprobar las filas y crea todas las válidas o ninguna |
+| Deshacer | Borra lógicamente lo creado; un lote sin confirmar solo se descarta. Los no confirmados se borran a los 30 días |
+| Seguridad del Excel | Lector propio en streaming: sin DTD ni entidades externas y con tope de 100 MB descomprimidos por archivo interno |
+
+## G23. Paso 12 implementado: historial de cambios (audit)
+
+**Estado:** hecho; probado con Postman. Cierra `/audit-log`. Decisiones en `docs/adr/0019`.
+
+- Los casos de uso llaman a `ChangeLog.created/updated/deleted` (`shared.application`) dentro de su transacción. El evento `EntityChangedEvent` sale **después de confirmarla**, con quién y con qué `requestId`.
+- `ChangeSet.between(antes, después)` compara los dos `record` campo a campo. Omite los técnicos y cualquiera cuyo nombre contenga *password*, *token*, *hash*, *secret* o *key*.
+- `EntityChangedListener` lo guarda aparte, con tres reintentos. Si aun así falla, queda en el log: la operación no se deshace.
+- **Al añadir una escritura nueva**, llama a `ChangeLog`. El gasto que genera una regla recurrente aparece a nombre del dueño del espacio. Una importación deja una entrada por lote.
+
+## G24. Paso 13 implementado: cierre del backend
+
+**Estado:** hecho; probado con Postman y con la pila de `deploy/` en contenedores temporales. Falta el correo real. Decisiones en `docs/adr/0020`.
+
+| Tema | Qué hay |
+|---|---|
+| Migraciones | Flyway al arrancar; `baseline-version: 9` para las bases creadas a mano |
+| Sesiones | `GET/DELETE /me/sessions`, `DELETE /me/sessions/{id}`; máximo 5. Dos renovaciones simultáneas del mismo token: solo una lo consigue |
+| Restaurar | `POST /transactions/{id}/restore`. `TransactionOwner` (`ledger.api`) deja a otros módulos impedirlo |
+| Espacios | Un miembro puede salir con su propio `userId`; el dueño no |
+| Límites | `RateLimitFilter`: 30 peticiones por IP y ruta cada 10 min en registro, login, recuperación e invitaciones. Además, 5 correos de recuperación por hora a una misma dirección. En memoria: vale para **una** instancia |
+| Navegador | CORS solo para `FRONTEND_URL`; `Referrer-Policy: no-referrer`, HSTS, `nosniff`, `X-Frame-Options: DENY` |
+| Limpieza | Cada 24 h: sesiones y enlaces vencidos, importaciones sin confirmar. **Los movimientos borrados nunca se purgan** |
+| Producción | Perfil `prod`: secretos obligatorios, claves JWT sin autogenerar, logs JSON, Swagger apagado, salud y métricas (Prometheus) en el puerto interno 8081 |
+| Despliegue | `deploy/`: Compose con PostgreSQL, API y Caddy (HTTPS automático), `backup.sh` y `restore.sh` |
+| CI | `.github/workflows/ci.yml`: pruebas y las 14 colecciones |
+
+### G24.1 Verificación (pasos 11 a 13)
+
+- `./gradlew test`: 652 pruebas. Los repositorios de `identity` y `ledger` tienen ya las suyas contra PostgreSQL.
+- Las 14 colecciones de Postman con `postman/run-postman.sh`.
+- 53 mutaciones de las reglas nuevas, todas detectadas.
+- 105 000 movimientos y 200 000 entradas de historial: listados y reportes en menos de 60 ms; exportarlo todo, 0,9 s. Importar 5000 filas: 0,2 s al subir y 5 s al confirmar.
+- La pila de producción completa, incluida una copia y su restauración, y la actualización de una base V9 con datos.
 
 # PARTE II · Referencia
 

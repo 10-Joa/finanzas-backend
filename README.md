@@ -13,11 +13,7 @@ Backend de **Finanzas Personales**: Spring Boot 4.2 (WebFlux) + R2DBC + PostgreS
 # 1. Base de datos (una sola vez)
 docker run -d --name finanzas-postgres -e POSTGRES_DB=finanzas -e POSTGRES_USER=finanzas -e POSTGRES_PASSWORD=finanzas -p 5432:5432 -v finanzas_pgdata:/var/lib/postgresql/data postgres:17
 
-# 2. Tablas (ver db/README.md)
-docker cp db/finanzas-schema.sql finanzas-postgres:/tmp/finanzas-schema.sql
-docker exec finanzas-postgres psql -U finanzas -d finanzas -v ON_ERROR_STOP=1 -f /tmp/finanzas-schema.sql
-
-# 3. API
+# 2. API (crea o actualiza las tablas al arrancar)
 ./gradlew bootRun        # Windows: gradlew.bat bootRun
 ./gradlew test
 ```
@@ -36,9 +32,7 @@ Las colecciones de Postman están en `postman/`. `bash postman/run-postman.sh 6`
 | Contrato OpenAPI | http://localhost:8080/openapi.yaml |
 | Salud | http://localhost:8080/actuator/health |
 
-Si tu base de datos es anterior al paso 9B, ejecuta `db/V9__asset_contents.sql` (ver `db/README.md`).
-
-El contrato describe los 104 endpoints; los controladores se implementan por pasos (ver `docs/03-BACK.md`, sección G10).
+El contrato describe los 108 endpoints, todos implementados. Para publicarlo en un servidor, ver `deploy/README.md`.
 
 ## Estructura
 
