@@ -2,6 +2,7 @@ package com.finanzas.ledger.adapter.out.persistence;
 
 import com.finanzas.ledger.application.port.out.TransactionRepository;
 import com.finanzas.ledger.domain.Idempotency;
+import com.finanzas.ledger.domain.MovementKey;
 import com.finanzas.ledger.domain.Transaction;
 import com.finanzas.ledger.domain.TransactionCursor;
 import com.finanzas.ledger.domain.TransactionFilter;
@@ -16,6 +17,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.Currency;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.r2dbc.core.DatabaseClient.GenericExecuteSpec;
@@ -104,6 +106,47 @@ class R2dbcTransactionRepository implements TransactionRepository {
                 .bind("ws", workspaceId.value())
                 .fetch().rowsUpdated()
                 .then();
+    }
+
+    @Override
+    public Mono<Void> markAllDeleted(WorkspaceId workspaceId, List<UUID> ids, Instant at) {
+        return db.sql("UPDATE transactions SET deleted_at = :at, updated_at = now(), version = version + 1 "
+                        + "WHERE id = ANY(:ids) AND workspace_id = :ws AND deleted_at IS NULL")
+                .bind("at", Sql.timestamp(at))
+                .bind("ids", ids.toArray(UUID[]::new))
+                .bind("ws", workspaceId.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    @Override
+    public Mono<Transaction> findDeleted(WorkspaceId workspaceId, UUID id) {
+        return db.sql(SELECT + "WHERE t.workspace_id = :ws AND t.id = :id AND t.deleted_at IS NOT NULL")
+                .bind("ws", workspaceId.value())
+                .bind("id", id)
+                .map((row, metadata) -> toTransaction(workspaceId, row))
+                .one();
+    }
+
+    @Override
+    public Mono<Void> restore(WorkspaceId workspaceId, UUID id) {
+        return db.sql("UPDATE transactions SET deleted_at = NULL, updated_at = now(), version = version + 1 "
+                        + "WHERE id = :id AND workspace_id = :ws AND deleted_at IS NOT NULL")
+                .bind("id", id)
+                .bind("ws", workspaceId.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    @Override
+    public Flux<MovementKey> findKeys(WorkspaceId workspaceId, LocalDate from, LocalDate to) {
+        return db.sql("SELECT date, amount, note FROM transactions "
+                        + "WHERE workspace_id = :ws AND deleted_at IS NULL AND date BETWEEN :from AND :to")
+                .bind("ws", workspaceId.value())
+                .bind("from", from)
+                .bind("to", to)
+                .map(row -> new MovementKey(row.get("date", LocalDate.class), row.get("amount", BigDecimal.class), row.get("note", String.class)))
+                .all();
     }
 
     /** Filtros opcionales y paginación por cursor (keyset): estable aunque se inserten movimientos mientras se pagina. */

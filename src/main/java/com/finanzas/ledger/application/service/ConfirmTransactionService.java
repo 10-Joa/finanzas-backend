@@ -6,8 +6,10 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.ledger.application.port.in.ConfirmTransactionUseCase;
 import com.finanzas.ledger.application.port.out.TransactionRepository;
 import com.finanzas.ledger.domain.Transaction;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.DomainEventPublisher;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.domain.ChangeSet;
 import com.finanzas.shared.domain.NotFoundException;
 import java.time.Clock;
 import java.util.UUID;
@@ -26,14 +28,16 @@ class ConfirmTransactionService implements ConfirmTransactionUseCase {
     private final TransactionRunner txRunner;
     private final DomainEventPublisher events;
     private final Clock clock;
+    private final ChangeLog changes;
 
     ConfirmTransactionService(LedgerContext context, TransactionRepository transactions, TransactionRunner txRunner,
-                              DomainEventPublisher events, Clock clock) {
+                              DomainEventPublisher events, Clock clock, ChangeLog changes) {
         this.context = context;
         this.transactions = transactions;
         this.txRunner = txRunner;
         this.events = events;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -43,7 +47,9 @@ class ConfirmTransactionService implements ConfirmTransactionUseCase {
             return context.forWorkspace(access.workspaceId()).flatMap(ctx -> txRunner.inTransaction(
                             transactions.findById(access.workspaceId(), transactionId)
                                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
-                                    .flatMap(current -> transactions.update(current.confirm(ctx.today())))))
+                                    .flatMap(current -> transactions.update(current.confirm(ctx.today()))
+                                            .flatMap(confirmed -> changes.record(access.workspaceId(), access.userId(), "transaction",
+                                                    transactionId, "CONFIRM", ChangeSet.between(current, confirmed)).thenReturn(confirmed)))))
                     .doOnSuccess(confirmed -> {
                         log.info("Movimiento confirmado user={} workspace={} movimiento={}",
                                 access.userId().value(), access.workspaceId().value(), transactionId);

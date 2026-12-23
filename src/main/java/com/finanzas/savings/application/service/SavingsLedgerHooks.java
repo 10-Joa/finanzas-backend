@@ -5,6 +5,7 @@ import com.finanzas.ledger.api.AccountUsageContributor;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import com.finanzas.ledger.api.TransactionDeletionParticipant;
+import com.finanzas.ledger.api.TransactionOwner;
 import com.finanzas.ledger.api.TransactionUpdateParticipant;
 import com.finanzas.savings.application.port.out.ContributionRepository;
 import com.finanzas.savings.application.port.out.GoalRepository;
@@ -21,7 +22,8 @@ import reactor.core.publisher.Mono;
  * sigue a su transferencia cuando alguien la corrige o la borra desde los movimientos.
  */
 @Component
-class SavingsLedgerHooks implements AccountUsageContributor, TransactionDeletionParticipant, TransactionUpdateParticipant {
+class SavingsLedgerHooks implements AccountUsageContributor, TransactionDeletionParticipant, TransactionUpdateParticipant,
+        TransactionOwner {
 
     private final GoalRepository goals;
     private final ContributionRepository contributions;
@@ -38,6 +40,11 @@ class SavingsLedgerHooks implements AccountUsageContributor, TransactionDeletion
     @Override
     public Mono<Boolean> isAccountInUse(WorkspaceId workspaceId, UUID accountId) {
         return goals.existsOpenWithAccount(workspaceId, accountId);
+    }
+
+    @Override
+    public Mono<Boolean> owns(WorkspaceId workspaceId, UUID transactionId, String idempotencyKey) {
+        return contributions.existsForTransaction(workspaceId, transactionId);
     }
 
     @Override

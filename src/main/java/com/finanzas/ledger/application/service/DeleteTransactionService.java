@@ -6,6 +6,7 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.ledger.api.TransactionDeletionParticipant;
 import com.finanzas.ledger.application.port.in.DeleteTransactionUseCase;
 import com.finanzas.ledger.application.port.out.TransactionRepository;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
 import java.time.Clock;
@@ -26,13 +27,15 @@ class DeleteTransactionService implements DeleteTransactionUseCase {
     private final TransactionRunner txRunner;
     private final List<TransactionDeletionParticipant> participants;
     private final Clock clock;
+    private final ChangeLog changes;
 
     DeleteTransactionService(TransactionRepository transactions, TransactionRunner txRunner,
-                             List<TransactionDeletionParticipant> participants, Clock clock) {
+                             List<TransactionDeletionParticipant> participants, Clock clock, ChangeLog changes) {
         this.transactions = transactions;
         this.txRunner = txRunner;
         this.participants = participants;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -41,7 +44,8 @@ class DeleteTransactionService implements DeleteTransactionUseCase {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             return txRunner.inTransaction(transactions.findById(access.workspaceId(), transactionId)
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
-                            .flatMap(movement -> transactions.markDeleted(access.workspaceId(), transactionId, clock.instant()))
+                            .flatMap(movement -> transactions.markDeleted(access.workspaceId(), transactionId, clock.instant())
+                                    .then(Mono.defer(() -> changes.deleted(access, "transaction", transactionId, movement))))
                             .then(Flux.fromIterable(participants)
                                     .concatMap(p -> p.onTransactionDeleted(access, transactionId))
                                     .then()))

@@ -13,6 +13,7 @@ import com.finanzas.savings.application.port.out.ContributionRepository;
 import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.Contribution;
 import com.finanzas.savings.domain.SavingsGoal;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
@@ -45,15 +46,17 @@ class ContributionsService implements ContributionsUseCase {
     private final WorkspaceSettingsProvider settings;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
     ContributionsService(GoalRepository goals, ContributionRepository contributions, LedgerFacade ledger,
-                         WorkspaceSettingsProvider settings, TransactionRunner tx, Clock clock) {
+                         WorkspaceSettingsProvider settings, TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.goals = goals;
         this.contributions = contributions;
         this.ledger = ledger;
         this.settings = settings;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -96,7 +99,8 @@ class ContributionsService implements ContributionsUseCase {
                     .flatMap(goal -> contributions.findByGoal(ws, goalId).filter(c -> c.id().equals(contributionId)).next()
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("El aporte")))
                             .doOnNext(contribution -> contribution.requireDeletable(goal)))
-                    .flatMap(contribution -> contributions.markContributionDeleted(ws, contributionId, clock.instant())));
+                    .flatMap(contribution -> contributions.markContributionDeleted(ws, contributionId, clock.instant())
+                            .then(Mono.defer(() -> changes.deleted(access, "contribution", contributionId, contribution)))));
         }).doOnSuccess(done -> log.info("Aporte borrado user={} workspace={} meta={} aporte={}",
                 access.userId().value(), access.workspaceId().value(), goalId, contributionId));
     }
@@ -106,7 +110,8 @@ class ContributionsService implements ContributionsUseCase {
                 access.userId(), today);
         Mono<Contribution> ready = c.fromAccountId() == null && c.toAccountId() == null ? Mono.just(contribution)
                 : transfer(access, goal, contribution, c).map(movement -> contribution.withTransaction(movement.id()));
-        return ready.flatMap(saved -> contributions.save(access.workspaceId(), saved));
+        return ready.flatMap(saved -> contributions.save(access.workspaceId(), saved))
+                .flatMap(saved -> changes.created(access, "contribution", saved.id(), saved).thenReturn(saved));
     }
 
     /** El dinero va de {@code fromAccountId} a {@code toAccountId}; en un retiro, la cuenta de ahorro es la de origen. */

@@ -8,6 +8,7 @@ import com.finanzas.ledger.application.port.in.TransactionCommand;
 import com.finanzas.ledger.application.port.in.UpdateTransactionUseCase;
 import com.finanzas.ledger.application.port.out.TransactionRepository;
 import com.finanzas.ledger.domain.Transaction;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.DomainEventPublisher;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
@@ -35,10 +36,11 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
     private final List<TransactionUpdateParticipant> participants;
     private final DomainEventPublisher events;
     private final Clock clock;
+    private final ChangeLog changes;
 
     UpdateTransactionService(LedgerContext context, TransactionAssembler assembler, ProjectLinks projectLinks,
                              TransactionRepository transactions, TransactionRunner txRunner,
-                             List<TransactionUpdateParticipant> participants, DomainEventPublisher events, Clock clock) {
+                             List<TransactionUpdateParticipant> participants, DomainEventPublisher events, Clock clock, ChangeLog changes) {
         this.context = context;
         this.assembler = assembler;
         this.projectLinks = projectLinks;
@@ -47,6 +49,7 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
         this.participants = participants;
         this.events = events;
         this.clock = clock;
+        this.changes = changes;
     }
 
     private record Change(Transaction before, Transaction after) {
@@ -66,6 +69,7 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
                                         return projectLinks.check(revised).then(Mono.defer(() -> transactions.update(revised)))
                                                 .then(Flux.fromIterable(participants).concatMap(p -> p.onTransactionUpdated(access,
                                                         LedgerFacadeService.toRegistered(revised))).then())
+                                                .then(Mono.defer(() -> changes.updated(access, "transaction", transactionId, current, revised)))
                                                 .thenReturn(new Change(current, revised));
                                     }))))
                     .onErrorMap(DataIntegrityViolationException.class, TransactionConstraints::translate)

@@ -9,6 +9,7 @@ import com.finanzas.ledger.application.port.in.ConfirmTransactionUseCase;
 import com.finanzas.ledger.application.port.in.DeleteTransactionUseCase;
 import com.finanzas.ledger.application.port.in.ListTransactionsQuery;
 import com.finanzas.ledger.application.port.in.RegisterTransactionUseCase;
+import com.finanzas.ledger.application.port.in.RestoreTransactionUseCase;
 import com.finanzas.ledger.application.port.in.TransactionCommand;
 import com.finanzas.ledger.application.port.in.TransactionQuery;
 import com.finanzas.ledger.application.port.in.UpdateTransactionUseCase;
@@ -43,14 +44,17 @@ class TransactionController {
     private final UpdateTransactionUseCase update;
     private final DeleteTransactionUseCase delete;
     private final ConfirmTransactionUseCase confirm;
+    private final RestoreTransactionUseCase restore;
     private final ListTransactionsQuery query;
 
     TransactionController(RegisterTransactionUseCase register, UpdateTransactionUseCase update,
-                          DeleteTransactionUseCase delete, ConfirmTransactionUseCase confirm, ListTransactionsQuery query) {
+                          DeleteTransactionUseCase delete, ConfirmTransactionUseCase confirm,
+                          RestoreTransactionUseCase restore, ListTransactionsQuery query) {
         this.register = register;
         this.update = update;
         this.delete = delete;
         this.confirm = confirm;
+        this.restore = restore;
         this.query = query;
     }
 
@@ -98,6 +102,11 @@ class TransactionController {
     @PostMapping("/{transactionId}/confirm")
     Mono<TransactionResponse> confirm(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID transactionId) {
         return confirm.confirm(access, transactionId).map(LedgerWebMapper::toResponse);
+    }
+
+    @PostMapping("/{transactionId}/restore")
+    Mono<TransactionResponse> restore(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID transactionId) {
+        return restore.restore(access, transactionId).map(LedgerWebMapper::toResponse);
     }
 
     private static TransactionCommand toCommand(TransactionRequest b) {

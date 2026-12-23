@@ -8,10 +8,12 @@ import com.finanzas.savings.application.port.out.CoverAssetRepository;
 import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.CoverAsset;
 import com.finanzas.savings.domain.SavingsGoal;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
+import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,11 +28,13 @@ class GoalCoverService implements GoalCoverUseCase {
     private final GoalRepository goals;
     private final CoverAssetRepository covers;
     private final TransactionRunner tx;
+    private final ChangeLog changes;
 
-    GoalCoverService(GoalRepository goals, CoverAssetRepository covers, TransactionRunner tx) {
+    GoalCoverService(GoalRepository goals, CoverAssetRepository covers, TransactionRunner tx, ChangeLog changes) {
         this.goals = goals;
         this.covers = covers;
         this.tx = tx;
+        this.changes = changes;
     }
 
     /** La foto se lee entera antes de abrir la transacción: una subida lenta no retiene la meta. */
@@ -43,7 +47,8 @@ class GoalCoverService implements GoalCoverUseCase {
                     .then(content.switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta la foto"))))
                     .map(CoverAsset::of)
                     .flatMap(cover -> tx.inTransaction(goals.findByIdForUpdate(ws, goalId).switchIfEmpty(notFound())
-                            .flatMap(goal -> covers.replace(goal, cover))
+                            .flatMap(goal -> covers.replace(goal, cover).then(Mono.defer(() -> changes.record(ws, access.userId(), "goal",
+                                    goalId, ChangeLog.UPDATE, Map.of("cover", Map.of("after", cover.mime()))))))
                             .then(Mono.defer(() -> goals.findById(ws, goalId)))));
         }).doOnSuccess(goal -> log.info("Foto de meta actualizada user={} workspace={} meta={}",
                 access.userId().value(), access.workspaceId().value(), goalId));
@@ -56,7 +61,8 @@ class GoalCoverService implements GoalCoverUseCase {
             return tx.inTransaction(goals.findByIdForUpdate(access.workspaceId(), goalId).switchIfEmpty(notFound())
                     .filter(goal -> goal.coverAssetId() != null)
                     .switchIfEmpty(Mono.error(() -> new NotFoundException("La foto")))
-                    .flatMap(covers::remove));
+                    .flatMap(goal -> covers.remove(goal).then(Mono.defer(() -> changes.record(access.workspaceId(), access.userId(),
+                            "goal", goalId, ChangeLog.UPDATE, Map.of("cover", Map.of("before", "photo")))))));
         }).doOnSuccess(done -> log.info("Foto de meta quitada user={} workspace={} meta={}",
                 access.userId().value(), access.workspaceId().value(), goalId));
     }

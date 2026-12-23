@@ -10,6 +10,7 @@ import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.GoalItem;
 import com.finanzas.savings.domain.GoalPlace;
 import com.finanzas.savings.domain.SavingsGoal;
+import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
 import java.time.Clock;
@@ -26,11 +27,13 @@ class GoalDetailsService implements ManageGoalDetailsUseCase {
     private final GoalRepository goals;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final ChangeLog changes;
 
-    GoalDetailsService(GoalRepository goals, TransactionRunner tx, Clock clock) {
+    GoalDetailsService(GoalRepository goals, TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.goals = goals;
         this.tx = tx;
         this.clock = clock;
+        this.changes = changes;
     }
 
     @Override
@@ -41,19 +44,22 @@ class GoalDetailsService implements ManageGoalDetailsUseCase {
     @Override
     public Mono<GoalPlace> createPlace(WorkspaceAccess access, UUID goalId, PlaceCommand c) {
         return editing(access, goalId, goal -> goals.savePlace(access.workspaceId(),
-                GoalPlace.create(goal, c.name(), c.note(), c.estimatedCost(), c.visited(), c.sortOrder())));
+                GoalPlace.create(goal, c.name(), c.note(), c.estimatedCost(), c.visited(), c.sortOrder()))
+                .flatMap(saved -> changes.created(access, "goal_place", saved.id(), saved).thenReturn(saved)));
     }
 
     @Override
     public Mono<GoalPlace> updatePlace(WorkspaceAccess access, UUID goalId, UUID placeId, PlaceCommand c) {
         return editing(access, goalId, goal -> place(access, goalId, placeId).flatMap(place -> goals.updatePlace(
-                access.workspaceId(), place.revise(goal, c.name(), c.note(), c.estimatedCost(), c.visited(), c.sortOrder()))));
+                access.workspaceId(), place.revise(goal, c.name(), c.note(), c.estimatedCost(), c.visited(), c.sortOrder()))
+                .flatMap(saved -> changes.updated(access, "goal_place", placeId, place, saved).thenReturn(saved))));
     }
 
     @Override
     public Mono<Void> deletePlace(WorkspaceAccess access, UUID goalId, UUID placeId) {
         return editing(access, goalId, goal -> place(access, goalId, placeId)
-                .flatMap(place -> goals.markPlaceDeleted(access.workspaceId(), placeId, clock.instant())));
+                .flatMap(place -> goals.markPlaceDeleted(access.workspaceId(), placeId, clock.instant())
+                        .then(Mono.defer(() -> changes.deleted(access, "goal_place", placeId, place)))));
     }
 
     @Override
@@ -64,19 +70,22 @@ class GoalDetailsService implements ManageGoalDetailsUseCase {
     @Override
     public Mono<GoalItem> createItem(WorkspaceAccess access, UUID goalId, GoalItemCommand c) {
         return editing(access, goalId, goal -> goals.saveItem(access.workspaceId(),
-                GoalItem.create(goal, c.name(), c.amount(), c.sortOrder())));
+                GoalItem.create(goal, c.name(), c.amount(), c.sortOrder()))
+                .flatMap(saved -> changes.created(access, "goal_item", saved.id(), saved).thenReturn(saved)));
     }
 
     @Override
     public Mono<GoalItem> updateItem(WorkspaceAccess access, UUID goalId, UUID itemId, GoalItemCommand c) {
         return editing(access, goalId, goal -> item(access, goalId, itemId).flatMap(item -> goals.updateItem(
-                access.workspaceId(), item.revise(goal, c.name(), c.amount(), c.sortOrder()))));
+                access.workspaceId(), item.revise(goal, c.name(), c.amount(), c.sortOrder()))
+                .flatMap(saved -> changes.updated(access, "goal_item", itemId, item, saved).thenReturn(saved))));
     }
 
     @Override
     public Mono<Void> deleteItem(WorkspaceAccess access, UUID goalId, UUID itemId) {
         return editing(access, goalId, goal -> item(access, goalId, itemId)
-                .flatMap(item -> goals.markItemDeleted(access.workspaceId(), itemId, clock.instant())));
+                .flatMap(item -> goals.markItemDeleted(access.workspaceId(), itemId, clock.instant())
+                        .then(Mono.defer(() -> changes.deleted(access, "goal_item", itemId, item)))));
     }
 
     private Mono<SavingsGoal> viewing(WorkspaceAccess access, UUID goalId) {

@@ -23,6 +23,9 @@ public interface ContributionRepository {
 
     Mono<Contribution> findByTransaction(WorkspaceId workspaceId, UUID transactionId);
 
+    /** ¿Algún aporte, también borrado, se registró con ese movimiento? */
+    Mono<Boolean> existsForTransaction(WorkspaceId workspaceId, UUID transactionId);
+
     /** Aportes menos retiros desde esa fecha; 0 si no hay. */
     Mono<BigDecimal> sumSince(WorkspaceId workspaceId, UUID goalId, LocalDate from);
 

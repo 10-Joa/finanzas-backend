@@ -110,7 +110,7 @@ class LedgerFacadeService implements LedgerFacade {
         });
     }
 
-    private static TransactionCommand toCommand(NewTransaction t) {
+    static TransactionCommand toCommand(NewTransaction t) {
         return new TransactionCommand(t.type(), t.date(), t.amount(), t.accountId(), t.status(), t.toAccountId(),
                 t.toAmount(), t.exchangeRate(), t.categoryId(), t.note(), t.projectId(), t.projectItemId());
     }
