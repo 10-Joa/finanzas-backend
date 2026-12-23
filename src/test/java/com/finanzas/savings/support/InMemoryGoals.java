@@ -8,8 +8,11 @@ import com.finanzas.savings.domain.GoalPlace;
 import com.finanzas.savings.domain.GoalStatus;
 import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.shared.domain.WorkspaceId;
+import com.finanzas.savings.application.port.out.CoverAssetRepository;
+import com.finanzas.savings.domain.CoverAsset;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,12 +21,14 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /** Metas y aportes en memoria; las sumas se calculan al leer, como en la base de datos. */
-public class InMemoryGoals implements GoalRepository, ContributionRepository {
+public class InMemoryGoals implements GoalRepository, ContributionRepository, CoverAssetRepository {
 
     private final Map<UUID, SavingsGoal> goals = new LinkedHashMap<>();
     private final Map<UUID, GoalPlace> places = new LinkedHashMap<>();
     private final Map<UUID, GoalItem> items = new LinkedHashMap<>();
     private final Map<UUID, Contribution> contributions = new LinkedHashMap<>();
+    private final Map<UUID, CoverAsset> covers = new LinkedHashMap<>();
+    private final Map<UUID, UUID> coverOf = new LinkedHashMap<>();
     private final Map<UUID, Contribution> deleted = new LinkedHashMap<>();
 
     @Override
@@ -47,7 +52,7 @@ public class InMemoryGoals implements GoalRepository, ContributionRepository {
         BigDecimal saved = contributions.values().stream().filter(c -> c.goalId().equals(g.id())).map(Contribution::amount).reduce(new BigDecimal("0.00"), BigDecimal::add);
         return new SavingsGoal(g.id(), g.workspaceId(), g.name(), g.status(), g.manualTarget(), g.currency(), g.targetDate(),
                 g.datePrecision(), g.plannedMonthly(), g.expectedReturnRate(), g.linkedAccountId(), g.priority(), g.profile(),
-                g.achievedAt(), total, saved);
+                g.achievedAt(), total, saved, coverOf.get(g.id()));
     }
 
     @Override
@@ -144,6 +149,31 @@ public class InMemoryGoals implements GoalRepository, ContributionRepository {
     @Override
     public Mono<Void> markDeletedByGoal(WorkspaceId workspaceId, UUID goalId, Instant at) {
         return findByGoal(workspaceId, goalId).doOnNext(this::delete).then();
+    }
+
+    @Override
+    public Mono<Void> markContributionDeleted(WorkspaceId workspaceId, UUID id, Instant at) {
+        return Mono.fromRunnable(() -> delete(contributions.get(id)));
+    }
+
+    @Override
+    public Mono<BigDecimal> sumSince(WorkspaceId workspaceId, UUID goalId, LocalDate from) {
+        return findByGoal(workspaceId, goalId).filter(c -> !c.date().isBefore(from)).map(Contribution::amount)
+                .reduce(new BigDecimal("0.00"), BigDecimal::add);
+    }
+
+    @Override
+    public Mono<CoverAsset> findCover(WorkspaceId workspaceId, UUID goalId) {
+        return Mono.fromSupplier(() -> covers.get(coverOf.get(goalId)));
+    }
+
+    @Override
+    public Mono<Void> replace(SavingsGoal goal, CoverAsset cover) {
+        return Mono.fromRunnable(() -> {
+            covers.put(cover.id(), cover);
+            coverOf.put(goal.id(), cover.id());
+            covers.remove(goal.coverAssetId());
+        });
     }
 
     private void delete(Contribution c) {

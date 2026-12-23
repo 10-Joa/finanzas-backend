@@ -3,6 +3,7 @@ package com.finanzas.savings.adapter.out.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.finanzas.savings.domain.Contribution;
+import com.finanzas.savings.domain.CoverAsset;
 import com.finanzas.savings.domain.DatePrecision;
 import com.finanzas.savings.domain.GoalDraft;
 import com.finanzas.savings.domain.GoalItem;
@@ -17,8 +18,10 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.Currency;
 import java.util.List;
+import java.util.Random;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -122,6 +125,53 @@ class R2dbcSavingsRepositoriesTest {
         assertThat(read.saved()).isEqualByComparingTo("379.50");
         contributions.markDeletedByGoal(ws, trip.id(), Instant.now()).block();
         assertThat(goals.findById(ws, trip.id()).block().saved()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void suma_desde_una_fecha_y_borra_un_aporte() {
+        SavingsGoal trip = goal("Viaje", null, null);
+        Contribution first = contribution(trip, "100", DAY, null);
+        contribution(trip, "40", DAY.minusDays(1), null);
+        contribution(trip, "-10", DAY.plusDays(1), null);
+        contribution(goal("Otra", null, null), "999", DAY, null);
+        assertThat(contributions.sumSince(ws, trip.id(), DAY).block()).isEqualByComparingTo("90");
+        assertThat(contributions.sumSince(other, trip.id(), DAY).block()).isEqualByComparingTo("0");
+        contributions.markContributionDeleted(other, first.id(), Instant.now()).block();
+        assertThat(contributions.sumSince(ws, trip.id(), DAY).block()).isEqualByComparingTo("90");
+        contributions.markContributionDeleted(ws, first.id(), Instant.now()).block();
+        assertThat(contributions.sumSince(ws, trip.id(), DAY).block()).isEqualByComparingTo("-10");
+        assertThat(goals.findById(ws, trip.id()).block().saved()).isEqualByComparingTo("30");
+    }
+
+    private long rows(String table) {
+        return db.sql("SELECT count(*) AS n FROM " + table + " WHERE workspace_id = '" + ws.value() + "'")
+                .map(row -> row.get("n", Long.class)).one().block();
+    }
+
+    @Test
+    void guarda_y_reemplaza_la_foto() {
+        R2dbcCoverAssetRepository covers = new R2dbcCoverAssetRepository(db);
+        SavingsGoal trip = goal("Viaje", null, null);
+        assertThat(covers.findCover(ws, trip.id()).block()).isNull();
+        byte[] big = new byte[CoverAsset.MAX_BYTES];
+        new Random(1).nextBytes(big);
+        CoverAsset first = new CoverAsset(UUID.randomUUID(), "image/png", big);
+        covers.replace(trip, first).block();
+        CoverAsset read = covers.findCover(ws, trip.id()).block();
+        assertThat(read.id()).isEqualTo(first.id());
+        assertThat(read.mime()).isEqualTo("image/png");
+        assertThat(Arrays.equals(read.content(), big)).isTrue();
+
+        SavingsGoal withPhoto = goals.findById(ws, trip.id()).block();
+        assertThat(withPhoto.coverAssetId()).isEqualTo(first.id());
+        CoverAsset second = new CoverAsset(UUID.randomUUID(), "image/jpeg", new byte[] {0, -1, 7});
+        covers.replace(withPhoto, second).block();
+        assertThat(covers.findCover(ws, trip.id()).block().content()).containsExactly(0, -1, 7);
+        assertThat(covers.findCover(other, trip.id()).block()).isNull();
+        assertThat(rows("assets")).isEqualTo(1);
+        assertThat(rows("asset_contents")).isEqualTo(1);
+        goals.update(goals.findById(ws, trip.id()).block()).block();
+        assertThat(covers.findCover(ws, trip.id()).block().id()).isEqualTo(second.id());
     }
 
     @Test
