@@ -5,7 +5,6 @@ import com.finanzas.shared.domain.ChangeSet;
 import com.finanzas.shared.domain.EntityChangedEvent;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
-import com.finanzas.shared.web.RequestIdContext;
 import java.time.Clock;
 import java.util.Map;
 import java.util.UUID;

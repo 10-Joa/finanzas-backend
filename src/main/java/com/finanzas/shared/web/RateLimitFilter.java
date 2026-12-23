@@ -17,7 +17,6 @@ import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import reactor.util.retry.Retry;
 
 /**
  * Límite de peticiones por dirección IP en las rutas que se pueden usar para adivinar contraseñas o enlaces, crear cuentas
@@ -41,7 +40,7 @@ class RateLimitFilter implements WebFilter {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
-        String path = exchange.getRequest().getPath().value();
+        String path = RequestPaths.decoded(exchange);
         if (!HttpMethod.POST.equals(exchange.getRequest().getMethod()) || !LIMITED.contains(path)) {
             return chain.filter(exchange);
         }

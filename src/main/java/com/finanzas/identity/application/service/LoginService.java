@@ -46,7 +46,7 @@ class LoginService implements LoginUseCase {
             }
             EmailAddress email = parseEmail(command.email());
             String key = email.value();
-            Optional<Duration> locked = attempts.lockedFor(key);
+            Optional<Duration> locked = attempts.tryAcquire(key);
             if (locked.isPresent()) {
                 log.warn("Inicio de sesión bloqueado correo={}", Masks.email(key));
                 throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
@@ -59,7 +59,6 @@ class LoginService implements LoginUseCase {
                         String hash = found.map(User::passwordHash).orElse(DUMMY_HASH);
                         return hasher.matches(command.password(), hash).flatMap(matches -> {
                             if (found.isEmpty() || !matches) {
-                                attempts.recordFailure(key);
                                 log.warn("Credenciales inválidas correo={}", Masks.email(key));
                                 return Mono.<AuthSession>error(invalidCredentials());
                             }

@@ -8,7 +8,7 @@ import com.finanzas.identity.application.port.out.RefreshTokenRepository;
 import com.finanzas.identity.application.port.out.TokenIssuer;
 import com.finanzas.identity.domain.RefreshToken;
 import com.finanzas.identity.domain.User;
-import com.finanzas.shared.web.ClientDevice;
+import com.finanzas.shared.application.ClientDevice;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;

@@ -13,12 +13,18 @@ import java.util.Objects;
  */
 public record Money(BigDecimal amount, Currency currency) {
 
+    /** Redondear un número con un exponente enorme (1E100000000) construye uno de cien millones de cifras. */
+    private static final int MAX_SCALE = 1000;
+
     public Money {
         Objects.requireNonNull(amount, "amount");
         Objects.requireNonNull(currency, "currency");
         int digits = currency.getDefaultFractionDigits();
         if (digits < 0) {
             throw new IllegalArgumentException("Moneda sin decimales definidos: " + currency);
+        }
+        if (Math.abs((long) amount.scale()) > MAX_SCALE) {
+            throw new ValidationException("amount", "El monto no es válido");
         }
         amount = amount.setScale(digits, RoundingMode.HALF_UP);
     }

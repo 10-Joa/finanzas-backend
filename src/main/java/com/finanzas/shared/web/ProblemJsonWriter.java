@@ -1,5 +1,6 @@
 package com.finanzas.shared.web;
 
+import com.finanzas.shared.application.RequestIdContext;
 import java.nio.charset.StandardCharsets;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
