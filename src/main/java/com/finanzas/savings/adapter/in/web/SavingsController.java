@@ -160,6 +160,13 @@ class SavingsController {
                 b.toAccountId(), b.exchangeRate()), idempotencyKey).map(ContributionResponse::of);
     }
 
+    @DeleteMapping("/goals/{goalId}/contributions/{contributionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    Mono<Void> deleteContribution(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID goalId,
+                                  @PathVariable UUID contributionId) {
+        return contributions.delete(access, goalId, contributionId);
+    }
+
     private static GoalCommand toCommand(GoalRequest b) {
         return new GoalCommand(b.name(), b.status(), b.targetAmount(), b.currency(), b.targetDate(), b.datePrecision(),
                 b.plannedMonthly(), b.expectedReturnRate(), b.linkedAccountId(), b.priority());
