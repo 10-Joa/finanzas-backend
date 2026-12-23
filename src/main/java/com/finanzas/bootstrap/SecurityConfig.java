@@ -2,6 +2,10 @@ package com.finanzas.bootstrap;
 
 import com.finanzas.identity.application.IdentityProperties;
 import com.finanzas.shared.web.ProblemJsonWriter;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -14,6 +18,10 @@ import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authorization.ServerAccessDeniedHandler;
 import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
+import org.springframework.security.web.server.header.ReferrerPolicyServerHttpHeadersWriter.ReferrerPolicy;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.reactive.CorsConfigurationSource;
+import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 
 /**
  * Seguridad GLOBAL: todo exige un JWT válido salvo las rutas públicas listadas aquí.
@@ -30,17 +38,45 @@ class SecurityConfig {
         "/api/v1/invitations/preview", "/api/v1/invitations/decline"
     };
     private static final String[] PUBLIC_GET = {
-        "/actuator/health", "/actuator/health/**", "/actuator/info",
+        "/actuator/health", "/actuator/health/**",
         "/swagger-ui.html", "/swagger-ui/**", "/openapi.yaml", "/v3/api-docs/**", "/webjars/**"
     };
 
+    private static final Duration HSTS_MAX_AGE = Duration.ofDays(365);
+
+    /**
+     * Solo la web propia ({@code FRONTEND_URL}) puede llamar al API desde un navegador. Sin cookies: la sesión viaja en
+     * {@code Authorization}, así que no hacen falta credenciales. Las cabeceras expuestas son las que el frontend lee.
+     */
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
+    CorsConfigurationSource corsConfigurationSource(IdentityProperties properties) {
+        CorsConfiguration cors = new CorsConfiguration();
+        cors.setAllowedOrigins(List.of(properties.frontendUrl().replaceAll("/+$", "")));
+        cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE"));
+        cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Workspace-Id", "X-Request-Id", "Idempotency-Key", "If-None-Match"));
+        cors.setExposedHeaders(List.of("X-Request-Id", "Content-Disposition", "ETag", "Retry-After"));
+        cors.setMaxAge(Duration.ofHours(1));
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", cors);
+        return source;
+    }
+
+    @Bean
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, @Value("${management.server.port:}") String managementPort) {
+        // Las métricas solo se abren si van por un puerto interno (producción); en el puerto del API esa ruta no existe.
+        List<String> publicGet = new ArrayList<>(List.of(PUBLIC_GET));
+        if (!managementPort.isBlank()) {
+            publicGet.add("/actuator/prometheus");
+        }
         ServerAuthenticationEntryPoint unauthorized = (exchange, e) -> ProblemJsonWriter.write(exchange,
                 HttpStatus.UNAUTHORIZED, "No autenticado", "El token falta, venció o no es válido", "AUTH_TOKEN_INVALID");
         ServerAccessDeniedHandler forbidden = (exchange, e) -> ProblemJsonWriter.write(exchange,
                 HttpStatus.FORBIDDEN, "Sin permiso", "No tienes permiso para esta acción", "ROLE_INSUFFICIENT");
         return http
+                .cors(Customizer.withDefaults())
+                // Spring ya envía nosniff, X-Frame-Options: DENY y no-store. HSTS solo sale por HTTPS.
+                .headers(h -> h.referrerPolicy(r -> r.policy(ReferrerPolicy.NO_REFERRER))
+                        .hsts(hsts -> hsts.maxAge(HSTS_MAX_AGE).includeSubdomains(false)))
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
@@ -51,7 +87,7 @@ class SecurityConfig {
                 .authorizeExchange(ex -> ex
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
-                        .pathMatchers(HttpMethod.GET, PUBLIC_GET).permitAll()
+                        .pathMatchers(HttpMethod.GET, publicGet.toArray(String[]::new)).permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(unauthorized)
