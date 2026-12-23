@@ -61,6 +61,13 @@ class DetectingImportParserTest {
     }
 
     @Test
+    void un_csv_casi_solo_de_separadores_se_rechaza_sin_leerlo() {
+        rejected("FILE_TOO_LARGE", ",".repeat(SourceTable.MAX_BYTES).getBytes(StandardCharsets.UTF_8));
+        rejected("FILE_TOO_LARGE", ("a;b\n" + ";".repeat(CsvReader.MAX_CELLS)).getBytes(StandardCharsets.UTF_8));
+        assertThat(csv("fecha,monto\n" + "2026-12-07,5\n".repeat(SourceTable.MAX_ROWS)).rows()).hasSize(SourceTable.MAX_ROWS);
+    }
+
+    @Test
     void una_celda_repetida_o_enorme_no_multiplica_la_memoria() {
         byte[] file = zip("xl/worksheets/sheet1.xml", sheet("<row><c t=\"s\">" + "<v>0</v>".repeat(5000) + "</c><c t=\"inlineStr\"><is>"
                         + ("<t>" + "y".repeat(700) + "</t>").repeat(50) + "</is></c><c><v>" + "9".repeat(3_000_000) + "</v></c></row>"),

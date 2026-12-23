@@ -13,9 +13,17 @@ class EmailTemplatesTest {
 
     @Test
     void el_enlace_va_en_el_texto_en_el_boton_y_escrito() {
-        EmailMessage mail = EmailTemplates.passwordReset("ana@correo.com", "Ana", LINK, Duration.ofMinutes(15));
-        assertThat(mail.text()).contains("Hola Ana:", "Vale 15 minutos", LINK + "\n");
+        EmailMessage mail = EmailTemplates.passwordReset("ana@correo.com", LINK, Duration.ofMinutes(15));
+        assertThat(mail.text()).contains("Hola:", "Vale 15 minutos", LINK + "\n");
         assertThat(mail.html()).contains("href=\"" + LINK + "\"", ">" + LINK + "</span>");
+    }
+
+    @Test
+    void dice_cuanto_vale_en_minutos_o_en_horas() {
+        assertThat(EmailTemplates.verification("a@b.pe", LINK, Duration.ofMinutes(30)).text()).contains("Vale 30 minutos.");
+        assertThat(EmailTemplates.verification("a@b.pe", LINK, Duration.ofMinutes(90)).text()).contains("Vale 90 minutos.");
+        assertThat(EmailTemplates.verification("a@b.pe", LINK, Duration.ofHours(1)).text()).contains("Vale 1 hora.");
+        assertThat(EmailTemplates.verification("a@b.pe", LINK, Duration.ofHours(24)).text()).contains("Vale 24 horas.");
     }
 
     @Test

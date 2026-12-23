@@ -16,6 +16,7 @@ import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
 import com.finanzas.shared.domain.UnauthorizedException;
+import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Duration;
 import java.time.Instant;
@@ -92,6 +93,22 @@ class RefreshSessionServiceTest {
                 .isEqualTo("AUTH_REFRESH_INVALID");
         assertThat(late.count()).isZero();
         assertThat(refreshTokens.activeCount(first.user().id())).isEqualTo(1L);
+    }
+
+    /** El cambio de contraseña ganó el turno: cierra todas las sesiones justo antes de que la renovación reserve a la persona. */
+    @Test
+    void una_renovacion_que_espero_a_un_cambio_de_contrasena_no_abre_sesion() {
+        AuthSession first = openSession();
+        InMemoryUserRepository waiting = new InMemoryUserRepository() {
+            @Override
+            public Mono<User> findByIdForUpdate(UserId id) {
+                return refreshTokens.revokeAllForUser(id, clock.instant()).then(super.findByIdForUpdate(id));
+            }
+        };
+        waiting.save(users.all().getFirst()).block();
+        RefreshSessionService late = new RefreshSessionService(refreshTokens, waiting, opaque, sessions, new PassThroughTransactionRunner(), clock);
+        Expect.thrown(UnauthorizedException.class, () -> late.refresh(first.refreshToken()).block());
+        assertThat(refreshTokens.activeCount(first.user().id())).isZero();
     }
 
     @Test

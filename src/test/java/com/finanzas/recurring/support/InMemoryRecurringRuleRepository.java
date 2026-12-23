@@ -46,6 +46,11 @@ public class InMemoryRecurringRuleRepository implements RecurringRuleRepository 
     }
 
     @Override
+    public Mono<RecurringRule> findByIdForUpdate(WorkspaceId workspaceId, UUID id) {
+        return findById(workspaceId, id);
+    }
+
+    @Override
     public Flux<RecurringRule> findAll(WorkspaceId workspaceId) {
         return Flux.fromIterable(rules.values()).filter(r -> r.workspaceId().equals(workspaceId));
     }

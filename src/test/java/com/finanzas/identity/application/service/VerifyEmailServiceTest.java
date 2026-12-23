@@ -22,7 +22,8 @@ class VerifyEmailServiceTest {
 
     private final Scenario s = new Scenario();
     private final InMemoryEmailVerificationTokenRepository links = new InMemoryEmailVerificationTokenRepository();
-    private final EmailVerificationSender sender = new EmailVerificationSender(links, s.tokens, s.emails, TestProperties.defaults(), s.clock);
+    private final EmailVerificationSender sender = new EmailVerificationSender(links, s.tokens, s.emails, TestProperties.defaults(), s.clock,
+            new EmailQuota(TestProperties.defaults(), s.clock));
     private final VerifyEmailService service = new VerifyEmailService(s.users, links, s.tokens, sender, s.tx, s.clock);
     private final User eva = unverified("eva@correo.com");
 
@@ -89,7 +90,8 @@ class VerifyEmailServiceTest {
 
     @Test
     void si_el_correo_no_sale_lo_dice() {
-        EmailVerificationSender broken = new EmailVerificationSender(links, s.tokens, m -> Mono.error(new IllegalStateException("x")), TestProperties.defaults(), s.clock);
+        EmailVerificationSender broken = new EmailVerificationSender(links, s.tokens, m -> Mono.error(new IllegalStateException("x")), TestProperties.defaults(), s.clock,
+                new EmailQuota(TestProperties.defaults(), s.clock));
         assertThat(new VerifyEmailService(s.users, links, s.tokens, broken, s.tx, s.clock).resend(eva.id()).block()).isFalse();
     }
 

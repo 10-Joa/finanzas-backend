@@ -2,6 +2,7 @@ package com.finanzas.identity.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.identity.adapter.out.security.InMemoryLoginAttemptTracker;
 import com.finanzas.identity.application.port.out.SendEmailPort.EmailMessage;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
@@ -35,8 +36,9 @@ class PasswordRecoveryServiceTest {
     private final FakePasswordHasher hasher = new FakePasswordHasher();
     private final SessionIssuer sessions = new SessionIssuer(new FakeTokenIssuer(), opaque, refreshTokens, TestProperties.defaults(), clock);
     private final ForgotPasswordService forgot = new ForgotPasswordService(users, resetTokens, opaque, email, TestProperties.defaults(), clock);
+    private final InMemoryLoginAttemptTracker attempts = new InMemoryLoginAttemptTracker(TestProperties.defaults(), clock);
     private final ResetPasswordService reset = new ResetPasswordService(resetTokens, users, refreshTokens, hasher, opaque,
-            new PassThroughTransactionRunner(), clock);
+            new PassThroughTransactionRunner(), clock, attempts);
     private final ChangePasswordService change = new ChangePasswordService(resetTokens, users, refreshTokens, hasher, new PassThroughTransactionRunner(), clock);
 
     private User existingUser() {
@@ -64,7 +66,8 @@ class PasswordRecoveryServiceTest {
         assertThat(email.sent()).hasSize(1);
         EmailMessage message = email.sent().get(0);
         assertThat(message.to()).isEqualTo("ana@correo.com");
-        assertThat(message.text()).contains("http://localhost:4200/reset-password#token=");
+        assertThat(message.text()).contains("http://localhost:4200/reset-password#token=").doesNotContain("Ana Torres");
+        assertThat(message.html()).doesNotContain("Ana Torres");
         assertThat(resetTokens.count()).isEqualTo(1);
     }
 
@@ -120,6 +123,18 @@ class PasswordRecoveryServiceTest {
         assertThat(refreshTokens.activeCount(user.id())).isEqualTo(0L);
         NotFoundException reused = Expect.thrown(NotFoundException.class, () -> reset.reset(token, "OtraClave2026").block());
         assertThat(reused.code()).isEqualTo("TOKEN_INVALID_OR_EXPIRED");
+    }
+
+    @Test
+    void restablecerla_quita_el_bloqueo_del_inicio_de_sesion() {
+        existingUser();
+        for (int i = 0; i < 4; i++) {
+            attempts.tryAcquire("ana@correo.com");
+        }
+        assertThat(attempts.tryAcquire("ana@correo.com")).isPresent();
+        forgot.requestReset("ana@correo.com").block();
+        reset.reset(tokenFromEmail(), "NuevaClave2026").block();
+        assertThat(attempts.tryAcquire("ana@correo.com")).isEmpty();
     }
 
     @Test

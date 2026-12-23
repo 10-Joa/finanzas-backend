@@ -23,7 +23,7 @@ for _ in $(seq 60); do docker exec "$NAME" pg_isready -q -h 127.0.0.1 -U finanza
 # El job de recurrentes corre cada 2 s para no esperar un minuto en la colección del paso 6
 # LOCAL_ENV_FILE: no lee tu .env, así que nunca envía correos de verdad
 LOCAL_ENV_FILE=ninguno EMAIL_VERIFICATION=$EMAIL_VERIFICATION MAIL_HOST=localhost DB_PORT=$PG_PORT SERVER_PORT=$API_PORT MAIL_ENABLED=true MAIL_PORT=$SMTP_PORT RECURRING_JOB_INTERVAL=${RECURRING_JOB_INTERVAL:-2s} \
-  RATE_LIMIT_MAX_REQUESTS=${RATE_LIMIT_MAX_REQUESTS:-1000} \
+  RATE_LIMIT_MAX_REQUESTS=${RATE_LIMIT_MAX_REQUESTS:-1000} RATE_LIMIT_MAX_REGISTRATIONS=1000 DAILY_EMAILS=1000 \
   JWT_PRIVATE_KEY_LOCATION="$TMP/private.pem" JWT_PUBLIC_KEY_LOCATION="$TMP/public.pem" \
   java -jar build/libs/finanzas-api-*.jar > "$TMP/api.log" 2>&1 &
 API_PID=$!

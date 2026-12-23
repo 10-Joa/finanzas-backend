@@ -65,8 +65,8 @@ public class InMemoryInstallmentPlanRepository implements InstallmentPlanReposit
     }
 
     @Override
-    public Mono<Boolean> existsActiveWithPurchase(WorkspaceId workspaceId, UUID transactionId) {
-        return findAll(workspaceId).any(p -> transactionId.equals(p.purchaseTransactionId()) && p.status() == PlanStatus.ACTIVE);
+    public Mono<Boolean> existsWithPurchase(WorkspaceId workspaceId, UUID transactionId) {
+        return findAll(workspaceId).any(p -> transactionId.equals(p.purchaseTransactionId()));
     }
 
     @Override

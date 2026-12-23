@@ -133,6 +133,9 @@ rate = {"name": "03 · Plan con interés hasta terminarlo", "item": [
     pay("9", "Se pagó 610", "approxPlanId", 1, 610, status(200)),
     req("10. El interés sale de la resta: 610 − 566.67 = 43.33", "GET", "transactions?accountId={{bankId}}&limit=200", "owner", status(200)
         + check("566.67 a la tarjeta y 43.33 de intereses", "b.items.filter(t => t.note.includes('Refrigeradora')).map(t => t.amount).sort((x, y) => x - y).join() === '43.33,566.67'")),
+    req("11. La compra del televisor, con el plan terminado", "GET", "transactions?accountId={{masterId}}&limit=200", "owner", status(200)
+        + "\n" + setvar("ratePurchaseId", "pm.response.json().items.find(t => t.type === 'EXPENSE').id")),
+    req("12. Tampoco se puede borrar (409)", "DELETE", "transactions/{{ratePurchaseId}}", "owner", problem(409, "TRANSACTION_IN_USE")),
 ]}
 
 usage = {"name": "04 · Tarjeta en uso y otra moneda", "item": [
@@ -194,7 +197,7 @@ GUARD = r'''
 })();
 '''
 names = ["runId", "ownerEmail", "ownerToken", "viewerEmail", "viewerToken", "wsId", "viewerPersonalWsId", "inviteToken", "shopId", "interestId",
-         "bankId", "visaId", "masterId", "usdCardId", "planId", "purchaseId", "freshPurchaseId", "paymentId", "ratePlanId", "fee1", "fee2", "fee3", "approxPlanId", "usdPlanId", "usdPaymentId", "freshPlanId"]
+         "bankId", "visaId", "masterId", "usdCardId", "planId", "purchaseId", "freshPurchaseId", "paymentId", "ratePlanId", "ratePurchaseId", "fee1", "fee2", "fee3", "approxPlanId", "usdPlanId", "usdPaymentId", "freshPlanId"]
 coll = {
   "info": {"name": "Finanzas API · Paso 7: Compras en cuotas",
            "description": "Crea planes con y sin interés, paga cuotas, deshace un pago y comprueba los saldos al céntimo. Ejecútala EN ORDEN, con el Collection Runner o enviando las peticiones una a una.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo.",
