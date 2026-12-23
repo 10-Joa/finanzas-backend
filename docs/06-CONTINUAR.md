@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: pasos 11 a 13 hechos; backend completo salvo el correo real.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 15 (correcciones de la revisión) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -23,6 +23,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 12 | Historial de cambios | Hecho (G23, ADR 0019) |
 | 13 | Cierre: sesiones, límites, Flyway, producción | Hecho (G24, ADR 0020) |
 | 14 | Envío real de correos | Hecho (G25, ADR 0021) |
+| 15 | Correcciones de la revisión de seguridad | Hecho (G26, ADR 0022) |
 | F0 en adelante | Frontend (`05-PLAN.md`, sección 6) | **Siguiente** |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
@@ -91,7 +92,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 ## 6. Deuda conocida y decisiones abiertas
 
-1. **Base de datos:** los cambios van en una migración nueva (`V11__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
+1. **Base de datos:** los cambios van en una migración nueva (`V12__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
 2. **Reactivar cuentas/categorías archivadas**: `AccountInput`/`CategoryInput` no llevan `archived`. Si se necesita, campo opcional (cambio aditivo del contrato).
 3. **`GET /me/invitations` es informativo** (no trae token ni id); la invitación se acepta solo con el enlace. Ver ADR 0008.
 4. **Tipo de cambio escrito en un movimiento no se guarda** como tipo de cambio del día; la sugerencia «último usado» sale de `POST /exchange-rates`. Decisión abierta (cambio pequeño y aditivo).
@@ -101,13 +102,24 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 8. **`amount_base` no guarda su moneda base**: cambiar la moneda base de un espacio no recalcula lo guardado.
 9. **Retiro de efectivo desde una tarjeta** (transferencia de la tarjeta a otra cuenta): los reportes no lo cuentan como ingreso (ADR 0011; caso explicado en `05-PLAN.md`, paso 5).
 10. **Una regla recurrente que falla de forma permanente** (por ejemplo, cuenta en dólares sin tipo de cambio) solo se ve en el log; el contrato no tiene un campo para mostrarlo. Decisión abierta (cambio aditivo).
+11. **La compra de un plan de cuotas activo no se borra** (409 `TRANSACTION_IN_USE`): primero se borra el plan. Editarla no cambia el plan, igual que con los pagos (ADR 0013).
+12. **El correo no se verifica al registrarse** (SEC-10): quien se registra con el de otra persona ve quién la invitó. Verificarlo añade un paso y una pantalla. Decisión abierta; conviene resolverla antes de abrir el registro al público.
+13. **El registro responde `AUTH_EMAIL_TAKEN`**, que revela si un correo tiene cuenta. Es cómodo y habitual; se resuelve junto con lo anterior.
+14. **Listas sin paginar** (tipos de cambio, planes de cuotas, proyectos; ARQ-04): paginarlas cambia el contrato. Con el uso de una familia no hace falta.
+15. **Al publicar hay que crear el despliegue y el perfil `prod`** (hubo una primera versión y se retiró). Requisitos, con los hallazgos de `revision-backend-2026-12-23.md`:
+    - Solo el proxy (HTTPS) publica puertos. Debe borrar la cabecera `Forwarded` que envíe el cliente (SEC-06, **alta**).
+    - `server.forward-headers-strategy: native`, secretos sin valor por defecto, claves JWT sin autogenerar, Swagger apagado (`/openapi.yaml` puede seguir público: SEC-17, aceptado), logs JSON y actuator en un puerto interno.
+    - Un usuario de PostgreSQL para Flyway y otro con menos permisos para el API (SEC-16).
+    - No arrancar si el correo está activo y faltan `MAIL_HOST` o `MAIL_FROM` (ARQ-05).
+    - Imágenes con versión fija, también en el `Dockerfile` (ARQ-06), y prueba de carga con la memoria del servidor (ARQ-02).
+    - Copias programadas y restauración que vuelva a iniciar el API si falla (ARQ-07). Añadir la carpeta de despliegue a `.dockerignore`, y sus secretos y copias a `.gitignore`.
 
 ## 7. Cómo continuar (frontend)
 
 1. El backend está completo. Lo siguiente es el frontend: `05-PLAN.md`, sección 6.
 2. Las pantallas `/reset-password` e `/invitations` leen el token del fragmento (`#token=…`): son las que abren los correos.
 3. Al invitar, si `emailSent` es `false`, mostrar el enlace para compartirlo.
-4. Publicación: La carpeta `deploy/` y `application-prod.yaml` aún no están en el repositorio: se revisan y se suben al preparar la publicación.
+4. Publicación: requisitos en la sección 6, punto 15.
 
 ## 8. Herramientas del repo (`postman/`)
 
@@ -133,6 +145,7 @@ for p, ops in d['paths'].items():
 
 ## 9. Errores que ya se cometieron (para no repetirlos)
 
+- **Secretos:** antes de entregar, revisar el **contenido** de los archivos y no solo sus nombres. Una clave real llegó a `.env.example` y se publicó.
 - Dos interfaces con un método de igual firma no se pueden implementar en una clase (renombrar: `hasTransactionsInCategory`).
 - `Mono.then(otraConsulta)` arma la segunda consulta **al ensamblar**: si depende de lo anterior, envolver en `Mono.defer`.
 - `DatabaseClient.bind(nombre, null)` falla: usar `bindNull`. Reutilizar un parámetro nombrado dos veces es frágil: no hacerlo.

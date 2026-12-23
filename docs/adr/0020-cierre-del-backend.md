@@ -11,3 +11,4 @@
 - Consecuencias:
   - Quien comparte una conexión comparte el límite de 30 peticiones cada 10 minutos por ruta.
   - Salud y métricas van en el puerto 8081, sin autenticación: no debe publicarse.
+- Nota (paso 15): los archivos de despliegue y el perfil `prod` se retiraron del proyecto; se rehacen al publicar con estos mismos criterios.

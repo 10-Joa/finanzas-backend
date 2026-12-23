@@ -113,6 +113,8 @@ info:
 
     | `ACCOUNT_IN_USE` | 409 | La cuenta se usa en recurrentes, cuotas o metas activos. |
 
+    | `TRANSACTION_IN_USE` | 409 | El movimiento es la compra de un plan de cuotas activo. |
+
     | `IDEMPOTENCY_KEY_REUSED` | 409 | La `Idempotency-Key` ya se usó con un cuerpo distinto. |
 
     | `RATE_ALREADY_EXISTS` | 409 | Ya hay un tipo de cambio manual para ese par y día. |
@@ -324,6 +326,9 @@ info:
   - code: ACCOUNT_IN_USE
     status: 409
     when: La cuenta se usa en recurrentes, cuotas o metas activos.
+  - code: TRANSACTION_IN_USE
+    status: 409
+    when: El movimiento es la compra de un plan de cuotas activo.
   - code: IDEMPOTENCY_KEY_REUSED
     status: 409
     when: La `Idempotency-Key` ya se usó con un cuerpo distinto.
@@ -942,6 +947,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       parameters:
       - $ref: '#/components/parameters/RequestId'
       description: 'Cambia la contraseña del usuario autenticado, pidiendo la actual.
@@ -960,6 +967,8 @@ paths:
         - Anula todas las sesiones del usuario (sus refresh tokens y los access tokens ligados a ellos): debe volver
         a iniciar sesión
 
+        - Los enlaces de recuperación pendientes dejan de servir
+
 
         **Errores de negocio:**
 
@@ -969,6 +978,8 @@ paths:
         |---|---|---|
 
         | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña actual no coincide |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 10 intentos en 15 minutos |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
@@ -1609,6 +1620,8 @@ paths:
 
         - Los campos `link` y `emailSent` solo se devuelven aquí. Si el correo falla, la invitación se crea igual y
         `emailSent` es `false`: comparte el enlace
+
+        - Se envían hasta 20 correos al día por persona y 3 al mismo destinatario; pasado ese límite `emailSent` es `false`
 
 
         **Errores de negocio:**
@@ -3285,7 +3298,19 @@ paths:
 
         - Si con él se pagó una cuota, la cuota vuelve a PENDING
 
+        - La compra de un plan de cuotas activo no se puede borrar: primero se borra el plan
+
         - Su `Idempotency-Key`, si la tenía, sigue consumida: reintentar el registro devuelve el original y no crea otro
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `TRANSACTION_IN_USE` | 409 | Es la compra de un plan de cuotas activo |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -3297,6 +3322,8 @@ paths:
         1. Bórralo y verifica que el saldo vuelve a su valor anterior'
       x-screens:
       - Editar movimiento
+      x-error-codes:
+      - TRANSACTION_IN_USE
   /transactions/{transactionId}/confirm:
     post:
       tags:
@@ -4115,7 +4142,7 @@ paths:
 
         - Solo si no tiene cuotas pagadas
 
-        - El movimiento de la compra, si se registró, se conserva
+        - El movimiento de la compra, si se registró, se conserva; sin el plan ya se puede borrar aparte
 
 
         **Errores de negocio:**
@@ -7722,6 +7749,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       x-required-role: EDITOR
       description: 'Sube un archivo CSV o Excel con movimientos para importarlos. Crea un lote.
 
@@ -7761,7 +7790,9 @@ paths:
 
         | `FILE_TYPE_NOT_ALLOWED` | 422 | Tipo de archivo no permitido |
 
-        | `FILE_TOO_LARGE` | 422 | Pasa de 10 MB o de 5000 filas |
+        | `FILE_TOO_LARGE` | 422 | Pasa de 10 MB, de 5000 filas o contiene demasiado texto |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 20 archivos en 10 minutos |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
