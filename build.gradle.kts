@@ -48,6 +48,9 @@ dependencies {
 	testImplementation("org.springframework.boot:spring-boot-starter-webflux-test")
 	testImplementation("io.projectreactor:reactor-test")
 	testImplementation("com.tngtech.archunit:archunit-junit5:1.4.2")
+	// Repositorios contra PostgreSQL real (necesita Docker; sin Docker esas pruebas se omiten)
+	testImplementation("org.testcontainers:testcontainers-junit-jupiter")
+	testImplementation("org.testcontainers:testcontainers-postgresql")
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

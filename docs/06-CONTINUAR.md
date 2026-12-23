@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 4 entregado.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 5 entregado.
 
 ## 1. Qué es y en qué punto está
 
@@ -11,15 +11,16 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 0, 1, 1b | Fundación; autenticación JWT RS256 con sesiones revocables | Hecho |
 | 2 | Espacios, miembros e invitaciones; filtro `X-Workspace-Id` | Hecho (G12, ADR 0008) |
 | 3 | Cuentas, estados de tarjeta, categorías (ledger A) | Hecho (G13, ADR 0009) |
-| 4 | Movimientos, tipos de cambio, saldos (ledger B) | **Entregado; falta que lo verifiques** (G14, ADR 0010) |
-| 5 en adelante | Ver `05-PLAN.md` (5 = reportes del Resumen y la Semana) | Pendiente |
+| 4 | Movimientos, tipos de cambio, saldos (ledger B) | Hecho (G14, ADR 0010) |
+| 5 | Reportes del Resumen y la Semana (reports A) | **Entregado; falta que lo pruebes** (G15, ADR 0011) |
+| 6 en adelante | Ver `05-PLAN.md` (6 = gastos recurrentes y su job diario) | Pendiente |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si el último paso estaba «pendiente de verificar», cerrar eso (marcarlo «Hecho» en `05-PLAN.md`); (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
 
 ## 2. Cómo trabajamos (acuerdos con la persona dueña del proyecto)
 
 - **Idioma:** todo en español (código de dominio, mensajes de error, comentarios, documentación, commits).
-- **Cada paso se entrega como:** un `.zip` con los archivos nuevos y modificados **con las rutas del repo** (se copian sobre la raíz), un `PASO-N-LEEME.md` (qué trae, cómo probarlo, qué se verificó y qué no, decisiones, pendientes) y **los comandos de git**: rama `feat/paso-N-…` y 5 commits por capas (`domain+api` → `application+adapter/out` → `adapter/in+shared+bootstrap` → `src/test postman` → `openapi.yaml docs`), con `git add` explícito por rutas. La persona los sube ella misma.
+- **Cada paso se entrega como:** los cambios hechos directamente en el repositorio, **sin commit ni push**; un `PASO-N-LEEME.md` en la raíz (qué trae, cómo probarlo, qué se verificó y qué no, decisiones, pendientes), que es **solo para la persona y está en `.gitignore`**; y en él **los comandos de git**: rama `feat/paso-N-…` y commits por capas (`domain+api` → `application+adapter/out` → `adapter/in+shared+bootstrap` → `src/test postman tools` → `openapi.yaml docs`), con `git add` explícito por rutas. La persona hace los commits y los sube ella misma.
 - **Documentación de cada paso:** una sección `Gxx` en `03-BACK.md`, un ADR nuevo si hubo decisiones, estado en `05-PLAN.md` (conteo de endpoints), `00-INDICE.md`, notas en `04-FRONT.md`, y este documento.
 - **Postman por paso** (colección que se ejecuta completa en el Collection Runner, con una guarda que avisa si falta el token o venció; los tokens duran ~15 min). Se generan con los scripts de `tools/verificacion/generadores-postman/` (ver su uso en la sección 8).
 - **Criterio:** la persona delega las decisiones de diseño («criterio de un senior»). Se decide, se explica el porqué en pocas líneas y se documenta. **No se cambia el contrato (`openapi.yaml`) sin avisar**; los cambios deben ser aditivos y mencionarse en el LEEME.
@@ -28,7 +29,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 ## 3. Arquitectura y convenciones (resumen; detalle en `03-BACK.md`)
 
-- **Monolito modular hexagonal.** Paquetes `com.finanzas.<módulo>.{domain,api,application.{port.in,port.out,service},adapter.{in,out}}` y `shared.{domain,application,web}`; `bootstrap` ensambla. Módulos hoy: `identity`, `ledger`. `ArchitectureTest` (ArchUnit) impone: dominio puro (sin Spring ni Reactor), `application` no conoce adaptadores, los adaptadores de entrada solo usan puertos, y **los módulos solo se ven por su `api`** (ledger puede usar `identity.api`; los módulos nuevos de negocio no dependen entre sí salvo por `ledger.api`/`identity.api`).
+- **Monolito modular hexagonal.** Paquetes `com.finanzas.<módulo>.{domain,api,application.{port.in,port.out,service},adapter.{in,out}}` y `shared.{domain,application,web}`; `bootstrap` ensambla. Módulos hoy: `identity`, `ledger`, `reports`. `ArchitectureTest` (ArchUnit) impone: dominio puro (sin Spring ni Reactor), `application` no conoce adaptadores, los adaptadores de entrada solo usan puertos, y **los módulos solo se ven por su `api`** (ledger puede usar `identity.api`; los módulos nuevos de negocio no dependen entre sí salvo por `ledger.api`/`identity.api`).
 - **Un caso de uso = una interfaz en `port.in` + un servicio package-private `@Service`** (a veces agrupados: `Manage…UseCase`). Los servicios devuelven `Mono`/`Flux`, validan **dentro de `Mono.defer`** y usan `TransactionRunner.inTransaction(...)` para lo que escribe en varias tablas.
 - **Permisos:** los endpoints de negocio reciben `@CurrentWorkspace WorkspaceAccess access` (lo deja el filtro `WorkspaceResolverFilter` tras comprobar la membresía con `X-Workspace-Id`); cada caso de uso llama `RoleGuard.require(access, WorkspaceRole.EDITOR|VIEWER|OWNER)`. **El `workspaceId` nunca sale de un dato del cliente.** Toda sentencia SQL lleva `workspace_id`.
 - **Errores:** excepciones de dominio con código del catálogo de `02-API.md`: `ValidationException(campo, mensaje)` → 400 `VALIDATION_ERROR`; `BusinessRuleException(código, mensaje)` → 422; `ConflictException` → 409; `NotFoundException` → 404; `ForbiddenException` → 403. **No inventar códigos fuera del catálogo.** Los comandos de entrada llevan `String` para tipos/enums (así un valor inválido responde `VALIDATION_ERROR` con el campo, no un error de Jackson).
@@ -44,7 +45,9 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | Pieza | Dónde | Para qué |
 |---|---|---|
 | `WorkspaceAccess`, `WorkspaceRole`, `RoleGuard`, `@CurrentWorkspace` | `identity.api`, `shared.web` | Espacio activo y rol en cada petición |
-| `WorkspaceSettingsProvider` → `WorkspaceSettings(baseCurrency, timezone)` | `identity.api` | Moneda base y «hoy» del espacio. **Para el paso 5 hay que ampliarlo con `weekStartsOn` y `cardAccountingMode`** |
+| `WorkspaceSettingsProvider` → `WorkspaceSettings(baseCurrency, timezone, weekStartsOn, cardCriterion)` | `identity.api` | Moneda base, «hoy», inicio de semana y criterio de tarjetas del espacio |
+| `PostgresDatabase` | `src/test/.../support` | PostgreSQL real para probar repositorios R2DBC (ver `R2dbcReportQueryTest`) |
+| `ReportQueryPort`, `R2dbcReportQuery` | `reports` | El paso 10 los amplía; los fragmentos SQL del criterio de tarjetas ya están ahí |
 | `WorkspaceCreatedEvent` | `identity.api` | Reaccionar a un espacio nuevo (ledger siembra categorías) |
 | `LedgerFacade`, `NewTransaction`, `RegisteredTransaction` | `ledger.api` | **Único modo** en que proyectos, ahorro y cuotas escriben dinero |
 | `TransactionPostedEvent` | `ledger.api` | Metas de ahorro, auditoría, etc. (solo cuando un movimiento pasa a contar) |
@@ -54,15 +57,15 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | `ExchangeRateLookup`, `LedgerContext` (package-private) | `ledger.application.service` | Tipo de cambio efectivo y «hoy»/moneda base; si otro módulo los necesita, exponerlos por `ledger.api`, no copiarlos |
 | Categorías iniciales por nombre | `DefaultCategories` | «Proyectos» e «Intereses y comisiones» las usan los pasos 7 y 8: **buscarlas por nombre y, si no existen, crearlas** |
 
-## 5. Entorno de trabajo y límites (importante)
+## 5. Entorno de trabajo
 
-- La sesión de IA **no tiene acceso a Maven Central** (ni a Gradle): no se puede ejecutar `./gradlew`. Por eso existe `tools/verificacion/`: un **arnés** que compila y ejecuta las pruebas de dominio y casos de uso con un Reactor/Spring simulados (`run-tests.sh`) y valida el **SQL contra un PostgreSQL real** (`sql-check.sh`). JDK local 21 (el proyecto usa toolchain 25: no usar APIs posteriores a 21 en el código compartido con el arnés).
-- Lo que el arnés **no** puede verificar: controladores, DTOs/validación, filtros y resolvers de Spring, repositorios R2DBC (binding y mapeo de filas), `ApplicationRunner`/`@EventListener`, `ArchitectureTest`, la propagación al MDC. Esto lo cubren `./gradlew test` y el Postman **de la persona** (no de la IA). En cada LEEME se declara qué se verificó y qué no.
-- Si hay acceso a internet normal: `git clone`, `./gradlew test` y listo; el arnés solo se necesita sin Maven.
+- Se trabaja en el equipo de la persona (Windows 11), con acceso a Maven Central, JDK 25, Docker y Node: `./gradlew test`, Testcontainers y las colecciones de Postman **se ejecutan antes de entregar**.
+- **No usar la base de desarrollo** (`finanzas-postgres`, puerto 5432) para verificar: `run-postman.sh` y Testcontainers levantan contenedores temporales y los eliminan.
+- Sin acceso a Maven Central (una sesión de chat, por ejemplo) queda el **arnés** `run-tests.sh` + `sql-check.sh`, que simula Reactor y Spring. No verifica controladores, DTOs, filtros, repositorios R2DBC ni `ArchitectureTest`; en ese caso hay que decirlo en el LEEME.
 
 ## 6. Deuda conocida y decisiones abiertas
 
-1. **Tests de repositorio con Testcontainers** (el plan los pide desde el paso 3): no se añadieron porque no se pudo resolver sus dependencias y un error de coordenadas rompería `./gradlew test` de todo el proyecto. Cuando se tenga una máquina con acceso: ejecutar `./gradlew dependencies --configuration testRuntimeClasspath | grep -i testcontainers` y añadir `spring-boot-testcontainers` + `testcontainers-postgresql` (+ `junit-jupiter`) con las coordenadas que gestione el BOM, usar `@ServiceConnection` y cargar `db/finanzas-schema.sql`. Cubrirían el binding de R2DBC (lo único del SQL que `sql-check.sh` no prueba).
+1. **Tests de repositorio con Testcontainers:** la base ya está (`PostgresDatabase`, desde el paso 5) y `reports` la usa. Faltan pruebas propias para los repositorios de `identity` y `ledger`, que hoy cubre solo Postman. Cada paso nuevo debe traer las suyas.
 2. **Reactivar cuentas/categorías archivadas**: `AccountInput`/`CategoryInput` no llevan `archived`. Si se necesita, campo opcional (cambio aditivo del contrato).
 3. **`GET /me/invitations` es informativo** (no trae token ni id); la invitación se acepta solo con el enlace. Ver ADR 0008.
 4. **Tipo de cambio escrito en un movimiento no se guarda** como tipo de cambio del día; la sugerencia «último usado» sale de `POST /exchange-rates`. Decisión abierta (cambio pequeño y aditivo).
@@ -70,14 +73,16 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 6. **Auditoría de cambios** (paso 12): hoy solo existe `TransactionPostedEvent`; harán falta eventos de edición y de borrado de movimientos (y de cuentas/categorías si se quiere).
 7. **`EventMetadata`/propagación al MDC** (`RequestIdContext`, `WorkspaceResolverFilter`): escritas pero solo verificables en el entorno real (`EventMetadataTest`, `WorkspaceResolverFilterTest`).
 8. **`amount_base` no guarda su moneda base**: cambiar la moneda base de un espacio no recalcula lo guardado.
+9. **Retiro de efectivo desde una tarjeta** (transferencia de la tarjeta a otra cuenta): los reportes no lo cuentan como ingreso (ADR 0011).
+10. **La colección del paso 1 no corre sola**: necesita pegar el token de recuperación que sale en el log y su carpeta Salud usa `localhost:8080` fijo.
 
-## 7. Cómo continuar con el siguiente paso (paso 5: reportes)
+## 7. Cómo continuar con el siguiente paso (paso 6: gastos recurrentes)
 
-1. Leer `05-PLAN.md` (sección del paso) y las rutas en `openapi.yaml` (`/reports/…`, `/summary…`; usar el script de la sección 8 para listarlas con sus reglas y errores).
-2. **Antes de escribir Java, escribir el SQL de cada reporte y probarlo con datos de ejemplo en PostgreSQL** (`sql-check.sh` muestra cómo arrancar la base local con `db/finanzas-schema.sql`; ampliar `javasql.py`/`pgrun.py` para ejecutar las consultas tal como están en el código). Los reportes suman `transactions.amount_base` (o `amount` en moneda base), **excluyen transferencias** y solo cuentan `POSTED` no borrados; con `cardAccountingMode = ON_PAYMENT` las compras con tarjeta se ven en Semana pero suman al balance cuando se paga la tarjeta (leer `03-BACK.md` sobre el criterio de tarjetas).
-3. Módulo `reports`: sin dominio propio (solo lectura); nuevo módulo ⇒ añadirlo a las reglas de `ArchitectureTest` (no debe depender de otros módulos de negocio, solo de `identity.api` y lo que `ledger.api` exponga). Ampliar `WorkspaceSettings` (identity.api) con `weekStartsOn` y `cardAccountingMode`.
-4. Entregar igual que los pasos anteriores (sección 2), incluyendo Postman con números exactos en un espacio dedicado (como la carpeta 04 del paso 4).
-5. Pasos 6–13 (resumen; detalle en `05-PLAN.md`): recurrentes, cuotas, ahorro, proyectos, etc. **registran dinero solo con `LedgerFacade`** y deben implementar `AccountUsageContributor`; auditoría (12) escucha eventos con `EventMetadata`; el paso 13 es endurecimiento (límites de tasa, la carrera de invitaciones, etc.).
+1. Leer la sección del paso en `05-PLAN.md` y sus rutas en `openapi.yaml` (`/recurring-rules…`; usar el script de la sección 8 para listar reglas y errores). Mirar también las pantallas en PNG si la persona las tiene a mano: resuelven dudas que el texto no.
+2. El dinero se registra **solo con `LedgerFacade`**, con una clave de idempotencia por regla y periodo: así el job diario puede repetirse sin duplicar.
+3. `recurring` debe implementar `AccountUsageContributor` (409 `ACCOUNT_IN_USE`). «Hoy» sale de `WorkspaceSettings.timezone`: el job recorre espacios con zonas distintas.
+4. Escribir las pruebas del repositorio con `PostgresDatabase` y la colección `gen_paso6.py` a partir de `gen_paso5.py`.
+5. Entregar como dice la sección 2. Pasos 7–13: ver `05-PLAN.md`; cuotas, ahorro y proyectos también escriben con `LedgerFacade`; auditoría (12) escucha eventos con `EventMetadata`; el 13 es endurecimiento.
 
 ## 8. Herramientas del repo (`tools/verificacion/`, no forman parte del build de Gradle)
 
@@ -85,8 +90,9 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 |---|---|
 | `run-tests.sh` | `bash tools/verificacion/run-tests.sh` → compila dominio, puertos, casos de uso y pruebas con stubs y ejecuta JUnit. Requiere `openjdk-21-jdk-headless junit5 libassertj-core-java libslf4j-java` (apt). Si se añade un módulo nuevo, incluir sus carpetas (`domain`, `api`, `application`) en la lista de `find` del script |
 | `sql-check.sh` + `sqlcheck_paso4.py` | Arranca PostgreSQL local, carga `db/finanzas-schema.sql` y ejecuta las sentencias **extraídas del código Java** con binding tipado (`PREPARE/EXECUTE`). Plantilla para validar el SQL de cada paso nuevo (`javasql.py` extrae las sentencias; `pgrun.py` las ejecuta y exige que cada parámetro nombrado aparezca una vez) |
+| `run-postman.sh` | `bash tools/verificacion/run-postman.sh 5` (o `2 3 4 5`) → compila, levanta un PostgreSQL temporal y el API en otro puerto, ejecuta las colecciones con newman y limpia todo |
 | `stubs/` | Reactor (`Mono`/`Flux` perezosos y mínimos) y anotaciones de Spring. Si el código nuevo usa otro operador de Reactor, añadirlo al stub (solo para verificar lógica, la semántica real es la de Reactor) |
-| `generadores-postman/gen_paso{2,3,4}.py` | Generan las colecciones: `cd postman && python3 ../tools/verificacion/generadores-postman/gen_paso4.py`. Cada uno define las peticiones con sus pruebas, la guarda de token y las variables. Copiar el último como base del paso siguiente |
+| `generadores-postman/gen_paso{2,3,4,5}.py` | Generan las colecciones: `cd postman && python3 ../tools/verificacion/generadores-postman/gen_paso5.py`. Cada uno define las peticiones con sus pruebas, la guarda de token y las variables. Copiar el último como base del paso siguiente |
 
 **Listar las reglas del contrato de un paso** (leer antes de implementar):
 

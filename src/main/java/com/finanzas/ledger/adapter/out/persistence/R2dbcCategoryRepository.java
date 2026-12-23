@@ -63,7 +63,7 @@ class R2dbcCategoryRepository implements CategoryRepository {
     @Override
     public Flux<Category> findAll(WorkspaceId workspaceId, CategoryKind kind) {
         GenericExecuteSpec spec = db.sql("SELECT " + COLUMNS + " FROM categories WHERE workspace_id = :ws AND deleted_at IS NULL"
-                        + (kind == null ? "" : " AND kind = :kind") + " ORDER BY kind DESC, created_at, lower(name)")
+                        + (kind == null ? "" : " AND kind = :kind") + " ORDER BY kind, created_at, lower(name)")
                 .bind("ws", workspaceId.value());
         if (kind != null) {
             spec = spec.bind("kind", kind.name());

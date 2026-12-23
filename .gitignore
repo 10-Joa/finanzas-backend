@@ -49,6 +49,9 @@ backups/
 .DS_Store
 Thumbs.db
 
+### Notas de entrega de cada paso (solo locales) ###
+PASO-*-LEEME.md
+
 ### Claves JWT (nunca al repositorio) ###
 keys/
 *.pem

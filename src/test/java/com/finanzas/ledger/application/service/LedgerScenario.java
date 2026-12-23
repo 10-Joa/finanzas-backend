@@ -1,5 +1,6 @@
 package com.finanzas.ledger.application.service;
 
+import com.finanzas.identity.api.CardCriterion;
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.identity.api.WorkspaceSettings;
@@ -20,6 +21,7 @@ import com.finanzas.ledger.support.InMemoryTransactionRepository;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Currency;
@@ -47,7 +49,8 @@ class LedgerScenario {
     final RecordingEventPublisher events = new RecordingEventPublisher();
     /** Hogar (ws1) tiene moneda base PEN y Negocio (ws2) USD; los dos en la zona horaria de Lima. */
     final WorkspaceSettingsProvider settings = id -> Mono.just(new WorkspaceSettings(id,
-            Currency.getInstance(id.equals(ws2) ? "USD" : "PEN"), ZoneId.of("America/Lima")));
+            Currency.getInstance(id.equals(ws2) ? "USD" : "PEN"), ZoneId.of("America/Lima"),
+            DayOfWeek.MONDAY, CardCriterion.ON_PAYMENT));
 
     final AccountUsageGuard guard = new AccountUsageGuard(contributors);
     final ManageAccountsService manageAccounts = new ManageAccountsService(accounts, usage, guard, tx, clock);

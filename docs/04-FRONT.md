@@ -209,3 +209,13 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - **Lista paginada:** del más reciente al más antiguo. Pide `limit` (50 por defecto, máx. 200) y, mientras la respuesta traiga `nextCursor`, pídelo tal cual en `cursor`. No interpretes ni modifiques el cursor.
 - **Saldos:** `GET /accounts/balances` trae el saldo de cada cuenta activa, `balanceBase` (equivalente en la moneda base; puede faltar si no hay tipo de cambio) y `debt` en tarjetas (deuda en positivo). El total de la pantalla Cuentas se suma con `balanceBase`.
 - Un movimiento ya realizado no puede tener fecha futura (400 en `date`): si la fecha es futura, ofrécelo como pendiente.
+
+### Notas del paso 5 (reportes del Resumen y la Semana)
+
+- **Semana:** `GET /reports/weekly?month=YYYY-MM` trae semanas completas y todos sus días, así que una semana que cruza de mes se dibuja con una sola respuesta. `days` va en orden: cada 7 elementos son una semana de `weeks`. Un día con lista vacía es «Sin movimientos».
+- **Resumen:** Ingresos, Egresos y Balance del mes salen de `GET /reports/monthly?from=<día 1>&to=<último día>`. No sumes las semanas: incluyen días de los meses vecinos.
+- Los días incluyen pendientes (`status: "PLANNED"`): márcalos como tales, no suman en los totales.
+- Con el criterio «al pagar», una compra con tarjeta se ve en su día pero no está en el total de la semana: conviene indicarlo en el movimiento.
+- El «Gasto diario promedio» se calcula en la pantalla: egresos de la semana ÷ 7.
+- `savingsRate` (0.136 = 13.6 %) no viene en un mes sin ingresos: muestra «—».
+- Totales y promedios están en la moneda base del espacio; `amount` de cada movimiento, en la de su cuenta.

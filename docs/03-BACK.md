@@ -1313,7 +1313,7 @@ class RecurringAccountUsage implements AccountUsageContributor {
 
 ## G14. Paso 4 implementado: movimientos, tipos de cambio y saldos (ledger B)
 
-**Estado:** entregado en el paquete `paso-4-movimientos-saldos.zip`. Cubre los 9 endpoints: `GET/POST /transactions`, `GET/PUT/DELETE /transactions/{id}`, `POST /transactions/{id}/confirm`, `GET/POST /exchange-rates` y `GET /accounts/balances`. **Contrato:** solo aclaraciones de texto en las reglas de estos endpoints (fecha futura, cuentas archivadas, tipo de cambio directo o invertido, clave de idempotencia consumida, orden total con `id`…); ningún endpoint ni campo nuevo. Decisiones y alternativas en `docs/adr/0010`.
+**Estado:** hecho y probado con Postman. Cubre los 9 endpoints: `GET/POST /transactions`, `GET/PUT/DELETE /transactions/{id}`, `POST /transactions/{id}/confirm`, `GET/POST /exchange-rates` y `GET /accounts/balances`. **Contrato:** solo aclaraciones de texto en las reglas de estos endpoints (fecha futura, cuentas archivadas, tipo de cambio directo o invertido, clave de idempotencia consumida, orden total con `id`…); ningún endpoint ni campo nuevo. Decisiones y alternativas en `docs/adr/0010`.
 
 ### G14.1 Cómo funciona
 
@@ -1360,7 +1360,7 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 ### G14.4 Verificación y límites conocidos
 
 - **SQL validado contra PostgreSQL real** (`tools/verificacion/sql-check.sh`): inserción, lectura con la moneda de la cuenta, huella en `metadata`, índice único de idempotencia por espacio, clave foránea de proyecto (nombre del constraint), actualización, borrado lógico, cursor sin repetir ni saltar (con empates de fecha y creación), filtros, saldos con transferencias entre monedas y tarjeta, y tipos de cambio (desempate manual/API). **No cubre** el binding de R2DBC ni el mapeo de filas: eso lo prueba el Postman (`finanzas-paso4`, 99 requests).
-- **Testcontainers sigue pendiente** (ver `docs/06-CONTINUAR.md`).
+- **Testcontainers:** disponible desde el paso 5 (`PostgresDatabase`); los repositorios de este paso aún no tienen pruebas propias (ver `docs/06-CONTINUAR.md`).
 - **`EventMetadata` y la propagación al MDC** no se pudieron ejecutar fuera de Spring (necesitan logback y `context-propagation`); las cubre la prueba `EventMetadataTest` en tu entorno.
 - **Tipo de cambio escrito en un movimiento no se guarda** como el del día (decisión abierta, ver ADR 0010).
 - **Proyecto/trabajo**: hasta el paso de proyectos solo los comprueba la clave foránea.
@@ -1368,6 +1368,41 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 - **Restaurar movimientos borrados:** el contrato lo menciona para después; el borrado es lógico y la clave de idempotencia sigue consumida.
 - **`balanceBase`:** usa el último tipo de cambio hasta hoy; si cambias la moneda base del espacio, los `amountBase` ya guardados no se recalculan.
 - **Cuentas archivadas:** no aparecen en `/accounts/balances` (su saldo no entra en ningún total).
+
+## G15. Paso 5 implementado: reportes del Resumen y la Semana (reports A)
+
+**Estado:** entregado; falta que lo pruebes con Postman. Cubre `GET /reports/weekly` y `GET /reports/monthly`. **Contrato:** solo aclaraciones de texto; ningún endpoint ni campo nuevo. Decisiones en `docs/adr/0011`.
+
+### G15.1 Cómo funciona
+
+| Pieza | Decisión |
+|---|---|
+| Módulo | Solo lectura, sin dominio: controlador → caso de uso → `ReportQueryPort` → SQL. Rol mínimo VIEWER. Solo depende de `identity.api` |
+| Qué suma | `POSTED` no borrados, en la moneda base (`amount_base`, o `amount` si la cuenta ya está en ella). Las cuentas archivadas o borradas siguen contando en el pasado |
+| Al pagar (`ON_PAYMENT`) | Dinero que entra o sale de cuentas que no son tarjeta, más el pago de la tarjeta. No suman las compras, las devoluciones en la tarjeta ni los traspasos entre tarjetas |
+| Al comprar (`ON_PURCHASE`) | Ingresos y egresos de todas las cuentas; ninguna transferencia |
+| Semanal | Semanas completas que tocan el mes, según `weekStartsOn`; todos los días, también vacíos; los `PLANNED` se ven pero no suman |
+| Mensual | Una fila por mes del rango; `savingsRate` con 4 decimales, ausente sin ingresos; promedios redondeados a la moneda base. Sin fechas: 6 meses hasta hoy; máximo 120 meses |
+| `accountId` | Origen o destino: con una tarjeta en `ON_PAYMENT` muestra lo pagado; en `ON_PURCHASE`, lo comprado |
+
+### G15.2 Clases nuevas
+
+| Capa | Clases |
+|---|---|
+| `identity.api` | `CardCriterion`; `WorkspaceSettings` gana `weekStartsOn` y `cardCriterion` |
+| `reports/application/readmodel` | `PeriodTotals`, `WeeklyReport`, `MonthlyReport`, `ReportTransaction` |
+| `reports/application/port` | `GetWeeklyReportQuery`, `GetMonthlyReportQuery` (entrada); `ReportQueryPort` (salida) |
+| `reports/application/service` | `WeeklyReportService`, `MonthlyReportService`; auxiliar `ReportDates` (validación y rangos) |
+| `reports/adapter` | `ReportController`, DTOs y `ReportWebMapper`; `R2dbcReportQuery` |
+| Pruebas | `ReportServicesTest`, `R2dbcReportQueryTest`, y `support/PostgresDatabase` para los repositorios de los pasos siguientes |
+
+### G15.3 Verificación
+
+- `./gradlew test` completo, con `R2dbcReportQueryTest` contra PostgreSQL 17 (Testcontainers, necesita Docker).
+- 12 mutaciones de las reglas (criterio, moneda base, estado, borrado, espacio, cuenta, límites de semana y mes, zona horaria): todas detectadas.
+- `EXPLAIN` con 200 000 movimientos: usa los índices de `transactions`.
+- Colección `finanzas-paso5` ejecutada con `tools/verificacion/run-postman.sh`.
+- **Corrección del paso 3:** `GET /categories` devolvía los ingresos primero; ahora salen los egresos y después los ingresos, en su orden de creación, como estaba documentado. Lo cubre `R2dbcCategoryRepositoryTest`.
 
 # PARTE II · Referencia
 
