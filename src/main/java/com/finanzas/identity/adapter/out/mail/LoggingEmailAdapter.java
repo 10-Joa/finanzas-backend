@@ -18,7 +18,10 @@ class LoggingEmailAdapter implements SendEmailPort {
     private static final Logger log = LoggerFactory.getLogger(LoggingEmailAdapter.class);
 
     @Override
-    public Mono<Void> send(EmailMessage message) {
-        return Mono.fromRunnable(() -> log.info("[CORREO SIMULADO] para={} asunto=\"{}\"\n{}", message.to(), message.subject(), message.body()));
+    public Mono<Boolean> send(EmailMessage message) {
+        return Mono.fromCallable(() -> {
+            log.info("[CORREO SIMULADO] para={} asunto=\"{}\"\n{}", message.to(), message.subject(), message.text());
+            return false;
+        });
     }
 }

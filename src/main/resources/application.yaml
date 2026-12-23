@@ -1,6 +1,8 @@
 spring:
   application:
     name: finanzas-api
+  config:
+    import: "optional:file:${LOCAL_ENV_FILE:.env}[.properties]"   # valores de tu equipo (clave de Resend); se copia de .env.example y no se sube
   r2dbc:
     url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finanzas}
     username: ${DB_USER:finanzas}
@@ -22,6 +24,10 @@ spring:
     properties:
       mail.smtp.auth: ${MAIL_AUTH:false}
       mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.starttls.required: ${MAIL_STARTTLS:false}   # la clave nunca viaja sin cifrar
+      mail.smtp.connectiontimeout: 5000   # sin estos tres, JavaMail espera para siempre
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   webflux:
     multipart:
       max-disk-usage-per-part: 10MB       # tope de cada archivo subido (importaciones; las fotos, 5 MB)
@@ -79,7 +85,7 @@ app:
     jwt-issuer: finanzas-api
     access-token-ttl: 15m
     refresh-token-ttl: 30d
-    reset-token-ttl: 1h
+    reset-token-ttl: ${RESET_TOKEN_TTL:15m}   # enlace para cambiar la contraseña; el correo dice este mismo tiempo
     default-base-currency: PEN            # moneda del espacio si el registro no la envía
     default-timezone: America/Lima        # zona horaria del espacio si el registro no la envía
     max-login-attempts: 5                 # intentos fallidos seguidos antes de bloquear
