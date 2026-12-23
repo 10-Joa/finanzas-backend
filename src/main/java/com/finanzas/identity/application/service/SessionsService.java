@@ -2,6 +2,7 @@ package com.finanzas.identity.application.service;
 
 import com.finanzas.identity.application.port.in.CleanUpSessionsUseCase;
 import com.finanzas.identity.application.port.in.ManageSessionsUseCase;
+import com.finanzas.identity.application.port.out.EmailVerificationTokenRepository;
 import com.finanzas.identity.application.port.out.PasswordResetTokenRepository;
 import com.finanzas.identity.application.port.out.RefreshTokenRepository;
 import com.finanzas.identity.domain.ActiveSession;
@@ -29,11 +30,14 @@ class SessionsService implements ManageSessionsUseCase, CleanUpSessionsUseCase {
 
     private final RefreshTokenRepository refreshTokens;
     private final PasswordResetTokenRepository resetTokens;
+    private final EmailVerificationTokenRepository verificationTokens;
     private final Clock clock;
 
-    SessionsService(RefreshTokenRepository refreshTokens, PasswordResetTokenRepository resetTokens, Clock clock) {
+    SessionsService(RefreshTokenRepository refreshTokens, PasswordResetTokenRepository resetTokens,
+                    EmailVerificationTokenRepository verificationTokens, Clock clock) {
         this.refreshTokens = refreshTokens;
         this.resetTokens = resetTokens;
+        this.verificationTokens = verificationTokens;
         this.clock = clock;
     }
 
@@ -59,7 +63,8 @@ class SessionsService implements ManageSessionsUseCase, CleanUpSessionsUseCase {
     public Mono<Long> cleanUp() {
         return Mono.defer(() -> {
             Instant before = clock.instant().minus(KEEP_EXPIRED);
-            return refreshTokens.deleteExpired(before).flatMap(sessions -> resetTokens.deleteExpired(before).map(links -> sessions + links));
+            return Flux.concat(refreshTokens.deleteExpired(before), resetTokens.deleteExpired(before), verificationTokens.deleteExpired(before))
+                    .reduce(0L, Long::sum);
         });
     }
 }

@@ -4,9 +4,9 @@ import com.finanzas.identity.domain.User;
 import com.finanzas.shared.domain.UserId;
 
 /** Datos del usuario que se pueden mostrar (nunca el hash de la contraseña). */
-public record UserView(UserId id, String email, String name, String locale) {
+public record UserView(UserId id, String email, String name, String locale, boolean emailVerified) {
 
     public static UserView from(User user) {
-        return new UserView(user.id(), user.email().value(), user.name(), user.locale());
+        return new UserView(user.id(), user.email().value(), user.name(), user.locale(), user.isEmailVerified());
     }
 }
