@@ -25,6 +25,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 14 | Envío real de correos | Hecho (G25, ADR 0021) |
 | 15 | Correcciones de la revisión de seguridad | Hecho (G26, ADR 0022) |
 | 16 | Confirmar el correo al registrarse | Hecho (G27, ADR 0023) |
+| 17 | Correcciones de la segunda revisión | Hecho (G28, ADR 0024) |
 | F0 en adelante | Frontend (`05-PLAN.md`, sección 6) | **Siguiente** |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
@@ -103,16 +104,17 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 8. **`amount_base` no guarda su moneda base**: cambiar la moneda base de un espacio no recalcula lo guardado.
 9. **Retiro de efectivo desde una tarjeta** (transferencia de la tarjeta a otra cuenta): los reportes no lo cuentan como ingreso (ADR 0011; caso explicado en `05-PLAN.md`, paso 5).
 10. **Una regla recurrente que falla de forma permanente** (por ejemplo, cuenta en dólares sin tipo de cambio) solo se ve en el log; el contrato no tiene un campo para mostrarlo. Decisión abierta (cambio aditivo).
-11. **La compra de un plan de cuotas activo no se borra** (409 `TRANSACTION_IN_USE`): primero se borra el plan. Editarla no cambia el plan, igual que con los pagos (ADR 0013).
+11. **La compra de un plan de cuotas no se borra**, aunque esté terminado (409 `TRANSACTION_IN_USE`): primero se borran los pagos y el plan. Editarla no cambia el plan, igual que con los pagos (ADR 0013).
 12. **`EMAIL_VERIFICATION=false` es solo para pruebas:** las cuentas nacen confirmadas. Las colecciones 1 a 14 lo necesitan, porque registran cuentas `@correo.com`, un dominio real. Al publicar debe quedar en `true`. **Pendiente para las pruebas de extremo a extremo con el front:** el flujo completo con correo real (registro, confirmar, invitar y aceptar). Con Gmail se comprobó que el correo de confirmación llega; el resto, con Mailpit.
 13. **El registro responde `AUTH_EMAIL_TAKEN`**, que revela si un correo tiene cuenta. Es cómodo y habitual; el límite por IP frena las consultas en masa. Aceptado.
 14. **Listas sin paginar** (tipos de cambio, planes de cuotas, proyectos; ARQ-04): paginarlas cambia el contrato. Con el uso de una familia no hace falta.
 15. **Al publicar hay que crear el despliegue y el perfil `prod`** (hubo una primera versión y se retiró). Requisitos, con los códigos de los hallazgos de la revisión (informe interno, solo en local):
     - Solo el proxy (HTTPS) publica puertos. Debe borrar la cabecera `Forwarded` que envíe el cliente (SEC-06, **alta**).
-    - `server.forward-headers-strategy: native`, secretos sin valor por defecto, claves JWT sin autogenerar, Swagger apagado (`/openapi.yaml` puede seguir público: SEC-17, aceptado), logs JSON y actuator en un puerto interno.
+    - `server.request.header.forwarded.strategy` (en Boot 4.2 sustituye a `server.forward-headers-strategy`, obsoleta), para que el límite por IP vea a cada persona y no al proxy, secretos sin valor por defecto, claves JWT sin autogenerar, Swagger apagado (`/openapi.yaml` puede seguir público: SEC-17, aceptado), logs JSON y actuator en un puerto interno.
     - Un usuario de PostgreSQL para Flyway y otro con menos permisos para el API (SEC-16).
     - No arrancar si el correo está activo y faltan `MAIL_HOST` o `MAIL_FROM` (ARQ-05).
-    - Imágenes con versión fija, también en el `Dockerfile` (ARQ-06), y prueba de carga con la memoria del servidor (ARQ-02).
+    - No arrancar tampoco si el correo o su confirmación están desactivados, las claves JWT se autogeneran o `FRONTEND_URL` no es HTTPS (ARQ-08). `baseline-on-migrate: false`. Sin `RATE_LIMIT_MAX_REGISTRATIONS`, y `DAILY_EMAILS` por debajo del tope del proveedor.
+    - Imágenes con versión fija (el `Dockerfile` ya las tiene) y prueba de carga con la memoria del servidor (ARQ-02).
     - Copias programadas y restauración que vuelva a iniciar el API si falla (ARQ-07). Añadir la carpeta de despliegue a `.dockerignore`, y sus secretos y copias a `.gitignore`.
 
 ## 7. Cómo continuar (frontend)

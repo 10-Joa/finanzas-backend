@@ -115,7 +115,7 @@ info:
 
     | `ACCOUNT_IN_USE` | 409 | La cuenta se usa en recurrentes, cuotas o metas activos. |
 
-    | `TRANSACTION_IN_USE` | 409 | El movimiento es la compra de un plan de cuotas activo. |
+    | `TRANSACTION_IN_USE` | 409 | El movimiento es la compra de un plan de cuotas. |
 
     | `IDEMPOTENCY_KEY_REUSED` | 409 | La `Idempotency-Key` ya se usó con un cuerpo distinto. |
 
@@ -335,7 +335,7 @@ info:
     when: La cuenta se usa en recurrentes, cuotas o metas activos.
   - code: TRANSACTION_IN_USE
     status: 409
-    when: El movimiento es la compra de un plan de cuotas activo.
+    when: El movimiento es la compra de un plan de cuotas.
   - code: IDEMPOTENCY_KEY_REUSED
     status: 409
     when: La `Idempotency-Key` ya se usó con un cuerpo distinto.
@@ -3432,7 +3432,7 @@ paths:
 
         - Si con él se pagó una cuota, la cuota vuelve a PENDING
 
-        - La compra de un plan de cuotas activo no se puede borrar: primero se borra el plan
+        - La compra de un plan de cuotas, también terminado, no se puede borrar: primero se borra el plan
 
         - Su `Idempotency-Key`, si la tenía, sigue consumida: reintentar el registro devuelve el original y no crea otro
 
@@ -3444,7 +3444,7 @@ paths:
 
         |---|---|---|
 
-        | `TRANSACTION_IN_USE` | 409 | Es la compra de un plan de cuotas activo |
+        | `TRANSACTION_IN_USE` | 409 | Es la compra de un plan de cuotas |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -8858,6 +8858,7 @@ components:
           maxLength: 72
         timezone:
           type: string
+          maxLength: 64
           description: Zona horaria IANA (ej. America/Lima). Define «hoy» y los límites de día, semana y mes del
             espacio.
           example: America/Lima

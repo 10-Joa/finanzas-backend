@@ -1619,7 +1619,7 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 | Sesiones | `GET/DELETE /me/sessions`, `DELETE /me/sessions/{id}`; máximo 5. Dos renovaciones simultáneas del mismo token: solo una lo consigue |
 | Restaurar | `POST /transactions/{id}/restore`. `TransactionOwner` (`ledger.api`) deja a otros módulos impedirlo |
 | Espacios | Un miembro puede salir con su propio `userId`; el dueño no |
-| Límites | `RateLimitFilter`: 30 peticiones por IP y ruta cada 10 min en registro, login, recuperación e invitaciones. Además, 5 correos de recuperación por hora a una misma dirección. En memoria: vale para **una** instancia |
+| Límites | `RateLimitFilter`: 30 peticiones por IP y ruta cada 10 min en login, recuperación e invitaciones; 10 registros por hora (paso 17). Además, 5 correos de recuperación por hora a una misma dirección. En memoria: vale para **una** instancia |
 | Navegador | CORS solo para `FRONTEND_URL`; `Referrer-Policy: no-referrer`, HSTS, `nosniff`, `X-Frame-Options: DENY` |
 | Limpieza | Cada 24 h: sesiones y enlaces vencidos, importaciones sin confirmar. **Los movimientos borrados nunca se purgan** |
 | Producción | El perfil `prod` se retiró junto con el despliegue: se rehace al publicar |
@@ -1661,7 +1661,7 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 | Simultaneidad | `findByIdForUpdate` y `findByIdForShare`: **todo caso de uso que lea un movimiento o una cuenta para cambiarlos debe usarlos dentro de la transacción** |
 | Reintentos | Un pago de proyecto sin fecha conserva la del primer envío |
 | Historial | El borrado del egreso de intereses de una cuota queda anotado |
-| Cuotas | La compra de un plan activo no se puede borrar (`InstallmentsLedgerHooks`) |
+| Cuotas | La compra de un plan no se puede borrar (desde el paso 17, tampoco terminado) (`InstallmentsLedgerHooks`) |
 | Base de datos | V11: cuatro índices |
 | CI | gitleaks, Trivy y Dependabot |
 
@@ -1682,6 +1682,21 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 - `ResetPasswordService` también confirma el correo.
 - `emailVerified` va en `User` (registro, login, `GET /me`).
 - Con `EMAIL_VERIFICATION=false` las cuentas nacen confirmadas (solo pruebas). `run-postman.sh` lo usa en todas las colecciones menos la 16.
+
+## G28. Paso 17 implementado: correcciones de la segunda revisión
+
+**Estado:** hecho; probado con Postman. El informe es interno y no se publica. Decisiones en `docs/adr/0024`. Sin migraciones.
+
+| Tema | Qué cambió |
+|---|---|
+| Importación | `CsvReader` cuenta las celdas antes de leer. `ImportsService.withTurn`: 4 archivos en memoria a la vez. `UploadedFile.content` es un `Mono`: no se carga hasta tener turno |
+| Sesiones | `UserRepository.findByIdForUpdate` en login, renovación, reutilización y cierre de las demás. **Todo caso de uso que abra o cierre sesiones debe llamarlo antes de tocar los refresh tokens** |
+| Correos | `EmailQuota`: cupo diario de confirmaciones e invitaciones. **Todo correo nuevo que cualquiera pueda provocar debe usarlo.** El de recuperación ya no lleva el nombre |
+| Límites | `RateLimitFilter` cuenta los registros aparte. Restablecer la contraseña quita el bloqueo del login |
+| Reglas, planes y metas | Comprueban la cuenta y guardan en la misma transacción, con la cuenta reservada. Dos ediciones de una regla van en fila |
+| Cuotas | La compra no se borra mientras exista el plan |
+| Configuración | `IdentityProperties` rechaza al arrancar duraciones de menos de un minuto y límites de 0 |
+| Docker | Imágenes base fijadas por digest |
 
 # PARTE II · Referencia
 
