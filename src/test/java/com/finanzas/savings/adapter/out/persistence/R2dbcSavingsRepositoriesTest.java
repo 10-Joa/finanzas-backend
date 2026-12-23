@@ -172,6 +172,11 @@ class R2dbcSavingsRepositoriesTest {
         assertThat(rows("asset_contents")).isEqualTo(1);
         goals.update(goals.findById(ws, trip.id()).block()).block();
         assertThat(covers.findCover(ws, trip.id()).block().id()).isEqualTo(second.id());
+
+        covers.remove(goals.findById(ws, trip.id()).block()).block();
+        assertThat(goals.findById(ws, trip.id()).block().coverAssetId()).isNull();
+        assertThat(rows("assets")).isZero();
+        assertThat(rows("asset_contents")).isZero();
     }
 
     @Test
