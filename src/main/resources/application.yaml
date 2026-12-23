@@ -86,6 +86,8 @@ app:
     access-token-ttl: 15m
     refresh-token-ttl: 30d
     reset-token-ttl: ${RESET_TOKEN_TTL:15m}   # enlace para cambiar la contraseña; el correo dice este mismo tiempo
+    email-verification: ${EMAIL_VERIFICATION:true}          # false SOLO para pruebas: las cuentas nacen confirmadas y no sale el correo
+    verification-token-ttl: ${VERIFICATION_TOKEN_TTL:24h}   # enlace para confirmar el correo
     default-base-currency: PEN            # moneda del espacio si el registro no la envía
     default-timezone: America/Lima        # zona horaria del espacio si el registro no la envía
     max-login-attempts: 5                 # intentos fallidos seguidos antes de bloquear
