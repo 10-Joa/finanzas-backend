@@ -75,7 +75,7 @@ class ManageAccountsService implements ManageAccountsUseCase {
             WorkspaceId workspaceId = access.workspaceId();
             Currency currency = AccountInputs.currency(command.currency());
             AccountType type = AccountType.parse(command.type(), "type");
-            return tx.inTransaction(accounts.findById(workspaceId, accountId)
+            return tx.inTransaction(accounts.findByIdForUpdate(workspaceId, accountId)
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("La cuenta")))
                             .flatMap(current -> {
                                 Money opening = new Money(command.openingBalance() == null
@@ -109,7 +109,7 @@ class ManageAccountsService implements ManageAccountsUseCase {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             WorkspaceId workspaceId = access.workspaceId();
-            return tx.inTransaction(accounts.findById(workspaceId, accountId)
+            return tx.inTransaction(accounts.findByIdForUpdate(workspaceId, accountId)
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("La cuenta")))
                             .flatMap(account -> usageGuard.isInUse(workspaceId, accountId).flatMap(inUse -> inUse
                                     ? Mono.<Void>error(new ConflictException("ACCOUNT_IN_USE",

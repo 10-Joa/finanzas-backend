@@ -36,10 +36,9 @@ public record Budget(UUID id, WorkspaceId workspaceId, UUID categoryId, YearMont
         if (amount.signum() < 0) {
             throw new ValidationException("limitAmount", "El límite no puede ser negativo");
         }
-        BigDecimal rounded = new Money(amount, base).amount();
-        if (rounded.compareTo(MAX_AMOUNT) > 0) {
+        if (amount.compareTo(MAX_AMOUNT) > 0) {   // antes de redondear: redondear 1E100000000 agota la memoria
             throw new ValidationException("limitAmount", "El límite es demasiado grande");
         }
-        return rounded;
+        return new Money(amount, base).amount();
     }
 }

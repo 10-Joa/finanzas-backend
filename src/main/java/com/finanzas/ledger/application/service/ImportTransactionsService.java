@@ -22,10 +22,12 @@ import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -76,7 +78,7 @@ class ImportTransactionsService implements TransactionImporter {
 
     @Override
     public Mono<List<UUID>> register(WorkspaceAccess access, List<NewTransaction> movements) {
-        return build(access, movements)
+        return lockAccounts(access.workspaceId(), movements).then(Mono.defer(() -> build(access, movements)))
                 .flatMapIterable(built -> built)
                 .concatMap(b -> b.error() != null ? Mono.<Transaction>error(b.error()) : transactions.save(b.movement()))
                 .collectList()
@@ -98,6 +100,12 @@ class ImportTransactionsService implements TransactionImporter {
             return transactionIds.isEmpty() ? Mono.empty()
                     : transactions.markAllDeleted(access.workspaceId(), transactionIds, clock.instant());
         });
+    }
+
+    /** Hasta terminar, nadie borra ni cambia de moneda las cuentas que se usan. Siempre en el mismo orden. */
+    private Mono<Void> lockAccounts(WorkspaceId ws, List<NewTransaction> movements) {
+        return Flux.fromStream(() -> movements.stream().flatMap(m -> Stream.of(m.accountId(), m.toAccountId()))
+                .filter(Objects::nonNull).distinct().sorted()).concatMap(id -> accounts.findByIdForShare(ws, id)).then();
     }
 
     /** Un movimiento listo para guardar, o el error de negocio que lo impide. */

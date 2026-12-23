@@ -88,6 +88,19 @@ class R2dbcTransactionRepository implements TransactionRepository {
                 .one();
     }
 
+    /** Primero el bloqueo y después la lectura: así se leen los datos que dejó quien lo tenía reservado. */
+    @Override
+    public Mono<Transaction> findByIdForUpdate(WorkspaceId workspaceId, UUID id) {
+        return lock(workspaceId, id).then(Mono.defer(() -> findById(workspaceId, id)));
+    }
+
+    private Mono<Void> lock(WorkspaceId workspaceId, UUID id) {
+        return db.sql("SELECT id FROM transactions WHERE workspace_id = :ws AND id = :id FOR UPDATE")
+                .bind("ws", workspaceId.value())
+                .bind("id", id)
+                .fetch().first().then();
+    }
+
     @Override
     public Mono<Transaction> findByIdempotencyKey(WorkspaceId workspaceId, String key) {
         return db.sql(SELECT + "WHERE t.workspace_id = :ws AND t.idempotency_key = :key")
@@ -121,11 +134,11 @@ class R2dbcTransactionRepository implements TransactionRepository {
 
     @Override
     public Mono<Transaction> findDeleted(WorkspaceId workspaceId, UUID id) {
-        return db.sql(SELECT + "WHERE t.workspace_id = :ws AND t.id = :id AND t.deleted_at IS NOT NULL")
+        return lock(workspaceId, id).then(Mono.defer(() -> db.sql(SELECT + "WHERE t.workspace_id = :ws AND t.id = :id AND t.deleted_at IS NOT NULL")
                 .bind("ws", workspaceId.value())
                 .bind("id", id)
                 .map((row, metadata) -> toTransaction(workspaceId, row))
-                .one();
+                .one()));
     }
 
     @Override

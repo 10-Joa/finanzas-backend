@@ -45,7 +45,7 @@ class ConfirmTransactionService implements ConfirmTransactionUseCase {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             return context.forWorkspace(access.workspaceId()).flatMap(ctx -> txRunner.inTransaction(
-                            transactions.findById(access.workspaceId(), transactionId)
+                            transactions.findByIdForUpdate(access.workspaceId(), transactionId)
                                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
                                     .flatMap(current -> transactions.update(current.confirm(ctx.today()))
                                             .flatMap(confirmed -> changes.record(access.workspaceId(), access.userId(), "transaction",

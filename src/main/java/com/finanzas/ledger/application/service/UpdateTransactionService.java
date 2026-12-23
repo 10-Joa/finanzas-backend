@@ -62,7 +62,7 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             WorkspaceId workspaceId = access.workspaceId();
             return context.forWorkspace(workspaceId).flatMap(ctx -> txRunner.inTransaction(
-                            transactions.findById(workspaceId, transactionId)
+                            transactions.findByIdForUpdate(workspaceId, transactionId)
                                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
                                     .flatMap(current -> assembler.draft(access, command, TransactionAssembler.Keep.of(current), ctx).flatMap(draft -> {
                                         Transaction revised = current.revise(draft, ctx.today(), ctx.base());

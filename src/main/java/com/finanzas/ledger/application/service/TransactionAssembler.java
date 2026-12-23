@@ -133,7 +133,7 @@ class TransactionAssembler {
     }
 
     private Mono<Account> loadAccount(WorkspaceId workspaceId, UUID id, String field, UUID keep) {
-        return accounts.findById(workspaceId, id)
+        return accounts.findByIdForShare(workspaceId, id)
                 .switchIfEmpty(Mono.error(() -> new ValidationException(field, "La cuenta no existe en este espacio")))
                 .flatMap(account -> account.archived() && !account.id().equals(keep)
                         ? Mono.<Account>error(new ValidationException(field, "La cuenta está archivada"))

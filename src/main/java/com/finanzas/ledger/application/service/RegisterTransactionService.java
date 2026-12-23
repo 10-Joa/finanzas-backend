@@ -83,12 +83,12 @@ class RegisterTransactionService implements RegisterTransactionUseCase {
     private Mono<Transaction> create(WorkspaceAccess access, TransactionCommand command, Idempotency idempotency,
                                      TransactionAssembler.Keep keep) {
         WorkspaceId workspaceId = access.workspaceId();
-        return context.forWorkspace(workspaceId).flatMap(ctx -> assembler.draft(access, command, keep, ctx).flatMap(draft -> {
+        return context.forWorkspace(workspaceId).flatMap(ctx -> txRunner.inTransaction(assembler.draft(access, command, keep, ctx).flatMap(draft -> {
                     Transaction movement = Transaction.register(draft, workspaceId, access.userId(), clock.instant(),
                             ctx.today(), ctx.base(), idempotency);
-                    return txRunner.inTransaction(projectLinks.check(movement).then(Mono.defer(() -> transactions.save(movement)))
-                            .flatMap(saved -> changes.created(access, "transaction", saved.id(), saved).thenReturn(saved)));
-                }))
+                    return projectLinks.check(movement).then(Mono.defer(() -> transactions.save(movement)))
+                            .flatMap(saved -> changes.created(access, "transaction", saved.id(), saved).thenReturn(saved));
+                })))
                 .onErrorMap(DataIntegrityViolationException.class, TransactionConstraints::translate)
                 .doOnSuccess(saved -> log.info("Movimiento registrado user={} workspace={} movimiento={} tipo={} estado={}",
                         access.userId().value(), workspaceId.value(), saved.id(), saved.type(), saved.status()))

@@ -13,6 +13,7 @@ import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.Invitation;
 import com.finanzas.identity.domain.Role;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.Masks;
@@ -20,6 +21,7 @@ import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -33,6 +35,12 @@ class InviteMemberService implements InviteMemberUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(InviteMemberService.class);
 
+    /** Correos al día: que nadie use las invitaciones para llenar buzones ajenos ni agotar la cuota de envío. */
+    private static final int MAX_PER_INVITER = 20;
+    private static final int MAX_PER_RECIPIENT = 3;
+
+    private final RequestLimiter perInviter;
+    private final RequestLimiter perRecipient;
     private final WorkspaceAccessService access;
     private final MembershipRepository memberships;
     private final InvitationRepository invitations;
@@ -48,6 +56,8 @@ class InviteMemberService implements InviteMemberUseCase {
     InviteMemberService(WorkspaceAccessService access, MembershipRepository memberships, InvitationRepository invitations,
                         WorkspaceRepository workspaces, UserRepository users, OpaqueTokens opaqueTokens,
                         SendEmailPort email, TransactionRunner tx, IdentityProperties properties, Clock clock, ChangeLog changes) {
+        this.perInviter = new RequestLimiter(clock, MAX_PER_INVITER, Duration.ofDays(1));
+        this.perRecipient = new RequestLimiter(clock, MAX_PER_RECIPIENT, Duration.ofDays(1));
         this.access = access;
         this.memberships = memberships;
         this.invitations = invitations;
@@ -101,13 +111,22 @@ class InviteMemberService implements InviteMemberUseCase {
                                             .thenReturn(invitation))
                                     // Dos a la vez al mismo correo: el índice único deja pasar solo una.
                                     .onErrorMap(DuplicateKeyException.class, e -> pendingInvitation())
-                                    .then(Mono.defer(() -> sendEmail ? sendEmail(address, inviter.name(), workspace.name(), role, link) : Mono.just(false)))
+                                    .then(Mono.defer(() -> sendEmail && mayEmail(actor, address) ? sendEmail(address, inviter.name(), workspace.name(), role, link) : Mono.just(false)))
                                     .map(sent -> new InvitationView(invitation, link, sent))
                                     .doOnSuccess(view -> log.info(
                                             "Invitación creada user={} workspace={} invitación={} rol={} correo={} enviado={}",
                                             actor.value(), workspaceId.value(), invitation.id(), role,
                                             Masks.email(address.value()), view.emailSent()));
                         }));
+    }
+
+    /** Pasado el límite la invitación se crea igual y {@code emailSent} es {@code false}: queda el enlace para compartir. */
+    private boolean mayEmail(UserId actor, EmailAddress address) {
+        boolean allowed = perInviter.use(actor.value().toString()).isEmpty() && perRecipient.use(address.value()).isEmpty();
+        if (!allowed) {
+            log.warn("Correo de invitación omitido: demasiados envíos user={} correo={}", actor.value(), Masks.email(address.value()));
+        }
+        return allowed;
     }
 
     private Mono<Boolean> sendEmail(EmailAddress address, String inviterName, String workspaceName, Role role, String link) {

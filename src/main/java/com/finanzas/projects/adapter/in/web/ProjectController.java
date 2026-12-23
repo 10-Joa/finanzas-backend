@@ -21,6 +21,7 @@ import com.finanzas.projects.application.port.in.ProjectPaymentCommand;
 import com.finanzas.projects.application.port.in.ProjectPaymentsUseCase;
 import com.finanzas.projects.application.port.in.ProjectsQuery;
 import com.finanzas.shared.web.CurrentWorkspace;
+import com.finanzas.shared.web.IdempotencyKeys;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -135,7 +136,7 @@ class ProjectController {
                                          @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
                                          @Valid @RequestBody ProjectPaymentRequest b) {
         return payments.pay(access, projectId, new ProjectPaymentCommand(b.amount(), b.accountId(), b.date(),
-                b.projectItemId(), b.note(), b.status()), idempotencyKey).map(ProjectTransactionResponse::of);
+                b.projectItemId(), b.note(), b.status()), IdempotencyKeys.fromClient(idempotencyKey)).map(ProjectTransactionResponse::of);
     }
 
     @PostMapping("/{projectId}/payment-plan")
