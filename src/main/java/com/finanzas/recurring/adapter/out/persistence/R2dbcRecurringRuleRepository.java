@@ -1,0 +1,154 @@
+package com.finanzas.recurring.adapter.out.persistence;
+
+import com.finanzas.recurring.application.port.out.RecurringRuleRepository;
+import com.finanzas.recurring.domain.RecurringRule;
+import com.finanzas.recurring.domain.RuleType;
+import com.finanzas.shared.domain.WorkspaceId;
+import io.r2dbc.spi.Readable;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.springframework.r2dbc.core.DatabaseClient;
+import org.springframework.r2dbc.core.DatabaseClient.GenericExecuteSpec;
+import org.springframework.stereotype.Repository;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/**
+ * Adaptador de salida: reglas recurrentes en PostgreSQL. Toda sentencia lleva workspace_id, salvo {@link #findDue}, que
+ * es la del job y recorre todos los espacios. {@code next_run} guarda siempre la fecha pendiente, también en las reglas
+ * en pausa o terminadas.
+ */
+@Repository
+class R2dbcRecurringRuleRepository implements RecurringRuleRepository {
+
+    private static final String SELECT = "SELECT id, workspace_id, name, type, amount, is_estimated, account_id, category_id, "
+            + "day_of_month, start_date, end_date, active, next_run FROM recurring_rules WHERE deleted_at IS NULL ";
+
+    /** Aún genera movimientos: activa y sin haber pasado su fecha de fin. */
+    private static final String RUNNING = "AND active AND (end_date IS NULL OR next_run <= end_date) ";
+
+    private final DatabaseClient db;
+
+    R2dbcRecurringRuleRepository(DatabaseClient db) {
+        this.db = db;
+    }
+
+    @Override
+    public Mono<RecurringRule> save(RecurringRule rule) {
+        return bindFields(db.sql("INSERT INTO recurring_rules (id, workspace_id, name, type, amount, is_estimated, account_id, "
+                + "category_id, day_of_month, start_date, end_date, active, next_run) VALUES (:id, :ws, :name, :type, :amount, "
+                + ":estimated, :account, :category, :day, :start, :end, :active, :next)"), rule)
+                .fetch().rowsUpdated().thenReturn(rule);
+    }
+
+    @Override
+    public Mono<RecurringRule> update(RecurringRule rule) {
+        return bindFields(db.sql("UPDATE recurring_rules SET name = :name, type = :type, amount = :amount, "
+                + "is_estimated = :estimated, account_id = :account, category_id = :category, day_of_month = :day, "
+                + "start_date = :start, end_date = :end, active = :active, next_run = :next, updated_at = now(), "
+                + "version = version + 1 WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL"), rule)
+                .fetch().rowsUpdated().thenReturn(rule);
+    }
+
+    @Override
+    public Mono<RecurringRule> findById(WorkspaceId workspaceId, UUID id) {
+        return db.sql(SELECT + "AND workspace_id = :ws AND id = :id")
+                .bind("ws", workspaceId.value())
+                .bind("id", id)
+                .map(R2dbcRecurringRuleRepository::toRule)
+                .one();
+    }
+
+    @Override
+    public Flux<RecurringRule> findAll(WorkspaceId workspaceId) {
+        return db.sql(SELECT + "AND workspace_id = :ws ORDER BY created_at, id")
+                .bind("ws", workspaceId.value())
+                .map(R2dbcRecurringRuleRepository::toRule)
+                .all();
+    }
+
+    @Override
+    public Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at) {
+        return db.sql("UPDATE recurring_rules SET deleted_at = :at, updated_at = now(), version = version + 1 "
+                        + "WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL")
+                .bind("at", at.atOffset(ZoneOffset.UTC))
+                .bind("id", id)
+                .bind("ws", workspaceId.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    @Override
+    public Flux<RecurringRule> findDue(LocalDate limit) {
+        return db.sql(SELECT + RUNNING + "AND next_run <= :limit ORDER BY next_run, id")
+                .bind("limit", limit)
+                .map(R2dbcRecurringRuleRepository::toRule)
+                .all();
+    }
+
+    @Override
+    public Mono<Boolean> advance(RecurringRule from, LocalDate newPending) {
+        return db.sql("UPDATE recurring_rules SET next_run = :next, updated_at = now(), version = version + 1 "
+                        + "WHERE id = :id AND workspace_id = :ws AND next_run = :expected AND active AND deleted_at IS NULL")
+                .bind("next", newPending)
+                .bind("id", from.id())
+                .bind("ws", from.workspaceId().value())
+                .bind("expected", from.pending())
+                .fetch().rowsUpdated()
+                .map(rows -> rows > 0);
+    }
+
+    @Override
+    public Mono<Boolean> existsRunningWithAccount(WorkspaceId workspaceId, UUID accountId) {
+        return exists(RUNNING + "AND account_id = :ref", workspaceId, accountId);
+    }
+
+    @Override
+    public Mono<Boolean> existsWithCategory(WorkspaceId workspaceId, UUID categoryId) {
+        return exists("AND category_id = :ref", workspaceId, categoryId);
+    }
+
+    private Mono<Boolean> exists(String condition, WorkspaceId workspaceId, UUID reference) {
+        return db.sql("SELECT EXISTS (" + SELECT + "AND workspace_id = :ws " + condition + ") AS found")
+                .bind("ws", workspaceId.value())
+                .bind("ref", reference)
+                .map(row -> Boolean.TRUE.equals(row.get("found", Boolean.class)))
+                .one();
+    }
+
+    private static GenericExecuteSpec bindFields(GenericExecuteSpec spec, RecurringRule r) {
+        GenericExecuteSpec bound = spec.bind("id", r.id())
+                .bind("ws", r.workspaceId().value())
+                .bind("name", r.name())
+                .bind("type", r.type().name())
+                .bind("amount", r.amount())
+                .bind("estimated", r.estimated())
+                .bind("account", r.accountId())
+                .bind("category", r.categoryId())
+                .bind("day", r.dayOfMonth())
+                .bind("start", r.startDate())
+                .bind("active", r.active())
+                .bind("next", r.pending());
+        return r.endDate() == null ? bound.bindNull("end", LocalDate.class) : bound.bind("end", r.endDate());
+    }
+
+    private static RecurringRule toRule(Readable row) {
+        return new RecurringRule(
+                row.get("id", UUID.class),
+                new WorkspaceId(row.get("workspace_id", UUID.class)),
+                row.get("name", String.class),
+                RuleType.valueOf(row.get("type", String.class)),
+                row.get("amount", BigDecimal.class),
+                Boolean.TRUE.equals(row.get("is_estimated", Boolean.class)),
+                row.get("account_id", UUID.class),
+                row.get("category_id", UUID.class),
+                row.get("day_of_month", Integer.class),
+                row.get("start_date", LocalDate.class),
+                row.get("end_date", LocalDate.class),
+                Boolean.TRUE.equals(row.get("active", Boolean.class)),
+                row.get("next_run", LocalDate.class));
+    }
+}
