@@ -7,7 +7,7 @@ import java.time.Instant;
 
 /**
  * Se publica DESPUÉS de confirmar la transacción que crea un espacio (el registro y {@code POST /workspaces}).
- * Otros módulos reaccionan sin que identity los conozca; por ejemplo, ledger crea las categorías iniciales (paso 3).
+ * Permite que otros módulos reaccionen sin que identity los conozca. Hoy nadie lo escucha.
  * Como ya se confirmó, el espacio y su dueño existen en la base cuando el oyente actúa.
  */
 public record WorkspaceCreatedEvent(WorkspaceId workspaceId, UserId ownerId, String name, String baseCurrency,
