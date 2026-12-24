@@ -1,0 +1,127 @@
+package com.finanzas;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.finanzas.support.PostgresDatabase;
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.reactive.server.WebTestClient;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+/** Archivar, reactivar y borrar una cuenta con sus movimientos, por HTTP y con PostgreSQL: aquí sí se ve si algo queda a medias. */
+@Testcontainers(disabledWithoutDocker = true)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.recurring.job-enabled=false",
+        "app.cleanup.job-enabled=false", "app.mail.enabled=false", "app.identity.email-verification=false"})
+class AccountLifecycleTest {
+
+    @LocalServerPort
+    private int port;
+
+    private String token;
+    private String workspace;
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        PostgresDatabase.configure(registry);
+    }
+
+    private WebTestClient.ResponseSpec call(HttpMethod method, String path, Object body) {
+        var request = WebTestClient.bindToServer().baseUrl("http://localhost:" + port + "/api/v1").build()
+                .method(method).uri(path).contentType(MediaType.APPLICATION_JSON);
+        if (token != null) {
+            request.header("Authorization", "Bearer " + token);
+        }
+        if (workspace != null) {
+            request.header("X-Workspace-Id", workspace);
+        }
+        return body == null ? request.exchange() : request.bodyValue(body).exchange();
+    }
+
+    private Map<String, Object> send(HttpMethod method, String path, Object body) {
+        return call(method, path, body).expectStatus().is2xxSuccessful()
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() { }).returnResult().getResponseBody();
+    }
+
+    private List<Map<String, Object>> list(String path) {
+        return call(HttpMethod.GET, path, null).expectStatus().isOk()
+                .expectBody(new ParameterizedTypeReference<List<Map<String, Object>>>() { }).returnResult().getResponseBody();
+    }
+
+    private String account(String name, String type) {
+        return (String) send(HttpMethod.POST, "/accounts", Map.of("name", name, "type", type, "currency", "PEN", "openingBalance", 1000)).get("id");
+    }
+
+    private void transfer(String from, String to, int amount) {
+        send(HttpMethod.POST, "/transactions", Map.of("type", "TRANSFER", "date", "2026-01-10", "amount", amount, "accountId", from, "toAccountId", to));
+    }
+
+    private BigDecimal balance(String id) {
+        return list("/accounts/balances").stream().filter(b -> b.get("accountId").equals(id))
+                .map(b -> new BigDecimal(b.get("balance").toString())).findFirst().orElseThrow();
+    }
+
+    @BeforeEach
+    void register() {
+        token = null;
+        workspace = null;
+        token = (String) send(HttpMethod.POST, "/auth/register", Map.of("name", "Ana", "email", UUID.randomUUID() + "@correo.com",
+                "password", "MiClave2026")).get("accessToken");
+        workspace = (String) list("/workspaces").getFirst().get("id");
+    }
+
+    @Test
+    void archivar_reactivar_y_borrar_con_sus_movimientos() {
+        String cash = account("Efectivo", "CASH");
+        String bank = account("Interbank", "BANK");
+        transfer(bank, cash, 200);
+
+        call(HttpMethod.DELETE, "/accounts/" + bank, null).expectStatus().isNoContent();
+        assertThat(list("/accounts")).extracting(a -> a.get("name")).containsExactly("Efectivo");
+        call(HttpMethod.POST, "/accounts", Map.of("name", "INTERBANK", "type", "BANK", "currency", "PEN")).expectStatus().isEqualTo(422);
+        assertThat(send(HttpMethod.POST, "/accounts/" + bank + "/restore", null)).containsEntry("archived", false);
+        assertThat(balance(bank)).isEqualByComparingTo("800");
+
+        Map<String, Object> preview = send(HttpMethod.GET, "/accounts/" + bank + "/deletion-preview", null);
+        assertThat(preview).containsEntry("transactions", 1);
+        assertThat(preview.get("affectedAccounts").toString()).contains("Efectivo", "-200", "PEN");
+
+        call(HttpMethod.DELETE, "/accounts/" + bank + "?withTransactions=true", null).expectStatus().isNoContent();
+        assertThat(balance(cash)).isEqualByComparingTo("1000");
+        call(HttpMethod.POST, "/accounts/" + bank + "/restore", null).expectStatus().isNotFound();
+        assertThat(balance(account("Interbank", "BANK"))).isEqualByComparingTo("1000");
+    }
+
+    /** Al borrar los pagos se reabre el plan de cuotas de la propia tarjeta: se rechaza y todo queda como estaba. */
+    @Test
+    void si_no_se_puede_borrar_del_todo_no_se_borra_nada() {
+        String bank = account("Interbank", "BANK");
+        String card = account("Crédito BCP", "CREDIT_CARD");
+        transfer(bank, card, 50);
+        Map<String, Object> plan = new HashMap<>(Map.of("cardAccountId", card, "description", "Laptop", "principalAmount", 300,
+                "installmentsCount", 1, "firstDueDate", "2026-02-10", "registerPurchase", false));
+        String planId = (String) send(HttpMethod.POST, "/installment-plans", plan).get("id");
+        send(HttpMethod.POST, "/installment-plans/" + planId + "/installments/1/pay",
+                Map.of("fromAccountId", bank, "actualAmount", 300, "date", "2026-02-10"));
+        BigDecimal bankBefore = balance(bank);
+        BigDecimal cardBefore = balance(card);
+
+        call(HttpMethod.DELETE, "/accounts/" + card + "?withTransactions=true", null).expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.code").isEqualTo("ACCOUNT_IN_USE");
+
+        assertThat(balance(bank)).isEqualByComparingTo(bankBefore);
+        assertThat(balance(card)).isEqualByComparingTo(cardBefore);
+        assertThat(send(HttpMethod.GET, "/installment-plans/" + planId, null).toString()).doesNotContain("PENDING");
+    }
+}

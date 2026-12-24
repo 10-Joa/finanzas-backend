@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **77 rutas, 110 operaciones, 90 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **80 rutas, 113 operaciones, 93 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -25,7 +25,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (110 operaciones)
+## 3. Endpoints (113 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -97,7 +97,9 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | GET | `/accounts/balances` | Saldo de cada cuenta y total en moneda base | VIEWER |
 | GET | `/accounts/{accountId}` | Detalle | VIEWER |
 | PUT | `/accounts/{accountId}` | Editar | EDITOR |
-| DELETE | `/accounts/{accountId}` | Archivar o borrar (borrado lógico) | EDITOR |
+| DELETE | `/accounts/{accountId}` | Archivar o borrar (borrado lógico). Con `?withTransactions=true` (OWNER), borrarla con sus movimientos | EDITOR |
+| GET | `/accounts/{accountId}/deletion-preview` | Qué pasaría al borrarla con sus movimientos | EDITOR |
+| POST | `/accounts/{accountId}/restore` | Reactivar una archivada | EDITOR |
 | GET | `/accounts/{accountId}/statements` | Estados de cuenta de una tarjeta | VIEWER |
 | PUT | `/accounts/{accountId}/statements/{period}` | Fechas reales de corte y pago de un mes | EDITOR |
 
@@ -109,6 +111,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | POST | `/categories` | Crear | EDITOR |
 | PUT | `/categories/{categoryId}` | Editar | EDITOR |
 | DELETE | `/categories/{categoryId}` | Borrar (lógico) | EDITOR |
+| POST | `/categories/{categoryId}/restore` | Reactivar una archivada | EDITOR |
 
 ### Transactions: **Movimientos: un solo registro, varias vistas.** Núcleo del sistema: ingreso, egreso o transferencia. Pagos de proyecto, aportes y cuotas son este mismo movimiento. `POSTED` es real; `PLANNED` es pendiente. Pantallas: Nuevo movimiento, Registro rápido, Editar movimiento, Semana, Resumen. *(módulo: ledger)*
 

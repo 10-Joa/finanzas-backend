@@ -124,6 +124,21 @@ class ManageAccountsService implements ManageAccountsUseCase {
         });
     }
 
+    @Override
+    public Mono<Account> restore(WorkspaceAccess access, UUID accountId) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            return tx.inTransaction(accounts.findByIdForUpdate(access.workspaceId(), accountId)
+                            .switchIfEmpty(Mono.error(() -> new NotFoundException("La cuenta")))
+                            .flatMap(account -> !account.archived() ? Mono.just(account)
+                                    : accounts.update(account.reactivate())
+                                            .flatMap(active -> changes.updated(access, "account", accountId, account, active)
+                                                    .thenReturn(active))))
+                    .doOnSuccess(done -> log.info("Cuenta reactivada user={} workspace={} cuenta={}",
+                            access.userId().value(), access.workspaceId().value(), accountId));
+        });
+    }
+
     private static BusinessRuleException nameTaken() {
         return new BusinessRuleException("ACCOUNT_NAME_TAKEN", "Ya existe una cuenta con ese nombre");
     }

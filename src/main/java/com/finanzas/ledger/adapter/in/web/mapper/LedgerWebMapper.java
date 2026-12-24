@@ -1,6 +1,7 @@
 package com.finanzas.ledger.adapter.in.web.mapper;
 
 import com.finanzas.ledger.adapter.in.web.dto.AccountBalanceResponse;
+import com.finanzas.ledger.adapter.in.web.dto.AccountDeletionPreviewResponse;
 import com.finanzas.ledger.adapter.in.web.dto.AccountResponse;
 import com.finanzas.ledger.adapter.in.web.dto.CardStatementResponse;
 import com.finanzas.ledger.adapter.in.web.dto.CategoryResponse;
@@ -8,6 +9,7 @@ import com.finanzas.ledger.adapter.in.web.dto.ExchangeRateResponse;
 import com.finanzas.ledger.adapter.in.web.dto.TransactionPageResponse;
 import com.finanzas.ledger.adapter.in.web.dto.TransactionResponse;
 import com.finanzas.ledger.application.port.in.AccountBalanceView;
+import com.finanzas.ledger.application.port.in.AccountDeletionPreview;
 import com.finanzas.ledger.application.port.in.TransactionPage;
 import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.CardStatement;
@@ -25,6 +27,13 @@ public final class LedgerWebMapper {
         return new AccountResponse(a.id(), a.name(), a.type().name(), a.currency().getCurrencyCode(),
                 a.openingBalance().amount(), a.archived(), a.paymentUrl(), a.closingDay(), a.dueDay(),
                 a.creditLimit() == null ? null : a.creditLimit().amount());
+    }
+
+    public static AccountDeletionPreviewResponse toResponse(AccountDeletionPreview p) {
+        return new AccountDeletionPreviewResponse(p.transactions(), p.affectedAccounts().stream()
+                .map(a -> new AccountDeletionPreviewResponse.AffectedAccount(a.accountId(), a.name(),
+                        a.change().currency().getCurrencyCode(), a.change().amount()))
+                .toList());
     }
 
     public static CardStatementResponse toResponse(CardStatement s) {

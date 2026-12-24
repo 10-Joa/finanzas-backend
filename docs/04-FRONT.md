@@ -6,7 +6,7 @@
 ## 1. Estado actual
 
 - **Hecho:** el **diseño visual** completo, como canvas navegable: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y (41 pantallas). Documento técnico de apoyo (resumen de decisiones): https://claude.ai/artifact/9S1K7rUAGrFwjWQZpXeGUx.
-- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso y los espacios hechos (pasos F0 a F2). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
+- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas y las categorías hechos (pasos F0 a F3). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
 - **Contrato con el backend:** `openapi.yaml` (ver `02-API.md`). El cliente HTTP y los tipos se generan desde ahí; no se escriben a mano.
 - Los datos de los mockups son **de ejemplo** (soles, "Mi efectivo", Remodelación casa, Viaje a Cusco). Los símbolos de moneda del producto real salen de la configuración del espacio.
 
@@ -194,6 +194,7 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 
 - Todos los endpoints de `/accounts` y `/categories` llevan la cabecera `X-Workspace-Id` del espacio actual. Sin ella: 400 `WORKSPACE_HEADER_REQUIRED`.
 - «Eliminar» una cuenta o categoría puede archivarla en vez de borrarla (si tiene movimientos); la respuesta es 204 en ambos casos. Las cuentas archivadas solo vienen con `?includeArchived=true`; las categorías archivadas vienen en la lista con `archived: true` y no deben ofrecerse en los selectores.
+- **Nombre ocupado por una archivada:** `ACCOUNT_NAME_TAKEN` también sale si la cuenta está archivada. Búscala con `?includeArchived=true` y ofrece reactivarla (`POST /accounts/{id}/restore`), usar otro nombre o borrarla con sus movimientos (`DELETE …?withTransactions=true`, solo el dueño y sin deshacer). Antes de borrar, muestra `GET …/deletion-preview`.
 - Las categorías admiten un solo nivel de subcategorías (`parentId` apunta a una categoría de primer nivel del mismo tipo).
 - «Enlace al banco» solo acepta `http://` o `https://`; si la persona deja el campo vacío o solo con el prefijo, no se guarda enlace.
 - Los montos admiten hasta 2 decimales.

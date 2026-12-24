@@ -40,6 +40,9 @@ public interface TransactionRepository {
     /** Deshace el borrado lógico. */
     Mono<Void> restore(WorkspaceId workspaceId, UUID id);
 
+    /** Los no borrados en que la cuenta es origen o destino, del más antiguo al más reciente. */
+    Flux<Transaction> findAllOfAccount(WorkspaceId workspaceId, UUID accountId);
+
     /** Fecha, monto y nota de los movimientos no borrados entre dos fechas (ambas incluidas). */
     Flux<MovementKey> findKeys(WorkspaceId workspaceId, LocalDate from, LocalDate to);
 
