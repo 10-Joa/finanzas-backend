@@ -30,7 +30,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 19 | Cambiar la contraseña quita el bloqueo de inicio de sesión | Hecho (G30, ADR 0024) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
-| F2 en adelante | Frontend (`finanzas-web/docs/01-CONTINUAR.md`) | **Siguiente** |
+| F2 | Frontend: espacios y ajustes | Hecho |
+| F3 en adelante | Frontend (`finanzas-web/docs/01-CONTINUAR.md`) | **Siguiente** |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
 
