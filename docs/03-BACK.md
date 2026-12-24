@@ -16,7 +16,7 @@ Lo que ya existe:
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
 | Contrato del API | `openapi.yaml` (77 rutas, 110 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 47 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
-| Repositorio | https://github.com/10-Joa/finanzas-api | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
+| Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
 
 Los controladores, casos de uso y repositorios no existen todavía: se implementan por fases (sección 15).

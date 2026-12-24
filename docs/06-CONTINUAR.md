@@ -4,7 +4,7 @@
 
 ## 1. Qué es y en qué punto está
 
-Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + PostgreSQL, monolito modular hexagonal) y su contrato (`openapi.yaml`). Repo público: `https://github.com/10-Joa/finanzas-api`. Documentación en `docs/`: `00-INDICE` (mapa), `01-BD`, `02-API`, `03-BACK` (arquitectura y una sección «Gxx» por cada paso implementado), `04-FRONT` (guía para el frontend), `05-PLAN` (plan por pasos con su estado), `adr/` (decisiones).
+Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + PostgreSQL, monolito modular hexagonal) y su contrato (`openapi.yaml`). Repo público: `https://github.com/10-Joa/finanzas-backend`. Documentación en `docs/`: `00-INDICE` (mapa), `01-BD`, `02-API`, `03-BACK` (arquitectura y una sección «Gxx» por cada paso implementado), `04-FRONT` (guía para el frontend), `05-PLAN` (plan por pasos con su estado), `adr/` (decisiones).
 
 | Paso | Contenido | Estado |
 |---|---|---|

@@ -6,12 +6,12 @@
 ## 1. Cómo retomar en un chat nuevo
 
 1. Adjunta `00-INDICE.md`, **este documento** y el de la capa que vas a tocar (`03-BACK.md` para el backend; `02-API.md` y `openapi.yaml` si trabajas el contrato; `01-BD.md` si tocas tablas; `04-FRONT.md` para el frontend).
-2. Pasa el enlace del repositorio (público): https://github.com/10-Joa/finanzas-api. Con él se puede revisar el código real.
+2. Pasa el enlace del repositorio (público): https://github.com/10-Joa/finanzas-backend. Con él se puede revisar el código real.
 3. Indica el paso (por ejemplo «paso 2») y pega el resultado de la última verificación o el error, si lo hubo.
 
 Plantilla de mensaje:
 
-> Continuamos el proyecto Finanzas Personales. Adjunto `00-INDICE.md`, `05-PLAN.md` y `03-BACK.md`. El repo es https://github.com/10-Joa/finanzas-api. Quiero hacer el **paso N** del plan (descríbelo con el nombre del paso). Respeta las reglas de trabajo, el contrato `openapi.yaml` y la arquitectura de los documentos, entrégalo como paquete listo para copiar al repo (con pruebas, colección de Postman, commits sugeridos y una nota de lo verificado y lo no verificado), y avísame si algo del plan choca con lo que pido.
+> Continuamos el proyecto Finanzas Personales. Adjunto `00-INDICE.md`, `05-PLAN.md` y `03-BACK.md`. El repo es https://github.com/10-Joa/finanzas-backend. Quiero hacer el **paso N** del plan (descríbelo con el nombre del paso). Respeta las reglas de trabajo, el contrato `openapi.yaml` y la arquitectura de los documentos, entrégalo como paquete listo para copiar al repo (con pruebas, colección de Postman, commits sugeridos y una nota de lo verificado y lo no verificado), y avísame si algo del plan choca con lo que pido.
 
 ## 2. Estado actual
 
