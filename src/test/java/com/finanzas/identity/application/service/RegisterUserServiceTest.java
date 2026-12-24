@@ -122,7 +122,7 @@ class RegisterUserServiceTest {
     void sin_verificacion_la_cuenta_nace_confirmada_y_no_sale_ningun_correo() {
         IdentityProperties d = TestProperties.defaults();
         IdentityProperties off = new IdentityProperties(d.jwtPrivateKeyLocation(), d.jwtPublicKeyLocation(), false, d.jwtIssuer(), d.accessTokenTtl(),
-                d.refreshTokenTtl(), d.resetTokenTtl(), false, d.verificationTokenTtl(), d.defaultBaseCurrency(), d.defaultTimezone(),
+                d.refreshTokenTtl(), d.refreshGrace(), d.resetTokenTtl(), false, d.verificationTokenTtl(), d.defaultBaseCurrency(), d.defaultTimezone(),
                 d.maxLoginAttempts(), d.lockDuration(), d.maxSessions(), d.dailyEmails(), d.frontendUrl());
         RegisterUserService testing = new RegisterUserService(users, workspaces, memberships, new FakePasswordHasher(), sessions,
                 new PassThroughTransactionRunner(), off, events, new TestClock(), verification);

@@ -642,6 +642,118 @@
           }
         },
         {
+          "name": "8d. Refresh repetido con el token anterior, como si la respuesta se hubiera perdido (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', b.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', b.refreshToken);",
+                  "pm.collectionVariables.set('userId', b.user.id);",
+                  "pm.test('trae accessToken, refreshToken y expiresIn', () => { pm.expect(b.accessToken).to.be.a('string'); pm.expect(b.refreshToken).to.be.a('string'); pm.expect(b.expiresIn).to.eql(900); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad; aparece en la respuesta y en los logs"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Dentro de los 60 s, y si nadie usó el token nuevo, se entrega otra sesión en lugar de tratarlo como un robo. La que se perdió queda anulada.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{previousRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "8e. Refresh con el token recién recibido (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('accessToken', b.accessToken);",
+                  "pm.collectionVariables.set('refreshToken', b.refreshToken);",
+                  "pm.collectionVariables.set('userId', b.user.id);",
+                  "pm.test('trae accessToken, refreshToken y expiresIn', () => { pm.expect(b.accessToken).to.be.a('string'); pm.expect(b.refreshToken).to.be.a('string'); pm.expect(b.expiresIn).to.eql(900); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad; aparece en la respuesta y en los logs"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "La sesión sigue adelante: desde aquí, el token anterior ya solo puede ser una copia.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "9. Refresh con el token anterior (401)",
           "event": [
             {
@@ -681,7 +793,7 @@
                 "refresh"
               ]
             },
-            "description": "Reutilizar un token ya usado se considera robo: se cierran TODAS las sesiones. Después ejecuta de nuevo «4. Login» para seguir probando.",
+            "description": "Su reemplazo ya se usó, así que esto se considera robo aunque no hayan pasado 60 s: se cierran TODAS las sesiones. Después ejecuta de nuevo «4. Login» para seguir probando.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"refreshToken\": \"{{previousRefreshToken}}\"\n}",

@@ -60,6 +60,12 @@ public class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
         });
     }
 
+    @Override
+    public Mono<Void> replaceSuccessor(UUID id, UUID replacedBy) {
+        return Mono.fromRunnable(() -> byId.computeIfPresent(id, (key, t) -> new RefreshToken(t.id(), t.userId(), t.tokenHash(),
+                t.expiresAt(), t.revokedAt(), replacedBy, t.sessionStartedAt(), t.device())));
+    }
+
     /** La última guardada es la usada más recientemente. */
     private List<RefreshToken> active(UserId userId) {
         return new ArrayList<>(byId.values()).reversed().stream().filter(t -> t.userId().equals(userId) && !t.isRevoked()).toList();

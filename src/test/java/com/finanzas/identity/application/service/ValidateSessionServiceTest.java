@@ -26,7 +26,7 @@ class ValidateSessionServiceTest {
     private final InMemoryRefreshTokenRepository refreshTokens = new InMemoryRefreshTokenRepository();
     private final SessionIssuer sessions = new SessionIssuer(new FakeTokenIssuer(), opaque, refreshTokens, TestProperties.defaults(), clock);
     private final ValidateSessionService validate = new ValidateSessionService(refreshTokens);
-    private final RefreshSessionService refresh = new RefreshSessionService(refreshTokens, users, opaque, sessions, new PassThroughTransactionRunner(), clock);
+    private final RefreshSessionService refresh = new RefreshSessionService(refreshTokens, users, opaque, sessions, new PassThroughTransactionRunner(), TestProperties.defaults(), clock);
     private final LogoutService logout = new LogoutService(refreshTokens, opaque, clock);
     private final ChangePasswordService change = new ChangePasswordService(new InMemoryPasswordResetTokenRepository(), users, refreshTokens, new FakePasswordHasher(),
             new PassThroughTransactionRunner(), clock);
@@ -86,6 +86,7 @@ class ValidateSessionServiceTest {
     void reutilizar_un_refresh_token_viejo_mata_las_sesiones_y_sus_access_tokens() {
         AuthSession first = open();
         AuthSession second = refresh.refresh(first.refreshToken()).block();
+        clock.advance(TestProperties.defaults().refreshGrace());
         try {
             refresh.refresh(first.refreshToken()).block();
         } catch (RuntimeException expected) {

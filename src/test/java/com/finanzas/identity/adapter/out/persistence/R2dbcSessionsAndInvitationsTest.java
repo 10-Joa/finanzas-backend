@@ -129,6 +129,22 @@ class R2dbcSessionsAndInvitationsTest {
     }
 
     @Test
+    void cambia_el_reemplazo_de_un_token_renovado_sin_tocar_cuando_se_anulo() {
+        RefreshToken rotated = open();
+        RefreshToken current = open();
+        UUID lost = UUID.randomUUID();
+        UUID fresh = UUID.randomUUID();
+        tokens.revoke(rotated.id(), lost, now).block();
+        tokens.replaceSuccessor(rotated.id(), fresh).block();
+        tokens.replaceSuccessor(current.id(), fresh).block();
+
+        RefreshToken read = tokens.findByHash(rotated.tokenHash()).block();
+        assertThat(read.replacedBy()).isEqualTo(fresh);
+        assertThat(read.revokedAt()).isEqualTo(now);
+        assertThat(tokens.findByHash(current.tokenHash()).block().replacedBy()).isNull();
+    }
+
+    @Test
     void una_cuenta_deshabilitada_pierde_sus_sesiones() {
         RefreshToken token = open();
         assertThat(tokens.isActive(token.id()).block()).isTrue();

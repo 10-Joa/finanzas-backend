@@ -32,7 +32,7 @@ class SessionsServiceTest {
     private final InMemoryRefreshTokenRepository tokens = new InMemoryRefreshTokenRepository();
     private final InMemoryPasswordResetTokenRepository resets = new InMemoryPasswordResetTokenRepository();
     private final SessionIssuer issuer = new SessionIssuer(new FakeTokenIssuer(), opaque, tokens, TestProperties.defaults(), clock);
-    private final RefreshSessionService refresh = new RefreshSessionService(tokens, users, opaque, issuer, new PassThroughTransactionRunner(), clock);
+    private final RefreshSessionService refresh = new RefreshSessionService(tokens, users, opaque, issuer, new PassThroughTransactionRunner(), TestProperties.defaults(), clock);
     private final SessionsService service = new SessionsService(tokens, resets, new InMemoryEmailVerificationTokenRepository(), users,
             new PassThroughTransactionRunner(), clock);
     private final User ana = user("ana@correo.com");
