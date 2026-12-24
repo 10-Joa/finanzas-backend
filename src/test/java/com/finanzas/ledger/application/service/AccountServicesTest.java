@@ -266,4 +266,28 @@ class AccountServicesTest {
                 .isEqualTo("NOT_FOUND");
         assertThat(s.accounts.isDeleted(a.id())).isFalse();
     }
+
+    // ---- reactivar ----
+
+    @Test
+    void una_cuenta_archivada_se_reactiva_con_sus_datos() {
+        Account a = s.createAccount(s.editor(), s.cash("Efectivo"));
+        s.usage.accountHasTransactions(a.id());
+        s.manageAccounts.delete(s.editor(), a.id()).block();
+
+        assertThat(s.manageAccounts.restore(s.editor(), a.id()).block()).isEqualTo(a);
+        assertThat(s.accountQuery.list(s.viewer(), false).collectList().block()).containsExactly(a);
+        // Repetirlo no hace nada
+        assertThat(s.manageAccounts.restore(s.editor(), a.id()).block()).isEqualTo(a);
+    }
+
+    @Test
+    void reactivar_exige_editor_y_una_cuenta_del_espacio() {
+        Account a = s.createAccount(s.editor(), s.cash("Efectivo"));
+        assertThat(Expect.thrown(ForbiddenException.class, () -> s.manageAccounts.restore(s.viewer(), a.id()).block()).code())
+                .isEqualTo("ROLE_INSUFFICIENT");
+        Expect.thrown(NotFoundException.class, () -> s.manageAccounts.restore(s.access(s.ws2, WorkspaceRole.OWNER), a.id()).block());
+        s.manageAccounts.delete(s.editor(), a.id()).block();   // sin movimientos: borrada, no archivada
+        Expect.thrown(NotFoundException.class, () -> s.manageAccounts.restore(s.editor(), a.id()).block());
+    }
 }

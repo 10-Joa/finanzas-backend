@@ -78,7 +78,9 @@ class LedgerScenario {
     final ProjectLinks projectLinks = new ProjectLinks(projectLinkValidators);
     final RegisterTransactionService register = new RegisterTransactionService(context, assembler, projectLinks, transactions, tx, events, clock, changes);
     final UpdateTransactionService update = new UpdateTransactionService(context, assembler, projectLinks, transactions, tx, updateParticipants, events, clock, changes);
-    final DeleteTransactionService delete = new DeleteTransactionService(transactions, tx, deletionParticipants, clock, changes);
+    final TransactionRemover remover = new TransactionRemover(transactions, deletionParticipants, clock, changes);
+    final DeleteTransactionService delete = new DeleteTransactionService(remover, tx);
+    final PurgeAccountService purge = new PurgeAccountService(accounts, transactions, remover, guard, tx, clock, changes);
     final ConfirmTransactionService confirm = new ConfirmTransactionService(context, transactions, tx, events, clock, changes);
     final TransactionQueryService transactionQuery = new TransactionQueryService(transactions);
     final AccountBalancesService balances = new AccountBalancesService(context, balanceQuery, lookup);

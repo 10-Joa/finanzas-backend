@@ -255,4 +255,48 @@ class CategoryServicesTest {
         assertThat(Expect.thrown(NotFoundException.class, () -> s.manageCategories.delete(s.editor(), UUID.randomUUID()).block()).code()).isEqualTo("NOT_FOUND");
         assertThat(s.categories.isDeleted(c.id())).isFalse();
     }
+
+    // ---- reactivar ----
+
+    private void archive(Category category) {
+        s.usage.categoryHasTransactions(category.id());
+        s.manageCategories.delete(s.editor(), category.id()).block();
+    }
+
+    @Test
+    void reactivar_una_subcategoria_reactiva_tambien_a_su_padre() {
+        Category parent = create("Comida", "EXPENSE", null);
+        Category child = create("Desayuno", "EXPENSE", parent.id());
+        s.usage.categoryHasTransactions(child.id());
+        archive(parent);
+        assertThat(list(null)).allMatch(Category::archived);
+
+        assertThat(s.manageCategories.restore(s.editor(), child.id()).block()).isEqualTo(child);
+        assertThat(list(null)).containsExactlyInAnyOrder(parent, child);
+    }
+
+    @Test
+    void una_subcategoria_cuyo_padre_se_borro_vuelve_a_primer_nivel_si_el_nombre_esta_libre() {
+        Category parent = create("Comida", "EXPENSE", null);
+        Category child = create("Desayuno", "EXPENSE", parent.id());
+        s.usage.categoryHasTransactions(child.id());
+        s.manageCategories.delete(s.editor(), parent.id()).block();   // el padre se borra y la hija se archiva
+
+        Category other = create("Desayuno", "EXPENSE", null);
+        assertThat(Expect.thrown(BusinessRuleException.class, () -> s.manageCategories.restore(s.editor(), child.id()).block()).code())
+                .isEqualTo("CATEGORY_NAME_TAKEN");
+        s.manageCategories.delete(s.editor(), other.id()).block();
+
+        Category restored = s.manageCategories.restore(s.editor(), child.id()).block();
+        assertThat(restored.parentId()).isNull();
+        assertThat(restored.archived()).isFalse();
+    }
+
+    @Test
+    void reactivar_exige_editor_y_una_categoria_del_espacio() {
+        Category c = create("Comida", "EXPENSE", null);
+        assertThat(s.manageCategories.restore(s.editor(), c.id()).block()).isEqualTo(c);
+        Expect.thrown(ForbiddenException.class, () -> s.manageCategories.restore(s.viewer(), c.id()).block());
+        Expect.thrown(NotFoundException.class, () -> s.manageCategories.restore(s.access(s.ws2, WorkspaceRole.OWNER), c.id()).block());
+    }
 }

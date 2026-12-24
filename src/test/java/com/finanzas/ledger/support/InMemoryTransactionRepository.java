@@ -114,6 +114,12 @@ public class InMemoryTransactionRepository implements TransactionRepository {
     }
 
     @Override
+    public Flux<Transaction> findAllOfAccount(WorkspaceId workspaceId, UUID accountId) {
+        return Flux.fromIterable(List.copyOf(saved)).filter(t -> t.workspaceId().equals(workspaceId) && !deleted.contains(t.id()))
+                .filter(t -> accountId.equals(t.accountId()) || accountId.equals(t.toAccountId()));
+    }
+
+    @Override
     public Flux<MovementKey> findKeys(WorkspaceId workspaceId, LocalDate from, LocalDate to) {
         return Flux.fromIterable(saved).filter(t -> t.workspaceId().equals(workspaceId) && !deleted.contains(t.id()))
                 .filter(t -> !t.date().isBefore(from) && !t.date().isAfter(to)).map(MovementKey::of);
