@@ -29,17 +29,26 @@ class R2dbcExchangeRateRepository implements ExchangeRateRepository {
 
     @Override
     public Mono<ExchangeRate> save(WorkspaceId workspaceId, ExchangeRate rate) {
+        return insert(workspaceId, rate, "").fetch().rowsUpdated().thenReturn(rate);
+    }
+
+    @Override
+    public Mono<ExchangeRate> upsert(WorkspaceId workspaceId, ExchangeRate rate) {
+        return insert(workspaceId, rate, " ON CONFLICT (workspace_id, from_currency, to_currency, date, source) "
+                + "DO UPDATE SET rate = excluded.rate RETURNING id, from_currency, to_currency, date, rate, source")
+                .map((row, metadata) -> toRate(row)).one();
+    }
+
+    private GenericExecuteSpec insert(WorkspaceId workspaceId, ExchangeRate rate, String onConflict) {
         return db.sql("INSERT INTO exchange_rates (id, workspace_id, from_currency, to_currency, date, rate, source) "
-                        + "VALUES (:id, :ws, :from, :to, :date, :rate, :source)")
+                        + "VALUES (:id, :ws, :from, :to, :date, :rate, :source)" + onConflict)
                 .bind("id", rate.id())
                 .bind("ws", workspaceId.value())
                 .bind("from", rate.from().getCurrencyCode())
                 .bind("to", rate.to().getCurrencyCode())
                 .bind("date", rate.date())
                 .bind("rate", rate.rate())
-                .bind("source", rate.source().name())
-                .fetch().rowsUpdated()
-                .thenReturn(rate);
+                .bind("source", rate.source().name());
     }
 
     @Override

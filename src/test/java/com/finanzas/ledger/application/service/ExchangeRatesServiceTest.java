@@ -7,6 +7,7 @@ import com.finanzas.identity.support.Expect;
 import com.finanzas.ledger.application.port.in.ExchangeRateCommand;
 import com.finanzas.ledger.domain.ExchangeRate;
 import com.finanzas.shared.domain.ConflictException;
+import com.finanzas.shared.domain.EntityChangedEvent;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.ValidationException;
 import java.math.BigDecimal;
@@ -42,6 +43,41 @@ class ExchangeRatesServiceTest {
         assertThat(s.exchangeRates.create(s.editor(), cmd("USD", "PEN", 5, "3.80")).block()).isNotNull();
         assertThat(s.exchangeRates.create(s.access(s.ws2, WorkspaceRole.EDITOR), cmd("USD", "PEN", 4, "3.80")).block()).isNotNull();
         assertThat(s.rates.all()).hasSize(3);
+    }
+
+    @Test
+    void corregir_el_del_dia_reemplaza_su_valor_y_queda_en_el_historial() {
+        ExchangeRate first = s.exchangeRates.set(s.editor(), cmd("USD", "PEN", 4, "3.74")).block();
+        s.exchangeRates.create(s.editor(), cmd("USD", "PEN", 3, "3.60")).block();
+        s.exchangeRates.create(s.access(s.ws2, WorkspaceRole.EDITOR), cmd("USD", "PEN", 4, "3.50")).block();
+        s.changeEvents.published().clear();
+
+        ExchangeRate corrected = s.exchangeRates.set(s.editor(), cmd("USD", "PEN", 4, "3.80")).block();
+
+        assertThat(corrected.id()).isEqualTo(first.id());
+        assertThat(s.exchangeRates.list(s.editor(), null, null).collectList().block())
+                .extracting(r -> r.rate().stripTrailingZeros().toPlainString()).containsExactly("3.8", "3.6");
+        assertThat(s.rates.all()).hasSize(3);
+        assertThat(s.changeEvents.published()).singleElement().satisfies(e -> {
+            EntityChangedEvent event = (EntityChangedEvent) e;
+            assertThat(event.action()).isEqualTo("UPDATE");
+            assertThat(event.entityId()).isEqualTo(first.id());
+            assertThat(event.changes()).containsOnlyKeys("rate");
+        });
+
+        // El de otro día no cuenta como anterior: es uno nuevo
+        s.changeEvents.published().clear();
+        s.exchangeRates.set(s.editor(), cmd("USD", "PEN", 5, "3.90")).block();
+        assertThat(((EntityChangedEvent) s.changeEvents.published().getFirst()).action()).isEqualTo("CREATE");
+    }
+
+    @Test
+    void corregir_exige_editor_y_datos_validos() {
+        assertThat(Expect.thrown(ForbiddenException.class, () -> s.exchangeRates.set(s.viewer(), cmd("USD", "PEN", 4, "3.74")).block()).code())
+                .isEqualTo("ROLE_INSUFFICIENT");
+        assertThat(Expect.thrown(ValidationException.class, () -> s.exchangeRates.set(s.editor(), cmd("USD", "PEN", 4, "0")).block()).field())
+                .isEqualTo("rate");
+        assertThat(s.rates.all()).isEmpty();
     }
 
     @Test

@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -39,7 +40,15 @@ class ExchangeRateController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     Mono<ExchangeRateResponse> create(@CurrentWorkspace WorkspaceAccess access, @Valid @RequestBody ExchangeRateRequest body) {
-        return rates.create(access, new ExchangeRateCommand(body.fromCurrency(), body.toCurrency(), body.date(), body.rate()))
-                .map(LedgerWebMapper::toResponse);
+        return rates.create(access, command(body)).map(LedgerWebMapper::toResponse);
+    }
+
+    @PutMapping
+    Mono<ExchangeRateResponse> set(@CurrentWorkspace WorkspaceAccess access, @Valid @RequestBody ExchangeRateRequest body) {
+        return rates.set(access, command(body)).map(LedgerWebMapper::toResponse);
+    }
+
+    private static ExchangeRateCommand command(ExchangeRateRequest body) {
+        return new ExchangeRateCommand(body.fromCurrency(), body.toCurrency(), body.date(), body.rate());
     }
 }
