@@ -120,6 +120,37 @@ class ManageCategoriesService implements ManageCategoriesUseCase {
         });
     }
 
+    @Override
+    public Mono<Category> restore(WorkspaceAccess access, UUID categoryId) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            WorkspaceId workspaceId = access.workspaceId();
+            return tx.inTransaction(categories.findById(workspaceId, categoryId)
+                            .switchIfEmpty(Mono.error(() -> new NotFoundException("La categoría")))
+                            .flatMap(category -> !category.archived() ? Mono.just(category)
+                                    : category.parentId() == null ? activate(access, category, category.reactivate())
+                                    : categories.findById(workspaceId, category.parentId())
+                                            .flatMap(parent -> (parent.archived()
+                                                    ? activate(access, parent, parent.reactivate()) : Mono.just(parent))
+                                                    .then(Mono.defer(() -> activate(access, category, category.reactivate()))))
+                                            .switchIfEmpty(Mono.defer(() -> toFirstLevel(access, category)))))
+                    .onErrorMap(DuplicateKeyException.class, e -> nameTaken())
+                    .doOnSuccess(done -> log.info("Categoría reactivada user={} workspace={} categoría={}",
+                            access.userId().value(), workspaceId.value(), categoryId));
+        });
+    }
+
+    private Mono<Category> toFirstLevel(WorkspaceAccess access, Category category) {
+        Category orphan = category.reactivate().withChanges(category.name(), category.kind(), null);
+        return categories.existsByName(access.workspaceId(), orphan.kind(), orphan.name(), null, orphan.id())
+                .flatMap(taken -> taken ? Mono.<Category>error(nameTaken()) : activate(access, category, orphan));
+    }
+
+    private Mono<Category> activate(WorkspaceAccess access, Category before, Category after) {
+        return categories.update(after)
+                .flatMap(saved -> changes.updated(access, "category", before.id(), before, saved).thenReturn(saved));
+    }
+
     /** En uso (movimientos o reglas recurrentes) se archiva: sigue en el historial. Sin uso se borra. */
     private Mono<Void> removeOrArchive(WorkspaceAccess access, Category category) {
         WorkspaceId workspaceId = access.workspaceId();

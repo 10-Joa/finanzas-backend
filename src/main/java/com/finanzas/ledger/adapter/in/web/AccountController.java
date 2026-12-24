@@ -2,6 +2,7 @@ package com.finanzas.ledger.adapter.in.web;
 
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.ledger.adapter.in.web.dto.AccountBalanceResponse;
+import com.finanzas.ledger.adapter.in.web.dto.AccountDeletionPreviewResponse;
 import com.finanzas.ledger.adapter.in.web.dto.AccountRequest;
 import com.finanzas.ledger.adapter.in.web.dto.AccountResponse;
 import com.finanzas.ledger.adapter.in.web.dto.CardStatementResponse;
@@ -12,6 +13,7 @@ import com.finanzas.ledger.application.port.in.GetAccountBalancesQuery;
 import com.finanzas.ledger.application.port.in.ListAccountsQuery;
 import com.finanzas.ledger.application.port.in.ManageAccountsUseCase;
 import com.finanzas.ledger.application.port.in.ManageStatementsUseCase;
+import com.finanzas.ledger.application.port.in.PurgeAccountUseCase;
 import com.finanzas.ledger.application.port.in.StatementCommand;
 import com.finanzas.shared.web.CurrentWorkspace;
 import jakarta.validation.Valid;
@@ -42,13 +44,15 @@ class AccountController {
     private final ListAccountsQuery query;
     private final ManageStatementsUseCase statements;
     private final GetAccountBalancesQuery balances;
+    private final PurgeAccountUseCase purge;
 
     AccountController(ManageAccountsUseCase manage, ListAccountsQuery query, ManageStatementsUseCase statements,
-                      GetAccountBalancesQuery balances) {
+                      GetAccountBalancesQuery balances, PurgeAccountUseCase purge) {
         this.manage = manage;
         this.query = query;
         this.statements = statements;
         this.balances = balances;
+        this.purge = purge;
     }
 
     @GetMapping
@@ -82,8 +86,19 @@ class AccountController {
 
     @DeleteMapping("/{accountId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    Mono<Void> delete(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID accountId) {
-        return manage.delete(access, accountId);
+    Mono<Void> delete(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID accountId,
+                      @RequestParam(defaultValue = "false") boolean withTransactions) {
+        return withTransactions ? purge.purge(access, accountId) : manage.delete(access, accountId);
+    }
+
+    @GetMapping("/{accountId}/deletion-preview")
+    Mono<AccountDeletionPreviewResponse> previewDeletion(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID accountId) {
+        return purge.preview(access, accountId).map(LedgerWebMapper::toResponse);
+    }
+
+    @PostMapping("/{accountId}/restore")
+    Mono<AccountResponse> restore(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID accountId) {
+        return manage.restore(access, accountId).map(LedgerWebMapper::toResponse);
     }
 
     @GetMapping("/{accountId}/statements")

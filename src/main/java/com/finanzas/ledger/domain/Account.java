@@ -67,6 +67,10 @@ public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType
         return new Account(id, workspaceId, name, type, openingBalance, true, paymentUrl, closingDay, dueDay, creditLimit);
     }
 
+    public Account reactivate() {
+        return new Account(id, workspaceId, name, type, openingBalance, false, paymentUrl, closingDay, dueDay, creditLimit);
+    }
+
     public Currency currency() {
         return openingBalance.currency();
     }

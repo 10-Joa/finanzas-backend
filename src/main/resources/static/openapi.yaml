@@ -2477,6 +2477,13 @@ paths:
           example: de0049b3-3d73-588d-90c5-77100784a0ad
         description: Id de la cuenta (de `GET /accounts`).
       - $ref: '#/components/parameters/Workspace'
+      - name: withTransactions
+        in: query
+        required: false
+        description: Con `true` borra también todos sus movimientos, y su nombre queda libre. Solo el dueño del espacio.
+        schema:
+          type: boolean
+          default: false
       responses:
         '204':
           description: Cuenta eliminada.
@@ -2512,6 +2519,10 @@ paths:
 
         - No se puede borrar una cuenta usada por reglas recurrentes, planes de cuotas o metas activos
 
+        - Con `withTransactions=true` (rol **OWNER**) se borran la cuenta y todos sus movimientos, aunque esté archivada. No
+        se puede deshacer: las transferencias dejan de contar en las otras cuentas, las cuotas pagadas con ellos vuelven a
+        pendientes y sus aportes a metas se quitan. O se borra todo o nada. Mira antes `GET /accounts/{accountId}/deletion-preview`
+
 
         **Errores de negocio:**
 
@@ -2521,6 +2532,8 @@ paths:
         |---|---|---|
 
         | `ACCOUNT_IN_USE` | 409 | La cuenta se usa en recurrentes, cuotas o metas |
+
+        | `TRANSACTION_IN_USE` | 409 | Con `withTransactions=true`: uno es la compra de un plan de cuotas |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -2534,6 +2547,135 @@ paths:
       - Cuentas
       x-error-codes:
       - ACCOUNT_IN_USE
+      - TRANSACTION_IN_USE
+  /accounts/{accountId}/deletion-preview:
+    get:
+      tags:
+      - Accounts
+      operationId: previewAccountDeletion
+      summary: Qué pasaría al borrarla con sus movimientos
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la cuenta (de `GET /accounts`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: Lo que cambiaría. No borra nada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDeletionPreview'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: EDITOR
+      description: 'Cuenta los movimientos que se borrarían con la cuenta y cuánto cambiaría el saldo de las demás. No modifica nada.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Cuentas
+
+
+        **Reglas de negocio:**
+
+        - Sirve para avisar antes de `DELETE /accounts/{accountId}?withTransactions=true`
+
+        - Solo las transferencias confirmadas cambian el saldo de otras cuentas; las pendientes se cuentan, pero no lo cambian
+
+        - Vale también para una cuenta archivada
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Registra una transferencia entre dos cuentas y pide la vista previa de una de ellas'
+      x-screens:
+      - Cuentas
+  /accounts/{accountId}/restore:
+    post:
+      tags:
+      - Accounts
+      operationId: restoreAccount
+      summary: Reactivar una cuenta archivada
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la cuenta (de `GET /accounts?includeArchived=true`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: Cuenta activa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Devuelve una cuenta archivada a los selectores y al total, con sus movimientos.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Cuentas
+
+
+        **Reglas de negocio:**
+
+        - Si no estaba archivada, responde 200 y no cambia nada
+
+        - Una cuenta borrada (sin movimientos, o borrada con ellos) no se recupera: 404
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Borra una cuenta con movimientos (queda archivada) y reactívala: vuelve a `GET /accounts`'
+      x-screens:
+      - Cuentas
   /accounts/{accountId}/statements:
     get:
       tags:
@@ -2992,6 +3134,85 @@ paths:
         1. Borra una categoría sin uso: deja de aparecer'
       x-screens:
       - Ajustes
+  /categories/{categoryId}/restore:
+    post:
+      tags:
+      - Categories
+      operationId: restoreCategory
+      summary: Reactivar una categoría archivada
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
+        description: Id de la categoría (de `GET /categories`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: Categoría activa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Category'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Devuelve una categoría archivada a los selectores.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Si no estaba archivada, responde 200 y no cambia nada
+
+        - Si es una subcategoría y su categoría padre está archivada, reactiva las dos
+
+        - Si su categoría padre se borró, pasa a primer nivel
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `CATEGORY_NAME_TAKEN` | 422 | Al pasar a primer nivel ya hay otra con ese nombre |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Borra una categoría con movimientos (queda archivada) y reactívala'
+      x-screens:
+      - Ajustes
+      x-error-codes:
+      - CATEGORY_NAME_TAKEN
   /transactions:
     get:
       tags:
@@ -9442,6 +9663,46 @@ components:
       - currency
       - balance
       description: Saldo actual de una cuenta. Pantallas «Resumen» (saldo por cuenta y total) y «Cuentas».
+    AccountDeletionPreview:
+      type: object
+      properties:
+        transactions:
+          type: integer
+          description: Movimientos que se borrarían con la cuenta, pendientes incluidos.
+          example: 12
+        affectedAccounts:
+          type: array
+          description: Otras cuentas cuyo saldo cambiaría, por las transferencias entre ambas.
+          items:
+            type: object
+            properties:
+              accountId:
+                type: string
+                format: uuid
+                description: Cuenta cuyo saldo cambiaría.
+                example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
+              name:
+                type: string
+                description: Nombre de la cuenta.
+                example: Mi efectivo
+              currency:
+                type: string
+                pattern: ^[A-Z]{3}$
+                description: Moneda de la cuenta (ISO 4217, 3 letras mayúsculas).
+                example: PEN
+              change:
+                type: number
+                description: Cuánto cambiaría su saldo. Negativo si baja.
+                example: -200
+            required:
+            - accountId
+            - name
+            - currency
+            - change
+      required:
+      - transactions
+      - affectedAccounts
+      description: Lo que pasaría al borrar una cuenta con sus movimientos. Pantalla «Cuentas».
     CardStatement:
       type: object
       properties:

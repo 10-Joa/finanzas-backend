@@ -18,4 +18,7 @@ public interface ManageAccountsUseCase {
      * recurrentes, cuotas o metas activos: 409 ACCOUNT_IN_USE.
      */
     Mono<Void> delete(WorkspaceAccess access, UUID accountId);
+
+    /** Devuelve una cuenta archivada a los selectores y al total. Si no estaba archivada, la deja igual. */
+    Mono<Account> restore(WorkspaceAccess access, UUID accountId);
 }

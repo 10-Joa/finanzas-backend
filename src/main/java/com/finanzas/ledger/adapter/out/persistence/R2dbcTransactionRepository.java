@@ -152,6 +152,17 @@ class R2dbcTransactionRepository implements TransactionRepository {
     }
 
     @Override
+    public Flux<Transaction> findAllOfAccount(WorkspaceId workspaceId, UUID accountId) {
+        return db.sql(SELECT + "WHERE t.workspace_id = :ws AND (t.account_id = :from OR t.to_account_id = :to) "
+                        + "AND t.deleted_at IS NULL ORDER BY t.date, t.created_at, t.id")
+                .bind("ws", workspaceId.value())
+                .bind("from", accountId)
+                .bind("to", accountId)
+                .map((row, metadata) -> toTransaction(workspaceId, row))
+                .all();
+    }
+
+    @Override
     public Flux<MovementKey> findKeys(WorkspaceId workspaceId, LocalDate from, LocalDate to) {
         return db.sql("SELECT date, amount, note FROM transactions "
                         + "WHERE workspace_id = :ws AND deleted_at IS NULL AND date BETWEEN :from AND :to")

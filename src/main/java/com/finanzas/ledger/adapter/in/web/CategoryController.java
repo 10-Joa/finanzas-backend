@@ -61,4 +61,9 @@ class CategoryController {
     Mono<Void> delete(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID categoryId) {
         return manage.delete(access, categoryId);
     }
+
+    @PostMapping("/{categoryId}/restore")
+    Mono<CategoryResponse> restore(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID categoryId) {
+        return manage.restore(access, categoryId).map(LedgerWebMapper::toResponse);
+    }
 }

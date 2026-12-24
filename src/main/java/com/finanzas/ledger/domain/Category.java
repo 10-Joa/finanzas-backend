@@ -38,6 +38,10 @@ public record Category(UUID id, WorkspaceId workspaceId, UUID parentId, String n
         return new Category(id, workspaceId, parentId, name, kind, true);
     }
 
+    public Category reactivate() {
+        return new Category(id, workspaceId, parentId, name, kind, false);
+    }
+
     public boolean isRoot() {
         return parentId == null;
     }
