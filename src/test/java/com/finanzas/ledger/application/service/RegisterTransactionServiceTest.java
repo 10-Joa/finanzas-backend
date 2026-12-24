@@ -178,7 +178,7 @@ class RegisterTransactionServiceTest {
     @Test
     void en_el_espacio_en_dolares_una_cuenta_en_soles_es_la_extranjera() {
         var other = s.access(s.ws2, WorkspaceRole.EDITOR);
-        Account soles = s.createAccount(other, new AccountCommand("Soles", "CASH", "PEN", null, null, null, null, null));
+        Account soles = s.createAccount(other, new AccountCommand("Soles", "CASH", null, "PEN", null, null, null, null, null));
         Category cat = s.manageCategories.create(other, new CategoryCommand("Gastos", "EXPENSE", null)).block();
         TransactionCommand c = new TransactionCommand("EXPENSE", TransactionFixture.TODAY, new BigDecimal("374"), soles.id(), null, null, null, new BigDecimal("0.2674"), cat.id(), null, null, null);
 

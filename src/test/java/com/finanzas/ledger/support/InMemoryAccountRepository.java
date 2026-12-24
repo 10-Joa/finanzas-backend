@@ -73,9 +73,9 @@ public class InMemoryAccountRepository implements AccountRepository {
     }
 
     @Override
-    public Mono<Boolean> existsByName(WorkspaceId workspaceId, String name, UUID excludeId) {
-        return Mono.just(saved.stream().anyMatch(a -> a.workspaceId().equals(workspaceId) && !deleted.contains(a.id())
-                && Account.nameKey(a.name()).equals(Account.nameKey(name)) && !a.id().equals(excludeId)));
+    public Mono<Boolean> existsLike(Account account) {
+        return Mono.just(saved.stream().anyMatch(a -> a.workspaceId().equals(account.workspaceId()) && !deleted.contains(a.id())
+                && a.looksLike(account) && !a.id().equals(account.id())));
     }
 
     @Override

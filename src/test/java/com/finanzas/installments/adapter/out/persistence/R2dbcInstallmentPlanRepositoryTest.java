@@ -45,7 +45,7 @@ class R2dbcInstallmentPlanRepositoryTest {
             run("INSERT INTO workspaces (id, name, base_currency, timezone) VALUES ('" + id.value() + "', 'Hogar', 'PEN', 'America/Lima')");
         }
         run("INSERT INTO accounts (id, workspace_id, name, type, currency) VALUES ('" + card + "', '" + ws.value() + "', 'Visa', 'CREDIT_CARD', 'USD'), ('"
-                + bank + "', '" + ws.value() + "', 'Banco', 'BANK', 'USD')");
+                + bank + "', '" + ws.value() + "', 'Banco', 'SAVINGS', 'USD')");
     }
 
     private void run(String sql) {

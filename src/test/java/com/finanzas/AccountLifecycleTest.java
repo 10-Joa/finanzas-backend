@@ -84,12 +84,12 @@ class AccountLifecycleTest {
     @Test
     void archivar_reactivar_y_borrar_con_sus_movimientos() {
         String cash = account("Efectivo", "CASH");
-        String bank = account("Interbank", "BANK");
+        String bank = account("Interbank", "SAVINGS");
         transfer(bank, cash, 200);
 
         call(HttpMethod.DELETE, "/accounts/" + bank, null).expectStatus().isNoContent();
         assertThat(list("/accounts")).extracting(a -> a.get("name")).containsExactly("Efectivo");
-        call(HttpMethod.POST, "/accounts", Map.of("name", "INTERBANK", "type", "BANK", "currency", "PEN")).expectStatus().isEqualTo(422);
+        call(HttpMethod.POST, "/accounts", Map.of("name", "INTERBANK", "type", "SAVINGS", "currency", "PEN")).expectStatus().isEqualTo(422);
         assertThat(send(HttpMethod.POST, "/accounts/" + bank + "/restore", null)).containsEntry("archived", false);
         assertThat(balance(bank)).isEqualByComparingTo("800");
 
@@ -100,13 +100,40 @@ class AccountLifecycleTest {
         call(HttpMethod.DELETE, "/accounts/" + bank + "?withTransactions=true", null).expectStatus().isNoContent();
         assertThat(balance(cash)).isEqualByComparingTo("1000");
         call(HttpMethod.POST, "/accounts/" + bank + "/restore", null).expectStatus().isNotFound();
-        assertThat(balance(account("Interbank", "BANK"))).isEqualByComparingTo("1000");
+        assertThat(balance(account("Interbank", "SAVINGS"))).isEqualByComparingTo("1000");
+    }
+
+    /** Dos cuentas con el mismo nombre: la base las admite y el CSV las distingue como espera la importación. */
+    @Test
+    void el_mismo_nombre_con_otro_tipo_y_un_tipo_propio() {
+        String type = (String) send(HttpMethod.POST, "/account-types", Map.of("name", "Caja")).get("id");
+        call(HttpMethod.POST, "/account-types", Map.of("name", "CAJA")).expectStatus().isEqualTo(422);
+        String savings = account("Interbank", "SAVINGS");
+        String card = account("Interbank", "CREDIT_CARD");
+        Map<String, Object> custom = Map.of("name", "Interbank", "type", "CUSTOM", "customTypeId", type, "currency", "PEN");
+        String box = (String) send(HttpMethod.POST, "/accounts", custom).get("id");
+        call(HttpMethod.POST, "/accounts", custom).expectStatus().isEqualTo(422).expectBody().jsonPath("$.code").isEqualTo("ACCOUNT_NAME_TAKEN");
+        assertThat(list("/accounts/balances")).filteredOn(b -> b.get("accountId").equals(box)).first()
+                .satisfies(b -> assertThat(b).containsEntry("type", "CUSTOM").containsEntry("customTypeId", type));
+        call(HttpMethod.DELETE, "/account-types/" + type, null).expectStatus().isEqualTo(409)
+                .expectBody().jsonPath("$.code").isEqualTo("ACCOUNT_TYPE_IN_USE");
+
+        transfer(savings, card, 50);
+        transfer(box, savings, 20);
+        String csv = new String(call(HttpMethod.GET, "/reports/export.csv?from=2026-01-01&to=2026-01-31", null).expectStatus().isOk()
+                .expectBody().returnResult().getResponseBody(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(csv).contains("Interbank (Cuenta de ahorro PEN)", "Interbank (Tarjeta de crédito PEN)", "Interbank (Caja PEN)");
+
+        call(HttpMethod.DELETE, "/accounts/" + box + "?withTransactions=true", null).expectStatus().isNoContent();
+        call(HttpMethod.DELETE, "/account-types/" + type, null).expectStatus().isNoContent();
+        assertThat(list("/account-types")).isEmpty();
+        send(HttpMethod.POST, "/account-types", Map.of("name", "Caja"));
     }
 
     /** Al borrar los pagos se reabre el plan de cuotas de la propia tarjeta: se rechaza y todo queda como estaba. */
     @Test
     void si_no_se_puede_borrar_del_todo_no_se_borra_nada() {
-        String bank = account("Interbank", "BANK");
+        String bank = account("Interbank", "SAVINGS");
         String card = account("Crédito BCP", "CREDIT_CARD");
         transfer(bank, card, 50);
         Map<String, Object> plan = new HashMap<>(Map.of("cardAccountId", card, "description", "Laptop", "principalAmount", 300,

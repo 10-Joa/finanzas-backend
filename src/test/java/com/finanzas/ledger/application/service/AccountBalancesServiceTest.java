@@ -21,7 +21,7 @@ class AccountBalancesServiceTest {
     private final LedgerScenario s = new LedgerScenario();
 
     private void balance(String name, AccountType type, String amount, String currency) {
-        s.balanceQuery.add(new AccountBalance(UUID.randomUUID(), name, type, Money.of(amount, currency)));
+        s.balanceQuery.add(new AccountBalance(UUID.randomUUID(), name, type, null, Money.of(amount, currency)));
     }
 
     private void rate(String from, String to, LocalDate date, String value) {
@@ -43,7 +43,7 @@ class AccountBalancesServiceTest {
 
     @Test
     void una_cuenta_en_dolares_se_convierte_con_el_ultimo_tipo_de_cambio_guardado() {
-        balance("Interbank USD", AccountType.BANK, "150", "USD");
+        balance("Interbank USD", AccountType.SAVINGS, "150", "USD");
         rate("USD", "PEN", LocalDate.of(2026, 12, 1), "3.70");
         rate("USD", "PEN", LocalDate.of(2026, 12, 5), "3.74");
 
@@ -55,7 +55,7 @@ class AccountBalancesServiceTest {
 
     @Test
     void usa_el_tipo_de_cambio_guardado_al_reves_y_ignora_los_de_fechas_futuras() {
-        balance("Interbank USD", AccountType.BANK, "100", "USD");
+        balance("Interbank USD", AccountType.SAVINGS, "100", "USD");
         rate("PEN", "USD", LocalDate.of(2026, 12, 1), "0.25");
         rate("PEN", "USD", LocalDate.of(2026, 12, 20), "0.50");   // posterior a hoy (7 dic): no cuenta
         assertThat(balances().get(0).balanceBase()).isEqualTo(Money.of("400.00", "PEN"));
@@ -64,7 +64,7 @@ class AccountBalancesServiceTest {
     @Test
     void sin_tipo_de_cambio_el_saldo_base_queda_vacio_solo_en_esas_cuentas() {
         balance("Mi efectivo", AccountType.CASH, "10", "PEN");
-        balance("Interbank USD", AccountType.BANK, "100", "USD");
+        balance("Interbank USD", AccountType.SAVINGS, "100", "USD");
         List<AccountBalanceView> views = balances();
         assertThat(views.get(0).balanceBase()).isNotNull();
         assertThat(views.get(1).balanceBase()).isNull();

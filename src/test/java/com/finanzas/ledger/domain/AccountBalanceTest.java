@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class AccountBalanceTest {
 
     private static AccountBalance balance(AccountType type, String amount) {
-        return new AccountBalance(UUID.randomUUID(), "X", type, Money.of(amount, "PEN"));
+        return new AccountBalance(UUID.randomUUID(), "X", type, null, Money.of(amount, "PEN"));
     }
 
     @Test
@@ -26,6 +26,6 @@ class AccountBalanceTest {
     @Test
     void las_demas_cuentas_no_tienen_deuda() {
         assertThat(balance(AccountType.CASH, "-5").debt()).isNull();
-        assertThat(balance(AccountType.BANK, "100").debt()).isNull();
+        assertThat(balance(AccountType.SAVINGS, "100").debt()).isNull();
     }
 }

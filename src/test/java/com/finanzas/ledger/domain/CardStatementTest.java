@@ -19,7 +19,7 @@ class CardStatementTest {
     private static final LocalDate CLOSING = LocalDate.of(2026, 12, 20);
     private static final LocalDate DUE = LocalDate.of(2027, 1, 15);
 
-    private final Account card = Account.create(WS, "Crédito BCP", AccountType.CREDIT_CARD, Money.of("0", "PEN"), null, 20, 15, null);
+    private final Account card = Account.create(WS, "Crédito BCP", AccountType.CREDIT_CARD, null, Money.of("0", "PEN"), null, 20, 15, null);
 
     @Test
     void arma_el_estado_con_los_montos_en_la_moneda_de_la_tarjeta() {
@@ -39,7 +39,7 @@ class CardStatementTest {
 
     @Test
     void solo_las_tarjetas_de_credito_tienen_estados() {
-        Account cash = Account.create(WS, "Efectivo", AccountType.CASH, Money.of("0", "PEN"), null, null, null, null);
+        Account cash = Account.create(WS, "Efectivo", AccountType.CASH, null, Money.of("0", "PEN"), null, null, null, null);
         assertThat(Expect.thrown(BusinessRuleException.class, () -> CardStatement.of(cash, DEC, CLOSING, DUE, null, null, null)).code())
                 .isEqualTo("NOT_A_CREDIT_CARD");
     }

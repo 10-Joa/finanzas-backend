@@ -24,13 +24,13 @@ class TransactionTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 7);
 
     private final Account cash = account("Mi efectivo", AccountType.CASH, "PEN");
-    private final Account bank = account("Interbank", AccountType.BANK, "PEN");
-    private final Account usd = account("Interbank USD", AccountType.BANK, "USD");
+    private final Account bank = account("Interbank", AccountType.SAVINGS, "PEN");
+    private final Account usd = account("Interbank USD", AccountType.SAVINGS, "USD");
     private final Category food = Category.create(WS, "Comida", CategoryKind.EXPENSE, null);
     private final Category salary = Category.create(WS, "Sueldo", CategoryKind.INCOME, null);
 
     private static Account account(String name, AccountType type, String currency) {
-        return Account.create(WS, name, type, Money.of("0", currency), null, null, null, null);
+        return Account.create(WS, name, type, null, Money.of("0", currency), null, null, null, null);
     }
 
     private static BigDecimal n(String v) {

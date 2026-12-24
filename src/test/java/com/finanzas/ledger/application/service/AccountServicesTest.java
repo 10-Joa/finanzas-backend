@@ -37,7 +37,7 @@ class AccountServicesTest {
 
     @Test
     void el_saldo_inicial_por_defecto_es_cero_y_la_moneda_se_normaliza() {
-        Account a = s.createAccount(s.owner(), new AccountCommand("Billetera", "cash", " usd ", null, null, null, null, null));
+        Account a = s.createAccount(s.owner(), new AccountCommand("Billetera", "cash", null, " usd ", null, null, null, null, null));
         assertThat(a.openingBalance().amount()).isEqualByComparingTo("0");
         assertThat(a.currency().getCurrencyCode()).isEqualTo("USD");
     }
@@ -79,7 +79,7 @@ class AccountServicesTest {
     @Test
     void los_campos_de_tarjeta_en_otra_cuenta_son_card_fields_not_allowed() {
         BusinessRuleException e = Expect.thrown(BusinessRuleException.class, () -> s.manageAccounts.create(s.editor(),
-                new AccountCommand("Efectivo", "CASH", "PEN", null, null, 20, null, null)).block());
+                new AccountCommand("Efectivo", "CASH", null, "PEN", null, null, 20, null, null)).block());
         assertThat(e.code()).isEqualTo("CARD_FIELDS_NOT_ALLOWED");
         assertThat(s.accounts.all()).isEmpty();
     }
@@ -96,7 +96,7 @@ class AccountServicesTest {
         };
         for (String[] c : cases) {
             ValidationException e = Expect.thrown(ValidationException.class, () -> s.manageAccounts.create(s.editor(),
-                    new AccountCommand(c[0], c[1], c[2], null, null, null, null, null)).block());
+                    new AccountCommand(c[0], c[1], null, c[2], null, null, null, null, null)).block());
             assertThat(e.field()).isEqualTo(c[3]);
         }
         assertThat(s.accounts.all()).isEmpty();
@@ -116,7 +116,7 @@ class AccountServicesTest {
         Account a = s.createAccount(s.editor(), s.cash("Efectivo"));
 
         Account updated = s.manageAccounts.update(s.editor(), a.id(),
-                new AccountCommand("Caja chica", "CASH", "PEN", null, null, null, null, null)).block();
+                new AccountCommand("Caja chica", "CASH", null, "PEN", null, null, null, null, null)).block();
 
         assertThat(updated.id()).isEqualTo(a.id());
         assertThat(updated.name()).isEqualTo("Caja chica");
@@ -135,18 +135,20 @@ class AccountServicesTest {
     }
 
     @Test
-    void con_movimientos_no_se_cambia_la_moneda_ni_el_tipo() {
+    void con_movimientos_no_se_cambia_la_moneda_ni_que_sea_tarjeta_pero_si_la_etiqueta() {
         Account a = s.createAccount(s.editor(), s.cash("Efectivo"));
         s.usage.accountHasTransactions(a.id());
 
-        AccountCommand toUsd = new AccountCommand("Efectivo", "CASH", "USD", null, null, null, null, null);
-        AccountCommand toBank = new AccountCommand("Efectivo", "BANK", "PEN", null, null, null, null, null);
+        AccountCommand toUsd = new AccountCommand("Efectivo", "CASH", null, "USD", null, null, null, null, null);
+        AccountCommand toCard = new AccountCommand("Efectivo", "CREDIT_CARD", null, "PEN", null, null, null, null, null);
         assertThat(Expect.thrown(BusinessRuleException.class, () -> s.manageAccounts.update(s.editor(), a.id(), toUsd).block()).code())
                 .isEqualTo("ACCOUNT_HAS_TRANSACTIONS");
-        assertThat(Expect.thrown(BusinessRuleException.class, () -> s.manageAccounts.update(s.editor(), a.id(), toBank).block()).code())
+        assertThat(Expect.thrown(BusinessRuleException.class, () -> s.manageAccounts.update(s.editor(), a.id(), toCard).block()).code())
                 .isEqualTo("ACCOUNT_HAS_TRANSACTIONS");
         assertThat(s.accounts.all().get(0).currency().getCurrencyCode()).isEqualTo("PEN");
 
+        AccountCommand toSavings = new AccountCommand("Efectivo", "SAVINGS", null, "PEN", null, null, null, null, null);
+        assertThat(s.manageAccounts.update(s.editor(), a.id(), toSavings).block().type().name()).isEqualTo("SAVINGS");
         // renombrar sí se puede aunque tenga movimientos
         assertThat(s.manageAccounts.update(s.editor(), a.id(), s.cash("Caja")).block().name()).isEqualTo("Caja");
     }
@@ -155,16 +157,16 @@ class AccountServicesTest {
     void sin_movimientos_si_se_cambia_la_moneda_o_el_tipo() {
         Account a = s.createAccount(s.editor(), s.cash("Efectivo"));
         Account updated = s.manageAccounts.update(s.editor(), a.id(),
-                new AccountCommand("Efectivo", "BANK", "USD", new BigDecimal("10"), null, null, null, null)).block();
+                new AccountCommand("Efectivo", "SAVINGS", null, "USD", new BigDecimal("10"), null, null, null, null)).block();
         assertThat(updated.currency().getCurrencyCode()).isEqualTo("USD");
-        assertThat(updated.type().name()).isEqualTo("BANK");
+        assertThat(updated.type().name()).isEqualTo("SAVINGS");
     }
 
     @Test
     void pasar_a_una_cuenta_normal_con_campos_de_tarjeta_es_card_fields_not_allowed() {
         Account card = s.createAccount(s.editor(), s.card("Crédito"));
         BusinessRuleException e = Expect.thrown(BusinessRuleException.class, () -> s.manageAccounts.update(s.editor(), card.id(),
-                new AccountCommand("Crédito", "BANK", "PEN", null, null, 20, 15, new BigDecimal("3000"))).block());
+                new AccountCommand("Crédito", "SAVINGS", null, "PEN", null, null, 20, 15, new BigDecimal("3000"))).block());
         assertThat(e.code()).isEqualTo("CARD_FIELDS_NOT_ALLOWED");
     }
 
