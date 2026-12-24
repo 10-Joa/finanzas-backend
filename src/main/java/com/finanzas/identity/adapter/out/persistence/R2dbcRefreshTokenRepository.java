@@ -67,6 +67,15 @@ class R2dbcRefreshTokenRepository implements RefreshTokenRepository {
     }
 
     @Override
+    public Mono<Void> replaceSuccessor(UUID id, UUID replacedBy) {
+        return db.sql("UPDATE refresh_tokens SET replaced_by = :replacedBy WHERE id = :id AND replaced_by IS NOT NULL")
+                .bind("replacedBy", replacedBy)
+                .bind("id", id)
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    @Override
     public Mono<Void> revokeAllForUser(UserId userId, Instant at) {
         return db.sql("UPDATE refresh_tokens SET revoked_at = :at WHERE user_id = :user AND revoked_at IS NULL")
                 .bind("at", RowMapping.timestamp(at))

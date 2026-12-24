@@ -1,6 +1,7 @@
 package com.finanzas.identity.domain;
 
 import com.finanzas.shared.domain.UserId;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -19,8 +20,13 @@ public record RefreshToken(UUID id, UserId userId, String tokenHash, Instant exp
         return !now.isBefore(expiresAt);
     }
 
-    /** Si fue reemplazado por otro, un nuevo uso suyo indica que alguien lo copió. */
+    /** Si fue reemplazado por otro, un nuevo uso suyo indica que alguien lo copió (salvo dentro del margen). */
     public boolean wasRotated() {
         return replacedBy != null;
+    }
+
+    /** Si se reemplazó hace tan poco que lo más probable es que la respuesta con el nuevo no haya llegado. */
+    public boolean wasJustRotated(Instant now, Duration grace) {
+        return wasRotated() && isRevoked() && now.isBefore(revokedAt.plus(grace));
     }
 }
