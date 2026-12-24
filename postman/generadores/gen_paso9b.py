@@ -62,7 +62,7 @@ prep = {"name": "00 · Preparación", "item": [
     req("5. Beto acepta", "POST", "invitations/accept", "viewer", status(200), body={"token": V("inviteToken")}, ws=None),
     req("6. Espacio personal de Beto", "GET", "workspaces", "viewer", status(200) + "\n" + setvar("viewerPersonalWsId", "pm.response.json().find(w => w.role === 'OWNER').id"), ws=None),
     req("7. Cuenta «Banco» con 10000", "POST", "accounts", "owner", status(201) + "\n" + setvar("bankId", "pm.response.json().id"),
-        body={"name": "Banco", "type": "BANK", "currency": "PEN", "openingBalance": 10000}),
+        body={"name": "Banco", "type": "SAVINGS", "currency": "PEN", "openingBalance": 10000}),
     account("8", "Ahorro", "savingsId", "SAVINGS"),
     account("9", "Ahorro Dólares", "usdId", "SAVINGS", "USD"),
 ]}

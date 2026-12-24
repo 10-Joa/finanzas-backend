@@ -593,7 +593,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Banco\",\n  \"type\": \"BANK\",\n  \"currency\": \"PEN\"\n}",
+              "raw": "{\n  \"name\": \"Banco\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"PEN\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -656,7 +656,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Dólares\",\n  \"type\": \"BANK\",\n  \"currency\": \"USD\"\n}",
+              "raw": "{\n  \"name\": \"Dólares\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"USD\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

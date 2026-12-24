@@ -65,8 +65,8 @@ prep = {"name": "00 · Preparación", "item": [
     req("6. Espacio personal de Beto", "GET", "workspaces", "viewer", status(200) + "\n" + setvar("viewerPersonalWsId", "pm.response.json().find(w => w.role === 'OWNER').id"), ws=None),
     req("7. Categoría «Proyectos»", "GET", "categories", "owner", status(200) + "\n" + setvar("projectsCatId", "pm.response.json().find(c => c.name === 'Proyectos').id")),
     req("8. Cuenta «Banco» con 10000", "POST", "accounts", "owner", status(201) + "\n" + setvar("bankId", "pm.response.json().id"),
-        body={"name": "Banco", "type": "BANK", "currency": "PEN", "openingBalance": 10000}),
-    account("9", "Banco Dólares", "usdId", "BANK", "USD"),
+        body={"name": "Banco", "type": "SAVINGS", "currency": "PEN", "openingBalance": 10000}),
+    account("9", "Banco Dólares", "usdId", "SAVINGS", "USD"),
 ]}
 
 create = {"name": "01 · Proyecto, áreas y trabajos", "item": [

@@ -4,7 +4,7 @@ prep = {"name": "00 · Preparación", "item": [
     register("owner", "Ana Dueña", 11, True), register("viewer", "Beto Visualizador", 11), workspace(3),
     invite(4, "viewer", "Beto", "VIEWER"), accept(5, "viewer", "Beto"),
     req("6. Espacio personal de Beto", "GET", "workspaces", "viewer", status(200) + "\n" + setvar("viewerPersonalWsId", "pm.response.json().find(w => w.role === 'OWNER').id"), ws=None),
-    account("7", "Banco", "bankId", "BANK"), account("8", "Ahorros", "savingsId", "BANK"), account("9", "Dólares", "usdId", "BANK", "USD"),
+    account("7", "Banco", "bankId", "SAVINGS"), account("8", "Ahorros", "savingsId", "SAVINGS"), account("9", "Dólares", "usdId", "SAVINGS", "USD"),
     category("10", "Comidas fuera", "foodId"), category("11", "Honorarios", "incomeId", "INCOME"),
 ]}
 

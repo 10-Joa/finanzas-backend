@@ -68,8 +68,8 @@ prep = {"name": "00 · Preparación", "item": [
     req("7. Espacio personal de Beto", "GET", "workspaces", "viewer", status(200) + "\n" + setvar("viewerPersonalWsId", "pm.response.json().find(w => w.role === 'OWNER').id"), ws=None),
     req("8. Categorías de Hogar", "GET", "categories", "owner", status(200) + "\nconst b = pm.response.json();\n" + setvar("foodId", "b.find(c => c.name === 'Comida').id") + "\n" + setvar("salaryId", "b.find(c => c.name === 'Sueldo').id")),
     account("9", "Mi efectivo (PEN)", "owner", "wsId", "cashId", {"name": "Mi efectivo", "type": "CASH", "currency": "PEN", "openingBalance": 1300}),
-    account("10", "Interbank (PEN)", "owner", "wsId", "bankId", {"name": "Interbank", "type": "BANK", "currency": "PEN", "openingBalance": 100}),
-    account("11", "Interbank USD (USD)", "owner", "wsId", "usdId", {"name": "Interbank USD", "type": "BANK", "currency": "USD", "openingBalance": 50}),
+    account("10", "Interbank (PEN)", "owner", "wsId", "bankId", {"name": "Interbank", "type": "SAVINGS", "currency": "PEN", "openingBalance": 100}),
+    account("11", "Interbank USD (USD)", "owner", "wsId", "usdId", {"name": "Interbank USD", "type": "SAVINGS", "currency": "USD", "openingBalance": 50}),
     account("12", "Caja de Negocio (USD)", "owner", "ws2Id", "ws2AccountId", {"name": "Caja", "type": "CASH", "currency": "USD"}),
 ]}
 
@@ -182,8 +182,8 @@ sal = {"name": "04 · Saldos (espacio dedicado, números exactos)", "item": [
     workspace("1", "Saldos", "PEN", "ws3Id"),
     req("2. Categorías de «Saldos»", "GET", "categories", "owner", status(200) + "\nconst b = pm.response.json();\n" + setvar("food3Id", "b.find(c => c.name === 'Comida').id") + "\n" + setvar("salary3Id", "b.find(c => c.name === 'Sueldo').id"), ws="ws3Id"),
     account("3", "Efectivo 1000", "owner", "ws3Id", "cash3Id", {"name": "Efectivo", "type": "CASH", "currency": "PEN", "openingBalance": 1000}),
-    account("4", "Banco 500", "owner", "ws3Id", "bank3Id", {"name": "Banco", "type": "BANK", "currency": "PEN", "openingBalance": 500}),
-    account("5", "Dólares 100", "owner", "ws3Id", "usd3Id", {"name": "Dólares", "type": "BANK", "currency": "USD", "openingBalance": 100}),
+    account("4", "Banco 500", "owner", "ws3Id", "bank3Id", {"name": "Banco", "type": "SAVINGS", "currency": "PEN", "openingBalance": 500}),
+    account("5", "Dólares 100", "owner", "ws3Id", "usd3Id", {"name": "Dólares", "type": "SAVINGS", "currency": "USD", "openingBalance": 100}),
     account("6", "Tarjeta", "owner", "ws3Id", "card3Id", {"name": "Tarjeta", "type": "CREDIT_CARD", "currency": "PEN", "closingDay": 20, "dueDay": 15, "creditLimit": 3000}),
     req("7. Tipo de cambio USD→PEN 3.74", "POST", "exchange-rates", "owner", status(201), body={"fromCurrency": "USD", "toCurrency": "PEN", "date": V("today"), "rate": 3.74}, ws="ws3Id"),
     req("8. Ingreso al banco +200", "POST", "transactions", "owner", status(201), body=tx("INCOME", 200, "bank3Id", category="salary3Id"), ws="ws3Id"),

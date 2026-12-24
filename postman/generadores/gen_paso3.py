@@ -108,16 +108,16 @@ const b = pm.response.json();
 pm.test('con corte, pago, límite y enlace', () => { pm.expect(b.type).to.eql('CREDIT_CARD'); pm.expect(b.closingDay).to.eql(20); pm.expect(b.dueDay).to.eql(15); pm.expect(b.creditLimit).to.eql(3000); pm.expect(b.paymentUrl).to.eql('https://www.bcp.com.pe'); });""",
         body={"name": "Crédito BCP", "type": "CREDIT_CARD", "currency": "PEN", "closingDay": 20, "dueDay": 15, "creditLimit": 3000, "paymentUrl": "https://www.bcp.com.pe"}),
     req("5. Enlace peligroso javascript: (400)", "POST", "accounts", "owner", problem(400, "VALIDATION_ERROR"),
-        body={"name": "Mala", "type": "BANK", "currency": "PEN", "paymentUrl": "javascript:alert(1)"}, desc="Solo se admiten enlaces http/https: el enlace se muestra como botón «Abrir banco»."),
-    req("6. Moneda inválida (400)", "POST", "accounts", "owner", problem(400, "VALIDATION_ERROR"), body={"name": "X", "type": "BANK", "currency": "ZZZ"}),
-    req("7. Nombre de 81 caracteres (400)", "POST", "accounts", "owner", problem(400, "VALIDATION_ERROR"), body={"name": "x" * 81, "type": "BANK", "currency": "PEN"}),
-    req("8. Saldo con 3 decimales (400)", "POST", "accounts", "owner", problem(400, "VALIDATION_ERROR"), body={"name": "Y", "type": "BANK", "currency": "PEN", "openingBalance": 10.005}),
+        body={"name": "Mala", "type": "SAVINGS", "currency": "PEN", "paymentUrl": "javascript:alert(1)"}, desc="Solo se admiten enlaces http/https: el enlace se muestra como botón «Abrir banco»."),
+    req("6. Moneda inválida (400)", "POST", "accounts", "owner", problem(400, "VALIDATION_ERROR"), body={"name": "X", "type": "SAVINGS", "currency": "ZZZ"}),
+    req("7. Nombre de 81 caracteres (400)", "POST", "accounts", "owner", problem(400, "VALIDATION_ERROR"), body={"name": "x" * 81, "type": "SAVINGS", "currency": "PEN"}),
+    req("8. Saldo con 3 decimales (400)", "POST", "accounts", "owner", problem(400, "VALIDATION_ERROR"), body={"name": "Y", "type": "SAVINGS", "currency": "PEN", "openingBalance": 10.005}),
     req("9. Listar en el orden de creación (200)", "GET", "accounts", "viewer", status(200) + "\npm.test('Mi efectivo y Crédito BCP', () => pm.expect(pm.response.json().map(a => a.name)).to.eql(['Mi efectivo', 'Crédito BCP']));"),
     req("10. Detalle (200)", "GET", "accounts/{{cashId}}", "viewer", status(200) + "\npm.test('es Mi efectivo', () => pm.expect(pm.response.json().name).to.eql('Mi efectivo'));"),
     req("11. Detalle inexistente (404)", "GET", "accounts/00000000-0000-4000-8000-000000000000", "viewer", problem(404, "NOT_FOUND")),
     req("12. Editar sin enviar saldo: se conserva (200)", "PUT", "accounts/{{cashId}}", "owner", status(200) + "\npm.test('renombrada y saldo intacto', () => { const b = pm.response.json(); pm.expect(b.name).to.eql('Efectivo'); pm.expect(b.openingBalance).to.eql(1300); });",
         body={"name": "Efectivo", "type": "CASH", "currency": "PEN"}),
-    req("13. Editar con el nombre de otra cuenta (422)", "PUT", "accounts/{{cashId}}", "owner", problem(422, "ACCOUNT_NAME_TAKEN"), body={"name": "crédito bcp", "type": "CASH", "currency": "PEN"}),
+    req("13. El nombre de la tarjeta vale en una cuenta de otro tipo (200)", "PUT", "accounts/{{cashId}}", "owner", status(200), body={"name": "crédito bcp", "type": "CASH", "currency": "PEN"}),
     req("14. Beto (VIEWER) intenta crear (403 ROLE_INSUFFICIENT)", "POST", "accounts", "viewer", problem(403, "ROLE_INSUFFICIENT"), body={"name": "Hack", "type": "CASH", "currency": "PEN"}),
     req("15. Mismo nombre en el espacio «Negocio» (201)", "POST", "accounts", "owner", status(201) + "\n" + setvar("ws2AccountId", "pm.response.json().id"),
         body={"name": "Efectivo", "type": "CASH", "currency": "USD"}, ws="ws2Id", desc="El nombre solo debe ser único dentro de cada espacio."),
@@ -149,7 +149,23 @@ pm.test('fechas y montos', () => { pm.expect(b.period).to.eql('2026-12'); pm.exp
     req("12. Los estados de Hogar no existen en «Negocio» (404)", "GET", "accounts/{{cardId}}/statements", "owner", problem(404, "NOT_FOUND"), ws="ws2Id"),
 ]}
 
-iso = {"name": "04 · Cabecera y aislamiento", "item": [
+types = {"name": "04 · Tipos de cuenta propios", "item": [
+    req("1. Crear el tipo «Inversión» (201)", "POST", "account-types", "owner", status(201) + "\n" + setvar("typeId", "pm.response.json().id"), body={"name": "Inversión"}),
+    req("2. Un tipo con el nombre de uno de la app (422 ACCOUNT_TYPE_NAME_TAKEN)", "POST", "account-types", "owner", problem(422, "ACCOUNT_TYPE_NAME_TAKEN"), body={"name": "efectivo"}),
+    req("3. Beto (VIEWER) intenta crear (403 ROLE_INSUFFICIENT)", "POST", "account-types", "viewer", problem(403, "ROLE_INSUFFICIENT"), body={"name": "Hack"}),
+    req("4. Otra «Billetera», de tipo «Inversión» (201)", "POST", "accounts", "owner", status(201) + "\n" + setvar("ownTypeAccountId", "pm.response.json().id"),
+        body={"name": "Billetera", "type": "CUSTOM", "customTypeId": "{{typeId}}", "currency": "PEN"}, desc="Dos cuentas pueden llamarse igual si cambia el tipo o la moneda."),
+    req("5. Pasarla a efectivo choca con la otra «Billetera» (422 ACCOUNT_NAME_TAKEN)", "PUT", "accounts/{{ownTypeAccountId}}", "owner", problem(422, "ACCOUNT_NAME_TAKEN"),
+        body={"name": "billetera", "type": "CASH", "currency": "PEN"}),
+    req("6. El tipo «BANK» ya no existe (400)", "POST", "accounts", "owner", problem(400, "VALIDATION_ERROR"), body={"name": "Banco", "type": "BANK", "currency": "PEN"}),
+    req("7. Renombrar el tipo (200)", "PUT", "account-types/{{typeId}}", "owner", status(200), body={"name": "Inversiones"}),
+    req("8. Listar los tipos (200)", "GET", "account-types", "viewer", status(200) + "\npm.test('solo Inversiones', () => pm.expect(pm.response.json().map(t => t.name)).to.eql(['Inversiones']));"),
+    req("9. Borrar un tipo en uso (409 ACCOUNT_TYPE_IN_USE)", "DELETE", "account-types/{{typeId}}", "owner", problem(409, "ACCOUNT_TYPE_IN_USE")),
+    req("10. Borrar la cuenta que lo usa (204)", "DELETE", "accounts/{{ownTypeAccountId}}", "owner", status(204)),
+    req("11. Ahora el tipo se borra (204)", "DELETE", "account-types/{{typeId}}", "owner", status(204)),
+]}
+
+iso = {"name": "05 · Cabecera y aislamiento", "item": [
     req("1. Sin X-Workspace-Id (400 WORKSPACE_HEADER_REQUIRED)", "GET", "accounts", "owner", problem(400, "WORKSPACE_HEADER_REQUIRED"), ws=None),
     req("2. Con el espacio personal de Beto, siendo Ana (403 NOT_A_MEMBER)", "GET", "accounts", "owner", problem(403, "NOT_A_MEMBER"), ws="viewerPersonalWsId",
         desc="Ana manda el id de un espacio al que no pertenece."),
@@ -178,12 +194,12 @@ GUARD = r'''
 
 coll = {
   "info": {"name": "Finanzas API · Paso 3: Cuentas, estados de tarjeta y categorías",
-           "description": "Prueba de los 11 endpoints de Accounts y Categories del módulo ledger. Ejecuta la colección COMPLETA y EN ORDEN con el Collection Runner: cada carpeta depende de las anteriores.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo. Cada corrida registra 2 personas nuevas (Ana dueña y Beto visualizador) y crea dos espacios, así que se puede repetir.",
+           "description": "Prueba de los 15 endpoints de Accounts y Categories del módulo ledger. Ejecuta la colección COMPLETA y EN ORDEN con el Collection Runner: cada carpeta depende de las anteriores.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo. Cada corrida registra 2 personas nuevas (Ana dueña y Beto visualizador) y crea dos espacios, así que se puede repetir.",
            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
   "variable": [{"key": k, "value": ""} for k in ["runId", "ownerEmail", "ownerToken", "ownerId", "viewerEmail", "viewerToken", "viewerId",
-      "wsId", "ws2Id", "viewerPersonalWsId", "inviteToken", "comidaId", "gymId", "desayunoId", "cashId", "cardId", "walletId", "ws2AccountId"]]
+      "wsId", "ws2Id", "viewerPersonalWsId", "inviteToken", "comidaId", "gymId", "desayunoId", "cashId", "cardId", "walletId", "ws2AccountId", "typeId", "ownTypeAccountId"]]
       + [{"key": "baseUrl", "value": "http://localhost:8080/api/v1"}],
-  "item": [prep, cat, acc, st, iso],
+  "item": [prep, cat, acc, st, types, iso],
   "event": [ev("prerequest", GUARD)],
 }
 json.dump(coll, open("finanzas-paso3.postman_collection.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)

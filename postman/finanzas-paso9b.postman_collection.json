@@ -490,7 +490,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Banco\",\n  \"type\": \"BANK\",\n  \"currency\": \"PEN\",\n  \"openingBalance\": 10000\n}",
+              "raw": "{\n  \"name\": \"Banco\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"PEN\",\n  \"openingBalance\": 10000\n}",
               "options": {
                 "raw": {
                   "language": "json"
