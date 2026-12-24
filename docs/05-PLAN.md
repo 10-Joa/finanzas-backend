@@ -800,11 +800,13 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
+> **Estado:** F0 hecho; siguiente, F1. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 
 | Paso | Qué se construye | Necesita backend |
 |---|---|---|
-| F0 · Fundación del repo `finanzas-web` | Angular estable (componentes standalone, signals, OnPush, TypeScript estricto, ESLint y Prettier); estructura por funcionalidades con carga diferida; tokens de diseño (sección 5 de `04-FRONT.md`); cliente HTTP **generado desde `openapi.yaml`**; interceptores: `Authorization`, **renovación automática** (ante un 401 `AUTH_TOKEN_INVALID` pide un `refresh` una sola vez y reintenta las peticiones en espera), `X-Request-Id` (`crypto.randomUUID()`), `X-Workspace-Id` y traducción de `problem+json` (mostrar el `code`/`detail` y el `requestId` como «código de soporte»); `LOCALE_ID` y moneda por espacio; layout responsive (barra lateral, riel y barra inferior) | paso 1 |
+| F0 · Fundación del repo `finanzas-web` · **Hecho** | Angular estable (componentes standalone, signals, OnPush, TypeScript estricto, ESLint y Prettier); estructura por funcionalidades con carga diferida; tokens de diseño (sección 5 de `04-FRONT.md`); cliente HTTP **generado desde `openapi.yaml`**; interceptores: `Authorization`, **renovación automática** (ante un 401 `AUTH_TOKEN_INVALID` pide un `refresh` una sola vez y reintenta las peticiones en espera), `X-Request-Id` (`crypto.randomUUID()`), `X-Workspace-Id` y traducción de `problem+json` (mostrar el `code`/`detail` y el `requestId` como «código de soporte»); `LOCALE_ID` y moneda por espacio; layout responsive (barra lateral, riel y barra inferior) | paso 1 |
 | F1 · Acceso | Login, Crear cuenta, Recuperar contraseña, Revisa tu correo, Nueva contraseña, Cambiar contraseña. **Decisión a tomar aquí:** dónde guardar los tokens (access en memoria; refresh en `sessionStorage` o `IndexedDB`; la alternativa de cookie `HttpOnly` exige un cambio de contrato) | paso 1 |
 | F2 · Espacios y ajustes | Configuración inicial (zona detectada con `Intl`), Cambiar de espacio, Ajustes (workspace, miembros y roles, módulos activos), Invitar miembro (correo, WhatsApp `wa.me`, copiar enlace), Confirmar correo, Aceptar invitación e Invitación sin cuenta (el token se lee del fragmento `#token=` y se limpia la URL) | paso 2 |
 | F3 · Cuentas y categorías | Cuentas (web y móvil), Nueva cuenta, Estado de cuenta de tarjeta, gestión de categorías en Ajustes | paso 3 |
