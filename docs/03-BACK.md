@@ -1710,6 +1710,12 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 | Contrato | `required` en las respuestas, con los campos que vienen siempre. **Todo campo nuevo de una respuesta debe decidirlo:** si el DTO puede llevarlo a `null`, no es `required` |
 | Contrato | Errores que el API ya devolvía y no estaban declarados: 401 en `login` y `refresh`, y 403, 404 o 422 en otras nueve operaciones |
 
+## G30. Paso 19 implementado: cambiar la contraseña quita el bloqueo de inicio de sesión
+
+**Estado:** hecho. Precisa la decisión 6 de `docs/adr/0024`. Sin migraciones ni cambios de contrato.
+
+Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiarla desde Ajustes cierra todas las sesiones y obliga a entrar otra vez, así que `ChangePasswordService` olvida esos intentos al terminar, como ya hacía `ResetPasswordService`. Fallar la contraseña actual no los borra.
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)

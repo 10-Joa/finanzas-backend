@@ -2,6 +2,7 @@ package com.finanzas.identity.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.identity.adapter.out.security.InMemoryLoginAttemptTracker;
 import com.finanzas.identity.application.port.in.AuthSession;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
@@ -29,7 +30,7 @@ class ValidateSessionServiceTest {
     private final RefreshSessionService refresh = new RefreshSessionService(refreshTokens, users, opaque, sessions, new PassThroughTransactionRunner(), TestProperties.defaults(), clock);
     private final LogoutService logout = new LogoutService(refreshTokens, opaque, clock);
     private final ChangePasswordService change = new ChangePasswordService(new InMemoryPasswordResetTokenRepository(), users, refreshTokens, new FakePasswordHasher(),
-            new PassThroughTransactionRunner(), clock);
+            new PassThroughTransactionRunner(), clock, new InMemoryLoginAttemptTracker(TestProperties.defaults(), clock));
     private User user;
 
     private AuthSession open() {
