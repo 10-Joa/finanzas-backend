@@ -1,6 +1,7 @@
 package com.finanzas.identity.application.service;
 
 import com.finanzas.identity.application.port.in.ChangePasswordUseCase;
+import com.finanzas.identity.application.port.out.LoginAttemptTracker;
 import com.finanzas.identity.application.port.out.PasswordHasher;
 import com.finanzas.identity.application.port.out.PasswordResetTokenRepository;
 import com.finanzas.identity.application.port.out.RefreshTokenRepository;
@@ -36,9 +37,10 @@ class ChangePasswordService implements ChangePasswordUseCase {
     private final PasswordHasher hasher;
     private final TransactionRunner tx;
     private final Clock clock;
+    private final LoginAttemptTracker logins;
 
     ChangePasswordService(PasswordResetTokenRepository resetTokens, UserRepository users, RefreshTokenRepository refreshTokens, PasswordHasher hasher,
-                          TransactionRunner tx, Clock clock) {
+                          TransactionRunner tx, Clock clock, LoginAttemptTracker logins) {
         this.attempts = new RequestLimiter(clock, MAX_ATTEMPTS, Duration.ofMinutes(15));
         this.resetTokens = resetTokens;
         this.users = users;
@@ -46,6 +48,7 @@ class ChangePasswordService implements ChangePasswordUseCase {
         this.hasher = hasher;
         this.tx = tx;
         this.clock = clock;
+        this.logins = logins;
     }
 
     /** Verifica la actual, guarda la nueva y anula todos los refresh tokens (hay que volver a iniciar sesión). */
@@ -72,7 +75,9 @@ class ChangePasswordService implements ChangePasswordUseCase {
                                 users.updatePasswordHash(userId, hash)
                                         .then(Mono.defer(() -> resetTokens.revokeAllForUser(userId, now)))
                                         .then(refreshTokens.revokeAllForUser(userId, now))
-                                        .doOnSuccess(done -> log.info("Contraseña cambiada user={}", userId.value()))));
+                                        .doOnSuccess(done -> log.info("Contraseña cambiada user={}", userId.value())))
+                                // Hay que volver a entrar: demostró que sabe la contraseña, así que un bloqueo previo no se lo impide
+                                .doOnSuccess(done -> logins.reset(user.email().value())));
                     }));
         });
     }

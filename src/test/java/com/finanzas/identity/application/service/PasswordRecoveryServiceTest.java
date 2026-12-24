@@ -39,7 +39,8 @@ class PasswordRecoveryServiceTest {
     private final InMemoryLoginAttemptTracker attempts = new InMemoryLoginAttemptTracker(TestProperties.defaults(), clock);
     private final ResetPasswordService reset = new ResetPasswordService(resetTokens, users, refreshTokens, hasher, opaque,
             new PassThroughTransactionRunner(), clock, attempts);
-    private final ChangePasswordService change = new ChangePasswordService(resetTokens, users, refreshTokens, hasher, new PassThroughTransactionRunner(), clock);
+    private final ChangePasswordService change = new ChangePasswordService(resetTokens, users, refreshTokens, hasher,
+            new PassThroughTransactionRunner(), clock, attempts);
 
     private User existingUser() {
         User user = User.register(new EmailAddress("ana@correo.com"), FakePasswordHasher.hashOf("MiClave2026"), "Ana Torres");
@@ -134,6 +135,19 @@ class PasswordRecoveryServiceTest {
         assertThat(attempts.tryAcquire("ana@correo.com")).isPresent();
         forgot.requestReset("ana@correo.com").block();
         reset.reset(tokenFromEmail(), "NuevaClave2026").block();
+        assertThat(attempts.tryAcquire("ana@correo.com")).isEmpty();
+    }
+
+    @Test
+    void cambiar_la_contrasena_quita_el_bloqueo_pero_fallar_la_actual_no() {
+        User user = existingUser();
+        while (attempts.tryAcquire("ana@correo.com").isEmpty()) {
+            // hasta bloquear el inicio de sesión
+        }
+        Expect.thrown(BusinessRuleException.class, () -> change.change(user.id(), "ClaveEquivocada", "NuevaClave2026").block());
+        assertThat(attempts.tryAcquire("ana@correo.com")).isPresent();
+
+        change.change(user.id(), "MiClave2026", "NuevaClave2026").block();
         assertThat(attempts.tryAcquire("ana@correo.com")).isEmpty();
     }
 
