@@ -3,9 +3,23 @@ package com.finanzas.ledger.domain;
 import com.finanzas.shared.domain.ValidationException;
 import java.util.Locale;
 
-/** Tipo de cuenta: solo una etiqueta que activa comportamiento. Solo la tarjeta de crédito admite límite, corte y pago. */
+/**
+ * Tipo de cuenta. Solo la tarjeta de crédito se comporta distinto (deuda, límite, corte y pago); los demás son dinero que
+ * se tiene y su tipo es una etiqueta. {@code CUSTOM}: uno creado en el espacio, ver {@link CustomAccountType}.
+ */
 public enum AccountType {
-    CASH, BANK, SAVINGS, CREDIT_CARD;
+    CASH("Efectivo"), SAVINGS("Cuenta de ahorro"), CREDIT_CARD("Tarjeta de crédito"), CUSTOM(null);
+
+    private final String label;
+
+    AccountType(String label) {
+        this.label = label;
+    }
+
+    /** Cómo se llama para las personas; null en {@code CUSTOM}, que lleva el nombre de su tipo propio. */
+    public String label() {
+        return label;
+    }
 
     public boolean isCreditCard() {
         return this == CREDIT_CARD;
@@ -19,7 +33,7 @@ public enum AccountType {
         try {
             return valueOf(value.strip().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new ValidationException(field, "El tipo debe ser CASH, BANK, SAVINGS o CREDIT_CARD");
+            throw new ValidationException(field, "El tipo debe ser CASH, SAVINGS, CREDIT_CARD o CUSTOM");
         }
     }
 }

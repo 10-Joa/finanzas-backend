@@ -8,7 +8,7 @@ import java.util.UUID;
  * Saldo actual de una cuenta: saldo inicial + ingresos − egresos ± transferencias, solo movimientos POSTED y no borrados.
  * En una tarjeta el saldo es negativo cuando hay deuda.
  */
-public record AccountBalance(UUID accountId, String name, AccountType type, Money balance) {
+public record AccountBalance(UUID accountId, String name, AccountType type, UUID customTypeId, Money balance) {
 
     public AccountBalance {
         Objects.requireNonNull(accountId, "accountId");

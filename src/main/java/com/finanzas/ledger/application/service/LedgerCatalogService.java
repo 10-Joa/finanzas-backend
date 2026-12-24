@@ -7,9 +7,15 @@ import com.finanzas.ledger.api.AccountName;
 import com.finanzas.ledger.api.CategoryInfo;
 import com.finanzas.ledger.api.LedgerCatalog;
 import com.finanzas.ledger.application.port.out.AccountRepository;
+import com.finanzas.ledger.application.port.out.AccountTypeRepository;
 import com.finanzas.ledger.application.port.out.CategoryRepository;
+import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.Category;
+import com.finanzas.ledger.domain.CustomAccountType;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -18,10 +24,12 @@ import reactor.core.publisher.Mono;
 class LedgerCatalogService implements LedgerCatalog {
 
     private final AccountRepository accounts;
+    private final AccountTypeRepository types;
     private final CategoryRepository categories;
 
-    LedgerCatalogService(AccountRepository accounts, CategoryRepository categories) {
+    LedgerCatalogService(AccountRepository accounts, AccountTypeRepository types, CategoryRepository categories) {
         this.accounts = accounts;
+        this.types = types;
         this.categories = categories;
     }
 
@@ -29,9 +37,20 @@ class LedgerCatalogService implements LedgerCatalog {
     public Flux<AccountName> accounts(WorkspaceAccess access) {
         return Flux.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.VIEWER);
-            return accounts.findAll(access.workspaceId(), true)
-                    .map(a -> new AccountName(a.id(), a.name(), a.currency(), a.archived()));
+            return Mono.zip(accounts.findAll(access.workspaceId(), true).collectList(),
+                            types.findAll(access.workspaceId()).collectMap(CustomAccountType::id, CustomAccountType::name))
+                    .flatMapIterable(found -> named(found.getT1(), found.getT2()));
         });
+    }
+
+    private static List<AccountName> named(List<Account> all, Map<UUID, String> typeNames) {
+        Map<String, Long> count = all.stream().collect(Collectors.groupingBy(a -> Account.nameKey(a.name()), Collectors.counting()));
+        return all.stream().map(a -> {
+            String type = a.customTypeId() == null ? a.type().label() : typeNames.get(a.customTypeId());
+            String label = count.get(Account.nameKey(a.name())) == 1 ? a.name()
+                    : a.name() + " (" + type + " " + a.currency().getCurrencyCode() + ")";
+            return new AccountName(a.id(), a.name(), label, a.currency(), a.archived());
+        }).toList();
     }
 
     @Override

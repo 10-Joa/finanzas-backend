@@ -115,6 +115,8 @@ info:
 
     | `ACCOUNT_IN_USE` | 409 | La cuenta se usa en recurrentes, cuotas o metas activos. |
 
+    | `ACCOUNT_TYPE_IN_USE` | 409 | Hay cuentas de ese tipo. |
+
     | `TRANSACTION_IN_USE` | 409 | El movimiento es la compra de un plan de cuotas. |
 
     | `IDEMPOTENCY_KEY_REUSED` | 409 | La `Idempotency-Key` ya se usó con un cuerpo distinto. |
@@ -141,7 +143,9 @@ info:
 
     | `CANNOT_REMOVE_OWNER` | 422 | No se puede quitar al dueño. |
 
-    | `ACCOUNT_NAME_TAKEN` | 422 | Ya existe una cuenta con ese nombre. |
+    | `ACCOUNT_NAME_TAKEN` | 422 | Ya existe una cuenta con ese nombre, tipo y moneda. |
+
+    | `ACCOUNT_TYPE_NAME_TAKEN` | 422 | Ya existe un tipo de cuenta con ese nombre. |
 
     | `CARD_FIELDS_NOT_ALLOWED` | 422 | Campos de tarjeta en una cuenta que no es tarjeta. |
 
@@ -209,7 +213,8 @@ info:
     | Crear proyecto o meta | `POST /projects`, `POST /savings/goals` |
 
     | Cuentas | `GET /accounts`, `GET /accounts/balances`, `GET /accounts/{accountId}`, `PUT /accounts/{accountId}`,
-    `DELETE /accounts/{accountId}`, `GET /accounts/{accountId}/statements`, `GET /transactions` |
+    `DELETE /accounts/{accountId}`, `GET /accounts/{accountId}/statements`, `GET /transactions`, `GET /account-types`,
+    `PUT /account-types/{typeId}`, `DELETE /account-types/{typeId}` |
 
     | Cuotas | `GET /installment-plans`, `GET /installment-plans/{planId}`, `DELETE /installment-plans/{planId}`,
     `POST /installment-plans/{planId}/installments/{number}/pay` |
@@ -246,7 +251,7 @@ info:
 
     | Confirmar correo | `POST /auth/verify-email`, `POST /auth/resend-verification` |
 
-    | Nueva cuenta | `POST /accounts` |
+    | Nueva cuenta | `POST /accounts`, `GET /account-types`, `POST /account-types` |
 
     | Nuevo movimiento | `GET /accounts`, `GET /categories`, `POST /transactions`, `GET /exchange-rates`, `POST
     /exchange-rates` |
@@ -333,6 +338,9 @@ info:
   - code: ACCOUNT_IN_USE
     status: 409
     when: La cuenta se usa en recurrentes, cuotas o metas activos.
+  - code: ACCOUNT_TYPE_IN_USE
+    status: 409
+    when: Hay cuentas de ese tipo.
   - code: TRANSACTION_IN_USE
     status: 409
     when: El movimiento es la compra de un plan de cuotas.
@@ -374,7 +382,10 @@ info:
     when: No se puede quitar al dueño.
   - code: ACCOUNT_NAME_TAKEN
     status: 422
-    when: Ya existe una cuenta con ese nombre.
+    when: Ya existe una cuenta con ese nombre, tipo y moneda.
+  - code: ACCOUNT_TYPE_NAME_TAKEN
+    status: 422
+    when: Ya existe un tipo de cuenta con ese nombre.
   - code: CARD_FIELDS_NOT_ALLOWED
     status: 422
     when: Campos de tarjeta en una cuenta que no es tarjeta.
@@ -442,7 +453,7 @@ tags:
     correo, WhatsApp o enlace; el token va en el cuerpo. *(módulo: identity)*'
   x-module: identity
 - name: Accounts
-  description: '**Cuentas y estados de cuenta de tarjeta.** Cuentas con nombre libre (efectivo, banco, ahorro, tarjeta).
+  description: '**Cuentas y estados de cuenta de tarjeta.** Cuentas con nombre libre (efectivo, ahorro, tarjeta o un tipo propio).
     Las tarjetas tienen día de corte y de pago por defecto, ajustables mes a mes con el estado de cuenta. Pantallas:
     Cuentas, Nueva cuenta, Estado de cuenta de tarjeta. *(módulo: ledger)*'
   x-module: ledger
@@ -2139,7 +2150,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
       x-required-role: VIEWER
-      description: 'Lista las cuentas del espacio (efectivo, bancos, ahorro y tarjetas).
+      description: 'Lista las cuentas del espacio (efectivo, ahorro, tarjetas y tipos propios).
 
 
         **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
@@ -2218,7 +2229,9 @@ paths:
 
         **Reglas de negocio:**
 
-        - El nombre no puede repetirse en el espacio (sin distinguir mayúsculas) y admite hasta 80 caracteres
+        - El nombre admite hasta 80 caracteres y puede repetirse si cambia el tipo o la moneda (no distingue mayúsculas)
+
+        - Con `type` CUSTOM, `customTypeId` es obligatorio (de `GET /account-types`); con los demás no se acepta
 
         - `closingDay`, `dueDay` y `creditLimit` solo se aceptan si `type` es CREDIT_CARD
 
@@ -2238,7 +2251,7 @@ paths:
 
         |---|---|---|
 
-        | `ACCOUNT_NAME_TAKEN` | 422 | Ya existe una cuenta con ese nombre |
+        | `ACCOUNT_NAME_TAKEN` | 422 | Ya existe una cuenta con ese nombre, tipo y moneda |
 
         | `CARD_FIELDS_NOT_ALLOWED` | 422 | Campos de tarjeta en una cuenta que no es tarjeta |
 
@@ -2434,7 +2447,7 @@ paths:
 
         - Mismas reglas de nombre y campos de tarjeta que al crear
 
-        - No se puede cambiar la moneda ni el tipo de una cuenta que ya tiene movimientos
+        - Con movimientos no se puede cambiar la moneda, ni que deje de ser tarjeta o pase a serlo; entre los demás tipos sí
 
 
         **Errores de negocio:**
@@ -2444,9 +2457,9 @@ paths:
 
         |---|---|---|
 
-        | `ACCOUNT_NAME_TAKEN` | 422 | Nombre repetido |
+        | `ACCOUNT_NAME_TAKEN` | 422 | Ya hay otra con ese nombre, tipo y moneda |
 
-        | `ACCOUNT_HAS_TRANSACTIONS` | 422 | Cambio de moneda o tipo con movimientos |
+        | `ACCOUNT_HAS_TRANSACTIONS` | 422 | Cambio de moneda, o de ser tarjeta, con movimientos |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -2845,6 +2858,287 @@ paths:
       - Estado de cuenta de tarjeta
       x-error-codes:
       - NOT_A_CREDIT_CARD
+  /account-types:
+    get:
+      tags:
+      - Accounts
+      operationId: listAccountTypes
+      summary: Listar tipos de cuenta propios
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: Tipos propios del espacio.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CustomAccountType'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+      description: 'Lista los tipos de cuenta creados en el espacio, por nombre. Efectivo, cuenta de ahorro y tarjeta de crédito ya
+        vienen con la app y no aparecen aquí.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **VIEWER**.
+
+
+        **Pantalla(s):** Cuentas, Nueva cuenta
+
+
+        **Reglas de negocio:**
+
+        - Un espacio nuevo no tiene ninguno
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Crea un tipo y ejecútalo'
+      x-screens:
+      - Cuentas
+      - Nueva cuenta
+    post:
+      tags:
+      - Accounts
+      operationId: createAccountType
+      summary: Crear tipo de cuenta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomAccountTypeInput'
+        description: Nombre del tipo de cuenta.
+      responses:
+        '201':
+          description: Tipo creado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomAccountType'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Crea un tipo de cuenta («Caja», «Inversión»…) para usarlo con `type: CUSTOM`.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Cuentas
+
+
+        **Reglas de negocio:**
+
+        - El nombre admite hasta 40 caracteres y no puede repetirse (sin distinguir mayúsculas), ni ser el de un tipo que
+        trae la app
+
+        - Es una etiqueta: sus cuentas son dinero que se tiene, nunca una tarjeta
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `ACCOUNT_TYPE_NAME_TAKEN` | 422 | Nombre repetido |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Crea «Caja»
+
+        2. Crea una cuenta con `type` CUSTOM y su `id` en `customTypeId`'
+      x-screens:
+      - Cuentas
+      x-error-codes:
+      - ACCOUNT_TYPE_NAME_TAKEN
+  /account-types/{typeId}:
+    put:
+      tags:
+      - Accounts
+      operationId: updateAccountType
+      summary: Renombrar tipo de cuenta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: typeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 4b1c7a52-6f0e-5c0b-9a7e-2f6d1b8c3a90
+        description: Id del tipo de cuenta (de `GET /account-types`).
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomAccountTypeInput'
+        description: Nombre del tipo de cuenta.
+      responses:
+        '200':
+          description: Tipo actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomAccountType'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Cambia el nombre de un tipo de cuenta. Se ve en todas sus cuentas.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Cuentas
+
+
+        **Reglas de negocio:**
+
+        - Mismas reglas que al crear
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `ACCOUNT_TYPE_NAME_TAKEN` | 422 | Nombre repetido |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Cambia el nombre y verifica con el listado'
+      x-screens:
+      - Cuentas
+      x-error-codes:
+      - ACCOUNT_TYPE_NAME_TAKEN
+    delete:
+      tags:
+      - Accounts
+      operationId: deleteAccountType
+      summary: Borrar tipo de cuenta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: typeId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 4b1c7a52-6f0e-5c0b-9a7e-2f6d1b8c3a90
+        description: Id del tipo de cuenta (de `GET /account-types`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '204':
+          description: Tipo borrado.
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Borra un tipo de cuenta.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Cuentas
+
+
+        **Reglas de negocio:**
+
+        - No se puede si lo tiene alguna cuenta, también archivada: cámbiale antes el tipo
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `ACCOUNT_TYPE_IN_USE` | 409 | Lo tiene alguna cuenta |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Borra un tipo sin uso: deja de aparecer'
+      x-screens:
+      - Cuentas
+      x-error-codes:
+      - ACCOUNT_TYPE_IN_USE
   /categories:
     get:
       tags:
@@ -8891,12 +9185,12 @@ components:
       type: string
       enum:
       - CASH
-      - BANK
       - SAVINGS
       - CREDIT_CARD
-      description: 'Tipo de cuenta, solo una etiqueta que activa comportamiento. `CASH`: efectivo. `BANK`: cuenta
-        bancaria. `SAVINGS`: cuenta de ahorro. `CREDIT_CARD`: tarjeta de crédito (habilita límite, día de corte,
-        día de pago y estados de cuenta).'
+      - CUSTOM
+      description: 'Tipo de cuenta. `CASH`: efectivo. `SAVINGS`: cuenta de ahorro. `CREDIT_CARD`: tarjeta de crédito
+        (habilita límite, día de corte, día de pago y estados de cuenta). `CUSTOM`: uno creado en el espacio, que
+        indica `customTypeId`. Salvo la tarjeta, el tipo es solo una etiqueta.'
     TxType:
       type: string
       enum:
@@ -9533,12 +9827,17 @@ components:
           example: de0049b3-3d73-588d-90c5-77100784a0ad
         name:
           type: string
-          description: Nombre libre de la cuenta; no puede repetirse en el espacio (sin distinguir mayúsculas).
+          description: Nombre libre de la cuenta; puede repetirse si cambia el tipo o la moneda.
           example: Mi efectivo
         type:
           description: Tipo de cuenta.
           allOf:
           - $ref: '#/components/schemas/AccountType'
+        customTypeId:
+          type: string
+          format: uuid
+          description: El tipo propio (de `GET /account-types`). Solo si `type` es `CUSTOM`.
+          example: 4b1c7a52-6f0e-5c0b-9a7e-2f6d1b8c3a90
         currency:
           type: string
           pattern: ^[A-Z]{3}$
@@ -9576,19 +9875,24 @@ components:
       - currency
       - openingBalance
       - archived
-      description: Cuenta del espacio (efectivo, banco, ahorro o tarjeta de crédito). El nombre es libre. Pantalla
+      description: Cuenta del espacio (efectivo, ahorro, tarjeta de crédito o un tipo propio). El nombre es libre. Pantalla
         «Cuentas».
     AccountInput:
       type: object
       properties:
         name:
           type: string
-          description: Nombre libre de la cuenta (hasta 80 caracteres, único en el espacio).
+          description: Nombre libre de la cuenta (hasta 80 caracteres). Puede repetirse si cambia el tipo o la moneda.
           example: Mi efectivo
         type:
           description: Tipo de cuenta. Solo `CREDIT_CARD` admite los campos de tarjeta.
           allOf:
           - $ref: '#/components/schemas/AccountType'
+        customTypeId:
+          type: string
+          format: uuid
+          description: El tipo propio (de `GET /account-types`). Solo si `type` es `CUSTOM`.
+          example: 4b1c7a52-6f0e-5c0b-9a7e-2f6d1b8c3a90
         currency:
           type: string
           pattern: ^[A-Z]{3}$
@@ -9637,6 +9941,11 @@ components:
           description: Tipo de cuenta.
           allOf:
           - $ref: '#/components/schemas/AccountType'
+        customTypeId:
+          type: string
+          format: uuid
+          description: El tipo propio (de `GET /account-types`). Solo si `type` es `CUSTOM`.
+          example: 4b1c7a52-6f0e-5c0b-9a7e-2f6d1b8c3a90
         currency:
           type: string
           pattern: ^[A-Z]{3}$
@@ -9663,6 +9972,32 @@ components:
       - currency
       - balance
       description: Saldo actual de una cuenta. Pantallas «Resumen» (saldo por cuenta y total) y «Cuentas».
+    CustomAccountType:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Identificador único (UUID) generado por el servidor.
+          example: 4b1c7a52-6f0e-5c0b-9a7e-2f6d1b8c3a90
+        name:
+          type: string
+          description: Nombre del tipo.
+          example: Caja
+      required:
+      - id
+      - name
+      description: Tipo de cuenta creado en el espacio. Sus cuentas son dinero que se tiene, nunca una tarjeta.
+    CustomAccountTypeInput:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Nombre del tipo (hasta 40 caracteres, único en el espacio).
+          example: Caja
+      required:
+      - name
+      description: Datos para crear o renombrar un tipo de cuenta.
     AccountDeletionPreview:
       type: object
       properties:

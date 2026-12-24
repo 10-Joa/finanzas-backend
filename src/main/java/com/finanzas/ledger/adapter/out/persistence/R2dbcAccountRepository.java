@@ -20,8 +20,8 @@ import reactor.core.publisher.Mono;
 @Repository
 class R2dbcAccountRepository implements AccountRepository {
 
-    private static final String COLUMNS = "id, name, type, currency, opening_balance, archived, payment_url, closing_day, "
-            + "due_day, credit_limit";
+    private static final String COLUMNS = "id, name, type, custom_type_id, currency, opening_balance, archived, payment_url, "
+            + "closing_day, due_day, credit_limit";
 
     private final DatabaseClient db;
 
@@ -31,9 +31,9 @@ class R2dbcAccountRepository implements AccountRepository {
 
     @Override
     public Mono<Account> save(Account account) {
-        GenericExecuteSpec spec = db.sql("INSERT INTO accounts (id, workspace_id, name, type, currency, opening_balance, "
+        GenericExecuteSpec spec = db.sql("INSERT INTO accounts (id, workspace_id, name, type, custom_type_id, currency, opening_balance, "
                         + "archived, payment_url, closing_day, due_day, credit_limit) "
-                        + "VALUES (:id, :ws, :name, :type, :currency, :opening, :archived, :url, :closing, :due, :limit)")
+                        + "VALUES (:id, :ws, :name, :type, :customType, :currency, :opening, :archived, :url, :closing, :due, :limit)")
                 .bind("id", account.id())
                 .bind("ws", account.workspaceId().value());
         return bindFields(spec, account).fetch().rowsUpdated().thenReturn(account);
@@ -41,7 +41,7 @@ class R2dbcAccountRepository implements AccountRepository {
 
     @Override
     public Mono<Account> update(Account account) {
-        GenericExecuteSpec spec = db.sql("UPDATE accounts SET name = :name, type = :type, currency = :currency, "
+        GenericExecuteSpec spec = db.sql("UPDATE accounts SET name = :name, type = :type, custom_type_id = :customType, currency = :currency, "
                         + "opening_balance = :opening, archived = :archived, payment_url = :url, closing_day = :closing, "
                         + "due_day = :due, credit_limit = :limit, updated_at = now(), version = version + 1 "
                         + "WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL")
@@ -83,16 +83,17 @@ class R2dbcAccountRepository implements AccountRepository {
     }
 
     @Override
-    public Mono<Boolean> existsByName(WorkspaceId workspaceId, String name, UUID excludeId) {
+    public Mono<Boolean> existsLike(Account account) {
         GenericExecuteSpec spec = db.sql("SELECT EXISTS (SELECT 1 FROM accounts WHERE workspace_id = :ws "
-                        + "AND lower(name) = lower(:name) AND deleted_at IS NULL"
-                        + (excludeId == null ? "" : " AND id <> :exclude") + ") AS found")
-                .bind("ws", workspaceId.value())
-                .bind("name", name);
-        if (excludeId != null) {
-            spec = spec.bind("exclude", excludeId);
-        }
-        return spec.map((row, metadata) -> Boolean.TRUE.equals(row.get("found", Boolean.class))).one();
+                        + "AND lower(name) = lower(:name) AND type = :type AND currency = :currency "
+                        + "AND custom_type_id IS NOT DISTINCT FROM CAST(:customType AS uuid) "
+                        + "AND deleted_at IS NULL AND id <> :id) AS found")
+                .bind("ws", account.workspaceId().value())
+                .bind("name", account.name())
+                .bind("type", account.type().name())
+                .bind("currency", account.currency().getCurrencyCode())
+                .bind("id", account.id());
+        return Sql.bind(spec, "customType", account.customTypeId(), UUID.class).map((row, metadata) -> Boolean.TRUE.equals(row.get("found", Boolean.class))).one();
     }
 
     @Override
@@ -112,6 +113,7 @@ class R2dbcAccountRepository implements AccountRepository {
                 .bind("currency", account.currency().getCurrencyCode())
                 .bind("opening", account.openingBalance().amount())
                 .bind("archived", account.archived());
+        spec = Sql.bind(spec, "customType", account.customTypeId(), UUID.class);
         spec = Sql.bind(spec, "url", account.paymentUrl(), String.class);
         spec = Sql.bind(spec, "closing", account.closingDay() == null ? null : account.closingDay().shortValue(), Short.class);
         spec = Sql.bind(spec, "due", account.dueDay() == null ? null : account.dueDay().shortValue(), Short.class);
@@ -128,6 +130,7 @@ class R2dbcAccountRepository implements AccountRepository {
                 workspaceId,
                 row.get("name", String.class),
                 AccountType.valueOf(row.get("type", String.class)),
+                row.get("custom_type_id", UUID.class),
                 new Money(row.get("opening_balance", BigDecimal.class), currency),
                 Boolean.TRUE.equals(row.get("archived", Boolean.class)),
                 row.get("payment_url", String.class),

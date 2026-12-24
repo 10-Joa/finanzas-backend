@@ -20,7 +20,7 @@ import reactor.core.publisher.Flux;
 @Repository
 class R2dbcBalanceQuery implements BalanceQueryPort {
 
-    private static final String SQL = "SELECT a.id, a.name, a.type, a.currency, "
+    private static final String SQL = "SELECT a.id, a.name, a.type, a.custom_type_id, a.currency, "
             + "a.opening_balance "
             + "+ COALESCE((SELECT SUM(CASE t.type WHEN 'INCOME' THEN t.amount ELSE -t.amount END) FROM transactions t "
             + "WHERE t.workspace_id = a.workspace_id AND t.account_id = a.id AND t.status = 'POSTED' AND t.deleted_at IS NULL), 0) "
@@ -44,6 +44,7 @@ class R2dbcBalanceQuery implements BalanceQueryPort {
                         row.get("id", UUID.class),
                         row.get("name", String.class),
                         AccountType.valueOf(row.get("type", String.class)),
+                        row.get("custom_type_id", UUID.class),
                         new Money(row.get("balance", BigDecimal.class),
                                 Currency.getInstance(row.get("currency", String.class).strip()))))
                 .all();
