@@ -66,7 +66,8 @@ prep = {"name": "00 · Preparación", "item": [
     req("5. Beto acepta", "POST", "invitations/accept", "viewer", status(200), body={"token": V("inviteToken")}, ws=None),
     workspace("6", "Negocio", "USD", "ws2Id"),
     req("7. Espacio personal de Beto", "GET", "workspaces", "viewer", status(200) + "\n" + setvar("viewerPersonalWsId", "pm.response.json().find(w => w.role === 'OWNER').id"), ws=None),
-    req("8. Categorías de Hogar", "GET", "categories", "owner", status(200) + "\nconst b = pm.response.json();\n" + setvar("foodId", "b.find(c => c.name === 'Comida').id") + "\n" + setvar("salaryId", "b.find(c => c.name === 'Sueldo').id")),
+    req("8a. Categoría «Comida»", "POST", "categories", "owner", status(201) + "\n" + setvar("foodId", "pm.response.json().id"), body={"name": "Comida", "kind": "EXPENSE"}),
+    req("8b. Categoría «Sueldo»", "POST", "categories", "owner", status(201) + "\n" + setvar("salaryId", "pm.response.json().id"), body={"name": "Sueldo", "kind": "INCOME"}),
     account("9", "Mi efectivo (PEN)", "owner", "wsId", "cashId", {"name": "Mi efectivo", "type": "CASH", "currency": "PEN", "openingBalance": 1300}),
     account("10", "Interbank (PEN)", "owner", "wsId", "bankId", {"name": "Interbank", "type": "SAVINGS", "currency": "PEN", "openingBalance": 100}),
     account("11", "Interbank USD (USD)", "owner", "wsId", "usdId", {"name": "Interbank USD", "type": "SAVINGS", "currency": "USD", "openingBalance": 50}),
@@ -82,11 +83,12 @@ rates = {"name": "01 · Tipos de cambio", "item": [
     req("5. Tasa en cero (400)", "POST", "exchange-rates", "owner", problem(400, "VALIDATION_ERROR"), body={"fromCurrency": "USD", "toCurrency": "PEN", "date": V("today"), "rate": 0}),
     req("6. Moneda inválida (400)", "POST", "exchange-rates", "owner", problem(400, "VALIDATION_ERROR"), body={"fromCurrency": "DOLAR", "toCurrency": "PEN", "date": V("today"), "rate": 3}),
     req("7. Beto (VIEWER) intenta guardar (403 ROLE_INSUFFICIENT)", "POST", "exchange-rates", "viewer", problem(403, "ROLE_INSUFFICIENT"), body={"fromCurrency": "USD", "toCurrency": "PEN", "date": V("today"), "rate": 3.9}),
-    req("8. Guardar USD→PEN de ayer (201)", "POST", "exchange-rates", "owner", status(201), body={"fromCurrency": "USD", "toCurrency": "PEN", "date": V("yesterday"), "rate": 3.74}),
-    req("9. Lista: el más reciente primero (200)", "GET", "exchange-rates", "viewer", status(200) + "\npm.test('3.74 y luego 3.70', () => pm.expect(pm.response.json().map(r => r.rate)).to.eql([3.74, 3.7]));"),
-    req("10. Filtrar por moneda (200)", "GET", "exchange-rates?from=USD&to=PEN", "viewer", status(200) + "\npm.test('2', () => pm.expect(pm.response.json()).to.have.length(2));"),
-    req("11. Otro par sin datos (200)", "GET", "exchange-rates?from=EUR", "viewer", status(200) + "\npm.test('vacío', () => pm.expect(pm.response.json()).to.have.length(0));"),
-    req("12. Los tipos de cambio son por espacio (200)", "GET", "exchange-rates", "owner", status(200) + "\npm.test('Negocio no ve los de Hogar', () => pm.expect(pm.response.json()).to.have.length(0));", ws="ws2Id"),
+    req("8. Guardar USD→PEN de ayer (201)", "POST", "exchange-rates", "owner", status(201), body={"fromCurrency": "USD", "toCurrency": "PEN", "date": V("yesterday"), "rate": 3.47}),
+    req("9. Corregir el de ayer (200)", "PUT", "exchange-rates", "owner", status(200) + "\npm.test('3.74', () => pm.expect(pm.response.json().rate).to.eql(3.74));", body={"fromCurrency": "USD", "toCurrency": "PEN", "date": V("yesterday"), "rate": 3.74}),
+    req("10. Lista: el más reciente primero (200)", "GET", "exchange-rates", "viewer", status(200) + "\npm.test('3.74 y luego 3.70', () => pm.expect(pm.response.json().map(r => r.rate)).to.eql([3.74, 3.7]));"),
+    req("11. Filtrar por moneda (200)", "GET", "exchange-rates?from=USD&to=PEN", "viewer", status(200) + "\npm.test('2', () => pm.expect(pm.response.json()).to.have.length(2));"),
+    req("12. Otro par sin datos (200)", "GET", "exchange-rates?from=EUR", "viewer", status(200) + "\npm.test('vacío', () => pm.expect(pm.response.json()).to.have.length(0));"),
+    req("13. Los tipos de cambio son por espacio (200)", "GET", "exchange-rates", "owner", status(200) + "\npm.test('Negocio no ve los de Hogar', () => pm.expect(pm.response.json()).to.have.length(0));", ws="ws2Id"),
 ]}
 
 mov = {"name": "02 · Movimientos", "item": [
@@ -180,7 +182,8 @@ pm.test('no incluye el borrado', () => pm.expect(b.items.some(t => t.id === pm.c
 
 sal = {"name": "04 · Saldos (espacio dedicado, números exactos)", "item": [
     workspace("1", "Saldos", "PEN", "ws3Id"),
-    req("2. Categorías de «Saldos»", "GET", "categories", "owner", status(200) + "\nconst b = pm.response.json();\n" + setvar("food3Id", "b.find(c => c.name === 'Comida').id") + "\n" + setvar("salary3Id", "b.find(c => c.name === 'Sueldo').id"), ws="ws3Id"),
+    req("2a. Categoría «Comida»", "POST", "categories", "owner", status(201) + "\n" + setvar("food3Id", "pm.response.json().id"), body={"name": "Comida", "kind": "EXPENSE"}, ws="ws3Id"),
+    req("2b. Categoría «Sueldo»", "POST", "categories", "owner", status(201) + "\n" + setvar("salary3Id", "pm.response.json().id"), body={"name": "Sueldo", "kind": "INCOME"}, ws="ws3Id"),
     account("3", "Efectivo 1000", "owner", "ws3Id", "cash3Id", {"name": "Efectivo", "type": "CASH", "currency": "PEN", "openingBalance": 1000}),
     account("4", "Banco 500", "owner", "ws3Id", "bank3Id", {"name": "Banco", "type": "SAVINGS", "currency": "PEN", "openingBalance": 500}),
     account("5", "Dólares 100", "owner", "ws3Id", "usd3Id", {"name": "Dólares", "type": "SAVINGS", "currency": "USD", "openingBalance": 100}),
