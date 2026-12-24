@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **82 rutas, 117 operaciones, 96 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **82 rutas, 118 operaciones, 96 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -25,7 +25,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (117 operaciones)
+## 3. Endpoints (118 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -107,7 +107,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | GET | `/accounts/{accountId}/statements` | Estados de cuenta de una tarjeta | VIEWER |
 | PUT | `/accounts/{accountId}/statements/{period}` | Fechas reales de corte y pago de un mes | EDITOR |
 
-### Categories: **Categorías.** Clasifican ingresos y egresos; admiten subcategorías. Se crean categorías iniciales con cada espacio. *(módulo: ledger)*
+### Categories: **Categorías.** Clasifican ingresos y egresos; admiten subcategorías. Un espacio nuevo empieza sin ninguna. *(módulo: ledger)*
 
 | Método | Ruta | Qué hace | Rol mínimo |
 |---|---|---|---|
@@ -135,6 +135,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 |---|---|---|---|
 | GET | `/exchange-rates` | Tipos de cambio usados | VIEWER |
 | POST | `/exchange-rates` | Guardar un tipo de cambio | EDITOR |
+| PUT | `/exchange-rates` | Guardar o corregir el de un día | EDITOR |
 
 ### Recurring: **Gastos e ingresos recurrentes.** Reglas que generan un movimiento cada mes. Un job las ejecuta sin duplicar. *(módulo: recurring)*
 

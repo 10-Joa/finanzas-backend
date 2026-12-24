@@ -6,7 +6,7 @@
 ## 1. Estado actual
 
 - **Hecho:** el **diseño visual** completo, como canvas navegable: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y (41 pantallas). Documento técnico de apoyo (resumen de decisiones): https://claude.ai/artifact/9S1K7rUAGrFwjWQZpXeGUx.
-- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas y las categorías hechos (pasos F0 a F3). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
+- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías y el registro de movimientos hechos (pasos F0 a F4A). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
 - **Contrato con el backend:** `openapi.yaml` (ver `02-API.md`). El cliente HTTP y los tipos se generan desde ahí; no se escriben a mano.
 - Los datos de los mockups son **de ejemplo** (soles, "Mi efectivo", Remodelación casa, Viaje a Cusco). Los símbolos de moneda del producto real salen de la configuración del espacio.
 
@@ -200,13 +200,13 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - Las categorías admiten un solo nivel de subcategorías (`parentId` apunta a una categoría de primer nivel del mismo tipo).
 - «Enlace al banco» solo acepta `http://` o `https://`; si la persona deja el campo vacío o solo con el prefijo, no se guarda enlace.
 - Los montos admiten hasta 2 decimales.
-- Un espacio nuevo trae 16 categorías iniciales; la lista nunca sale vacía por una carrera.
+- Un espacio nuevo empieza sin categorías: `GET /categories` puede venir vacía. Ofrece ejemplos y crea los elegidos con `POST /categories`; si no hay ninguna del tipo, pide la primera al registrar.
 
 ### Notas del paso 4 (movimientos, tipos de cambio y saldos)
 
 - Los endpoints de `/transactions`, `/exchange-rates` y `/accounts/balances` llevan la cabecera `X-Workspace-Id`.
 - **Registrar con reintentos seguros:** genera un UUID por intento de guardado y envíalo en `Idempotency-Key`; si la red falla, reenvía el MISMO cuerpo con la MISMA clave (no duplica). Para un movimiento distinto, clave nueva. Un 409 `IDEMPOTENCY_KEY_REUSED` significa que reutilizaste la clave con otro cuerpo.
-- **Cuenta en otra moneda:** muestra el tipo de cambio sugerido (el último guardado con `GET /exchange-rates?from=USD&to=PEN`, el primero de la lista) y déjalo editable; envía `exchangeRate` solo si la persona lo cambió. «Equivale a» = `amountBase` de la respuesta. Si responde 422 `EXCHANGE_RATE_REQUIRED`, pide el tipo de cambio.
+- **Cuenta en otra moneda:** muestra el tipo de cambio sugerido (el último guardado con `GET /exchange-rates?from=USD&to=PEN`, el primero de la lista) y déjalo editable. Envía siempre en `exchangeRate` el que se ve: en un `PUT` sin él se recalcula con el último guardado. Registrar un movimiento no guarda su tipo de cambio para la próxima vez: si la persona escribió otro, guárdalo con `PUT /exchange-rates`, que reemplaza el de ese día si ya había uno. «Equivale a» = `amountBase` de la respuesta. Si responde 422 `EXCHANGE_RATE_REQUIRED`, pide el tipo de cambio.
 - **Transferencia entre monedas:** pide también `toAmount` (lo que entra en la cuenta de destino); 422 `TO_AMOUNT_REQUIRED` si falta.
 - **Pendientes:** `status: "PLANNED"` admite fecha futura y no afecta saldos; «Marcar como pagado» llama a `POST /transactions/{id}/confirm` (si su fecha era futura, pasa a contar desde hoy). Si el monto real cambió, edita antes con `PUT`.
 - **Lista paginada:** del más reciente al más antiguo. Pide `limit` (50 por defecto, máx. 200) y, mientras la respuesta traiga `nextCursor`, pídelo tal cual en `cursor`. No interpretes ni modifiques el cursor.
