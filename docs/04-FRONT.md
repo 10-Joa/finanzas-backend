@@ -6,7 +6,7 @@
 ## 1. Estado actual
 
 - **Hecho:** el **diseño visual** completo, como canvas navegable: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y (41 pantallas). Documento técnico de apoyo (resumen de decisiones): https://claude.ai/artifact/9S1K7rUAGrFwjWQZpXeGUx.
-- **No existe código frontend todavía.** El repo `finanzas-web` (Angular) se crea en la fase 1.
+- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base hecha (paso F0). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
 - **Contrato con el backend:** `openapi.yaml` (ver `02-API.md`). El cliente HTTP y los tipos se generan desde ahí; no se escriben a mano.
 - Los datos de los mockups son **de ejemplo** (soles, "Mi efectivo", Remodelación casa, Viaje a Cusco). Los símbolos de moneda del producto real salen de la configuración del espacio.
 
@@ -185,7 +185,7 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 
 ## 9. Pendiente
 
-1. Crear el repo `finanzas-web` (Angular estable, standalone, signals, OnPush, strict, ESLint, Prettier) y generar el cliente desde el contrato.
+1. ~~Crear el repo `finanzas-web` y generar el cliente desde el contrato.~~ Hecho en F0.
 2. Fase 1: registro, login, recuperar contraseña, configuración inicial, selector de espacios, Resumen, Semana, Nuevo movimiento, registro rápido móvil, cuentas.
 3. Después, por fases (ver `03-BACK.md`, sección 15): tarjetas y cuotas, proyectos, metas, reportes, presupuestos e importación, invitaciones y roles.
 4. Versión oscura del diseño y pruebas visuales en un viewport móvil y uno de escritorio.
