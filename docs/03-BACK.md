@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (77 rutas, 110 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 47 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (80 rutas, 113 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 47 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -956,7 +956,7 @@ Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
 | Errores | El `ProblemDetail` incluye `requestId`; el frontend lo muestra como "código de soporte" |
 | Logs | Todas las líneas de esa petición llevan el id (vía MDC) |
 | Auditoría | `audit_log.request_id` (columna agregada a la base) une cada cambio con sus logs |
-| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 110 endpoints y como cabecera en todas las respuestas |
+| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 113 endpoints y como cabecera en todas las respuestas |
 
 ### G8.2 Piezas (carpeta `shared/web` y `bootstrap`)
 
@@ -1715,6 +1715,18 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 **Estado:** hecho. Precisa la decisión 6 de `docs/adr/0024`. Sin migraciones ni cambios de contrato.
 
 Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiarla desde Ajustes cierra todas las sesiones y obliga a entrar otra vez, así que `ChangePasswordService` olvida esos intentos al terminar, como ya hacía `ResetPasswordService`. Fallar la contraseña actual no los borra.
+
+## G31. Paso 20 implementado: reactivar y borrar del todo
+
+**Estado:** hecho. Decisiones en `docs/adr/0026`. Sin migraciones. **Contrato:** tres operaciones nuevas y `withTransactions` en `DELETE /accounts/{accountId}`.
+
+| Pieza | Qué hace |
+|---|---|
+| `POST /accounts/{id}/restore`, `POST /categories/{id}/restore` | Quitan la marca de archivada. Una subcategoría reactiva también a su categoría padre |
+| `PurgeAccountService` | Borra una cuenta con todos sus movimientos en una sola transacción, y calcula antes qué cambiaría |
+| `TransactionRemover` | Borrar un movimiento, anotarlo y avisar a los módulos. Lo comparten el borrado de uno y el de una cuenta |
+
+**Trampa:** borrar el pago de una cuota reabre su plan. Por eso el uso de la cuenta se comprueba también **después** de borrar los movimientos; si ahora está en uso, se deshace todo.
 
 # PARTE II · Referencia
 

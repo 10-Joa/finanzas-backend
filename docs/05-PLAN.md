@@ -39,8 +39,9 @@ Plantilla de mensaje:
 | 17 | Correcciones de la segunda revisión | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G28 y `docs/adr/0024` |
 | 18 | Margen al renovar la sesión y contrato detallado | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G29 y `docs/adr/0025` |
 | 19 | Cambiar la contraseña quita el bloqueo de inicio de sesión | **Hecho**. Detalle en `03-BACK.md` G30 y `docs/adr/0024` |
+| 20 | Reactivar cuentas y categorías, y borrar una cuenta con sus movimientos | **Hecho**. Detalle en `03-BACK.md` G31 y `docs/adr/0026` |
 
-Endpoints del contrato: **110** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13 y dos en el 16); **todos implementados**.
+Endpoints del contrato: **113** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16 y tres en el 20); **todos implementados**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -802,7 +803,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F2 hechos; siguiente, F3. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F3 hechos; siguiente, F4. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 
@@ -811,7 +812,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 | F0 · Fundación del repo `finanzas-web` · **Hecho** | Angular estable (componentes standalone, signals, OnPush, TypeScript estricto, ESLint y Prettier); estructura por funcionalidades con carga diferida; tokens de diseño (sección 5 de `04-FRONT.md`); cliente HTTP **generado desde `openapi.yaml`**; interceptores: `Authorization`, **renovación automática** (ante un 401 `AUTH_TOKEN_INVALID` pide un `refresh` una sola vez y reintenta las peticiones en espera), `X-Request-Id` (`crypto.randomUUID()`), `X-Workspace-Id` y traducción de `problem+json` (mostrar el `code`/`detail` y el `requestId` como «código de soporte»); `LOCALE_ID` y moneda por espacio; layout responsive (barra lateral, riel y barra inferior) | paso 1 |
 | F1 · Acceso · **Hecho** | Login, Crear cuenta, Recuperar contraseña, Revisa tu correo, Nueva contraseña, Cambiar contraseña. El refresh token va en `localStorage` y el access, en memoria | paso 1 |
 | F2 · Espacios y ajustes · **Hecho** | Configuración inicial (zona detectada con `Intl`), Cambiar de espacio, Ajustes (workspace, miembros y roles, módulos activos), Invitar miembro (correo, WhatsApp `wa.me`, copiar enlace), Confirmar correo, Aceptar invitación e Invitación sin cuenta (el token se lee del fragmento `#token=` y se limpia la URL) | paso 2 |
-| F3 · Cuentas y categorías | Cuentas (web y móvil), Nueva cuenta, Estado de cuenta de tarjeta, gestión de categorías en Ajustes | paso 3 |
+| F3 · Cuentas y categorías · **Hecho** | Cuentas (web y móvil), Nueva cuenta, Estado de cuenta de tarjeta, gestión de categorías en Ajustes | pasos 3 y 20 |
 | F4 · Movimientos, Semana y Resumen | Nuevo movimiento (web), Registro rápido (móvil, con cola sin conexión y `Idempotency-Key`), Editar movimiento, Semana (web) y agenda (móvil), Resumen (web y móvil) | paso 4, 5 |
 | F5 · Recurrentes y cuotas | Cuotas (web y móvil), Nueva compra en cuotas, pendientes del Resumen y alta de reglas recurrentes | paso 6, 7 |
 | F6 · Proyectos | Proyectos (lista y detalle, web y móvil), Nuevo pago de proyecto, Crear proyecto (mínimo y luego detalle opcional) | paso 8 |
