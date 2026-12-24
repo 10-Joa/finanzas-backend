@@ -39,6 +39,17 @@ public class InMemoryExchangeRateRepository implements ExchangeRateRepository {
     }
 
     @Override
+    public Mono<ExchangeRate> upsert(WorkspaceId workspaceId, ExchangeRate rate) {
+        ExchangeRate same = saved.stream().filter(r -> owner.get(r).equals(workspaceId) && r.from().equals(rate.from())
+                && r.to().equals(rate.to()) && r.date().equals(rate.date()) && r.source() == rate.source()).findFirst().orElse(null);
+        if (same == null) {
+            return save(workspaceId, rate);
+        }
+        saved.remove(same);
+        return save(workspaceId, new ExchangeRate(same.id(), rate.from(), rate.to(), rate.date(), rate.rate(), rate.source()));
+    }
+
+    @Override
     public Mono<ExchangeRate> findLatest(WorkspaceId workspaceId, Currency from, Currency to, LocalDate onOrBefore) {
         return Mono.justOrEmpty(saved.stream()
                 .filter(r -> owner.get(r).equals(workspaceId) && r.from().equals(from) && r.to().equals(to) && !r.date().isAfter(onOrBefore))

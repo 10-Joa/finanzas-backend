@@ -254,7 +254,7 @@ info:
     | Nueva cuenta | `POST /accounts`, `GET /account-types`, `POST /account-types` |
 
     | Nuevo movimiento | `GET /accounts`, `GET /categories`, `POST /transactions`, `GET /exchange-rates`, `POST
-    /exchange-rates` |
+    /exchange-rates`, `PUT /exchange-rates` |
 
     | Nuevo pago de proyecto | `POST /projects/{projectId}/payments` |
 
@@ -458,8 +458,8 @@ tags:
     Cuentas, Nueva cuenta, Estado de cuenta de tarjeta. *(módulo: ledger)*'
   x-module: ledger
 - name: Categories
-  description: '**Categorías.** Clasifican ingresos y egresos; admiten subcategorías. Se crean categorías iniciales
-    con cada espacio. *(módulo: ledger)*'
+  description: '**Categorías.** Clasifican ingresos y egresos; admiten subcategorías. Un espacio nuevo
+    empieza sin ninguna. *(módulo: ledger)*'
   x-module: ledger
 - name: Transactions
   description: '**Movimientos: un solo registro, varias vistas.** Núcleo del sistema: ingreso, egreso o transferencia.
@@ -1285,7 +1285,7 @@ paths:
 
         **Reglas de negocio:**
 
-        - Se crean las categorías iniciales del espacio
+        - Empieza sin categorías: se crean con `POST /categories`
 
         - Cada espacio tiene sus propios datos, moneda y miembros
 
@@ -3190,7 +3190,7 @@ paths:
 
         - El filtro `kind` limita a ingresos o egresos
 
-        - Al crear un espacio se crean categorías iniciales
+        - Un espacio nuevo no tiene ninguna
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -4321,6 +4321,73 @@ paths:
       - Nuevo movimiento
       x-error-codes:
       - RATE_ALREADY_EXISTS
+    put:
+      tags:
+      - ExchangeRates
+      operationId: setRate
+      summary: Guardar o corregir el tipo de cambio de un día
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExchangeRateInput'
+        description: Tipo de cambio a guardar (origen manual).
+      responses:
+        '200':
+          description: Tipo de cambio guardado o corregido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExchangeRate'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Guarda el tipo de cambio manual de un par de monedas y un día. Si ya había uno, lo reemplaza.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Nuevo movimiento
+
+
+        **Reglas de negocio:**
+
+        - `rate` es unidades de `toCurrency` por 1 de `fromCurrency`
+
+        - Monedas distintas entre sí
+
+        - Uno por par y día: escribir otro reemplaza el valor y conserva su `id`
+
+        - Los movimientos ya registrados conservan el tipo de cambio con el que se guardaron
+
+        - Los tipos de cambio son por espacio
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Guarda USD→PEN 3.74 y repite el mismo día con 3.80
+
+        2. `GET /exchange-rates` muestra solo 3.80 para ese día'
+      x-screens:
+      - Nuevo movimiento
   /recurring-rules:
     get:
       tags:

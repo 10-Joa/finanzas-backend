@@ -570,23 +570,21 @@
           }
         },
         {
-          "name": "8. Categorías de Hogar",
+          "name": "8a. Categoría «Comida»",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
-                  "const b = pm.response.json();",
-                  "pm.collectionVariables.set('foodId', b.find(c => c.name === 'Comida').id);",
-                  "pm.collectionVariables.set('salaryId', b.find(c => c.name === 'Sueldo').id);"
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('foodId', pm.response.json().id);"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
+            "method": "POST",
             "header": [
               {
                 "key": "X-Request-Id",
@@ -597,6 +595,10 @@
                 "key": "X-Workspace-Id",
                 "value": "{{wsId}}",
                 "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -618,6 +620,78 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Comida\",\n  \"kind\": \"EXPENSE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "8b. Categoría «Sueldo»",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('salaryId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sueldo\",\n  \"kind\": \"INCOME\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },
@@ -1359,6 +1433,69 @@
             },
             "body": {
               "mode": "raw",
+              "raw": "{\n  \"fromCurrency\": \"USD\",\n  \"toCurrency\": \"PEN\",\n  \"date\": \"{{yesterday}}\",\n  \"rate\": 3.47\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "9. Corregir el de ayer (200)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('3.74', () => pm.expect(pm.response.json().rate).to.eql(3.74));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/exchange-rates",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "exchange-rates"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
               "raw": "{\n  \"fromCurrency\": \"USD\",\n  \"toCurrency\": \"PEN\",\n  \"date\": \"{{yesterday}}\",\n  \"rate\": 3.74\n}",
               "options": {
                 "raw": {
@@ -1369,7 +1506,7 @@
           }
         },
         {
-          "name": "9. Lista: el más reciente primero (200)",
+          "name": "10. Lista: el más reciente primero (200)",
           "event": [
             {
               "listen": "test",
@@ -1419,7 +1556,7 @@
           }
         },
         {
-          "name": "10. Filtrar por moneda (200)",
+          "name": "11. Filtrar por moneda (200)",
           "event": [
             {
               "listen": "test",
@@ -1479,7 +1616,7 @@
           }
         },
         {
-          "name": "11. Otro par sin datos (200)",
+          "name": "12. Otro par sin datos (200)",
           "event": [
             {
               "listen": "test",
@@ -1535,7 +1672,7 @@
           }
         },
         {
-          "name": "12. Los tipos de cambio son por espacio (200)",
+          "name": "13. Los tipos de cambio son por espacio (200)",
           "event": [
             {
               "listen": "test",
@@ -4506,23 +4643,21 @@
           }
         },
         {
-          "name": "2. Categorías de «Saldos»",
+          "name": "2a. Categoría «Comida»",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
-                  "const b = pm.response.json();",
-                  "pm.collectionVariables.set('food3Id', b.find(c => c.name === 'Comida').id);",
-                  "pm.collectionVariables.set('salary3Id', b.find(c => c.name === 'Sueldo').id);"
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('food3Id', pm.response.json().id);"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
+            "method": "POST",
             "header": [
               {
                 "key": "X-Request-Id",
@@ -4533,6 +4668,10 @@
                 "key": "X-Workspace-Id",
                 "value": "{{ws3Id}}",
                 "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -4554,6 +4693,78 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Comida\",\n  \"kind\": \"EXPENSE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "2b. Categoría «Sueldo»",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('salary3Id', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{ws3Id}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sueldo\",\n  \"kind\": \"INCOME\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },

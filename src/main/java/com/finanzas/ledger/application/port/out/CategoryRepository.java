@@ -4,7 +4,6 @@ import com.finanzas.ledger.domain.Category;
 import com.finanzas.ledger.domain.CategoryKind;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
@@ -30,13 +29,4 @@ public interface CategoryRepository {
 
     /** Borrado lógico. */
     Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at);
-
-    /** ¿El espacio tiene o tuvo alguna categoría (borradas incluidas)? Evita volver a sembrar lo que la persona borró. */
-    Mono<Boolean> hasAny(WorkspaceId workspaceId);
-
-    /** Inserta en ese orden (la marca de creación avanza un milisegundo por categoría); ignora las que choquen con una existente. */
-    Mono<Void> saveDefaults(WorkspaceId workspaceId, List<Category> categories, Instant firstCreatedAt);
-
-    /** Espacios (no borrados) sin ninguna categoría. */
-    Flux<WorkspaceId> findWorkspacesWithoutCategories();
 }

@@ -18,16 +18,12 @@ public class InMemoryCategoryRepository implements CategoryRepository {
 
     private final List<Category> saved = new ArrayList<>();
     private final Set<UUID> deleted = new HashSet<>();
-    private final List<WorkspaceId> knownWorkspaces = new ArrayList<>();
 
     public List<Category> all() {
         return saved;
     }
 
     /** Los espacios que existen (para probar el rellenado de los que no tienen categorías). */
-    public void knowWorkspace(WorkspaceId workspaceId) {
-        knownWorkspaces.add(workspaceId);
-    }
 
     public boolean isDeleted(UUID id) {
         return deleted.contains(id);
@@ -78,29 +74,5 @@ public class InMemoryCategoryRepository implements CategoryRepository {
     public Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at) {
         deleted.add(id);
         return Mono.empty();
-    }
-
-    @Override
-    public Mono<Boolean> hasAny(WorkspaceId workspaceId) {
-        return Mono.just(saved.stream().anyMatch(c -> c.workspaceId().equals(workspaceId)));
-    }
-
-    @Override
-    public Mono<Void> saveDefaults(WorkspaceId workspaceId, List<Category> categories, Instant firstCreatedAt) {
-        for (Category category : categories) {
-            boolean clash = saved.stream().anyMatch(c -> c.workspaceId().equals(workspaceId) && live(c)
-                    && c.kind() == category.kind() && Category.nameKey(c.name()).equals(Category.nameKey(category.name()))
-                    && c.parentId() == null);
-            if (!clash) {
-                saved.add(category);
-            }
-        }
-        return Mono.empty();
-    }
-
-    @Override
-    public Flux<WorkspaceId> findWorkspacesWithoutCategories() {
-        return Flux.fromIterable(knownWorkspaces.stream()
-                .filter(ws -> saved.stream().noneMatch(c -> c.workspaceId().equals(ws))).toList());
     }
 }

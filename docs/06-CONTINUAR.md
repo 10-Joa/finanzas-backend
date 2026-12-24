@@ -30,11 +30,13 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 19 | Cambiar la contraseña quita el bloqueo de inicio de sesión | Hecho (G30, ADR 0024) |
 | 20 | Reactivar cuentas y categorías, y borrar una cuenta con sus movimientos | Hecho (G31, ADR 0026) |
 | 21 | Tipos de cuenta propios, y el mismo nombre con otro tipo o moneda | Hecho (G32, ADR 0027) |
+| 22 | Corregir el tipo de cambio de un día, y espacios sin categorías iniciales | Hecho (G33, ADR 0028 y 0029) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
 | F3 | Frontend: cuentas y categorías | Hecho |
-| F4 en adelante | Frontend (`finanzas-web/docs/01-CONTINUAR.md`) | **Siguiente** |
+| F4A | Frontend: registrar y editar movimientos | Hecho |
+| F4B en adelante | Frontend (`finanzas-web/docs/01-CONTINUAR.md`) | **Siguiente** |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
 
@@ -93,7 +95,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | `EventMetadata` | `shared.application` | requestId/userId/workspaceId en oyentes (auditoría) |
 | `Money`, `DateRange`, `UserId`, `WorkspaceId` | `shared.domain` | Valores del dominio |
 | `ExchangeRateLookup`, `LedgerContext` (package-private) | `ledger.application.service` | Tipo de cambio efectivo y «hoy»/moneda base; si otro módulo los necesita, exponerlos por `ledger.api`, no copiarlos |
-| Categorías iniciales por nombre | `DefaultCategories` | «Proyectos» e «Intereses y comisiones» las usan los pasos 7 y 8: **buscarlas por nombre y, si no existen, crearlas** |
+| Categorías por nombre | `LedgerFacade.expenseCategoryNamed` | «Proyectos» e «Intereses y comisiones»: las busca por nombre y, si no existen, las crea. Ningún espacio nace con ellas (ADR 0029) |
 
 ## 5. Entorno de trabajo
 
@@ -106,7 +108,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 1. **Base de datos:** los cambios van en una migración nueva (`V13__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
 2. **Reactivar cuentas/categorías archivadas**: resuelto en el paso 20 (ADR 0026).
 3. **`GET /me/invitations` es informativo** (no trae token ni id); la invitación se acepta solo con el enlace. Ver ADR 0008.
-4. **Tipo de cambio escrito en un movimiento no se guarda** como tipo de cambio del día; la sugerencia «último usado» sale de `POST /exchange-rates`. Decisión abierta (cambio pequeño y aditivo).
+4. **Tipo de cambio escrito en un movimiento**: resuelto en el paso 22 (ADR 0028). El servidor no lo guarda solo; lo hace la web con `PUT /exchange-rates`.
 5. **Límites en memoria:** el de peticiones por IP y el de intentos de login valen para una sola instancia. Con varias, haría falta un almacén compartido.
 6. **Correo real:** hecho (ADR 0021). No publicar con `MAIL_ENABLED=false`, porque los enlaces de recuperación quedarían en el log. Al tener dominio, pasar de Gmail a Resend.
 7. **`EventMetadata`/propagación al MDC** (`RequestIdContext`, `WorkspaceResolverFilter`): escritas pero solo verificables en el entorno real (`EventMetadataTest`, `WorkspaceResolverFilterTest`).

@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (82 rutas, 117 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 51 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (82 rutas, 118 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 51 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -956,7 +956,7 @@ Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
 | Errores | El `ProblemDetail` incluye `requestId`; el frontend lo muestra como "código de soporte" |
 | Logs | Todas las líneas de esa petición llevan el id (vía MDC) |
 | Auditoría | `audit_log.request_id` (columna agregada a la base) une cada cambio con sus logs |
-| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 117 endpoints y como cabecera en todas las respuestas |
+| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 118 endpoints y como cabecera en todas las respuestas |
 
 ### G8.2 Piezas (carpeta `shared/web` y `bootstrap`)
 
@@ -1241,7 +1241,7 @@ RoleGuard.require(access, WorkspaceRole.EDITOR);  // 403 ROLE_INSUFFICIENT si es
 | Moneda y tipo | No cambian si la cuenta tiene movimientos (422 `ACCOUNT_HAS_TRANSACTIONS`). Los códigos sin decimales ISO (como XXX) se rechazan |
 | Estados de tarjeta | Solo tarjetas (422 `NOT_A_CREDIT_CARD`, al listar y al guardar). Upsert por mes que conserva `paidAt`. `dueDate` ≥ `closingDate`; montos opcionales, no negativos, en la moneda de la tarjeta. Periodo `YYYY-MM` entre 2000 y 2100 |
 | Categorías | Nombre único por tipo y padre sin distinguir mayúsculas (422 `CATEGORY_NAME_TAKEN`). Un nivel de subcategorías, del mismo tipo que el padre (422 `CATEGORY_KIND_MISMATCH`; un tercer nivel es 400 en `parentId`). La lista incluye las archivadas (con su marca) y admite `?kind=` |
-| Siembra inicial | 16 categorías (12 de egresos, 4 de ingresos) por `WorkspaceCreatedEvent`, por un `ApplicationRunner` al arrancar y como red de seguridad al listar. Idempotente (ver ADR 0009) |
+| Siembra inicial (eliminada en el paso 22, ADR 0029) | 16 categorías (12 de egresos, 4 de ingresos) por `WorkspaceCreatedEvent`, por un `ApplicationRunner` al arrancar y como red de seguridad al listar. Idempotente (ver ADR 0009) |
 | Seguridad de entrada | `paymentUrl` solo `http`/`https`; montos con `@Digits(12, 2)` |
 
 ### G13.2 Clases nuevas
@@ -1272,7 +1272,7 @@ class RecurringUsage implements AccountUsageContributor {
 - **Pruebas de repositorio con Testcontainers**: el plan las ubica en este paso, pero no se añadieron porque no pude resolver ni ejecutar las dependencias en mi entorno y un error de coordenadas rompería el `./gradlew test` de todo el proyecto. Propuesta: añadirlas al inicio del paso 4 (donde las consultas de saldos y el cursor son lo más delicado), tras confirmar en tu máquina qué artefactos gestiona el BOM de Spring Boot.
 - **Siembra y tabla `workspaces`**: `findWorkspacesWithoutCategories` lee solo el `id` de `workspaces` (módulo identity) para rellenar los espacios anteriores a este módulo. Es una lectura mínima y deliberada.
 - **Usos de una categoría**: cuentan los movimientos y las reglas recurrentes (desde el paso 6, con `CategoryUsageContributor`). Presupuestos y proyectos se suman en sus pasos.
-- **Categorías iniciales por nombre**: «Proyectos» e «Intereses y comisiones» las usarán los pasos 7 y 8; si se renombran, esos pasos deberán buscarla o crearla.
+- **Categorías por nombre**: «Proyectos» e «Intereses y comisiones» las usan los pasos 7 y 8, que las buscan por nombre y las crean si no existen. Desde el paso 22 ningún espacio nace con categorías (ADR 0029).
 
 ## G14. Paso 4 implementado: movimientos, tipos de cambio y saldos (ledger B)
 
@@ -1325,7 +1325,7 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 - **SQL validado contra PostgreSQL real** (con un script ya retirado; desde el paso 5 se usa Testcontainers): inserción, lectura con la moneda de la cuenta, huella en `metadata`, índice único de idempotencia por espacio, clave foránea de proyecto (nombre del constraint), actualización, borrado lógico, cursor sin repetir ni saltar (con empates de fecha y creación), filtros, saldos con transferencias entre monedas y tarjeta, y tipos de cambio (desempate manual/API). **No cubre** el binding de R2DBC ni el mapeo de filas: eso lo prueba el Postman (`finanzas-paso4`, 99 requests).
 - **Testcontainers:** disponible desde el paso 5 (`PostgresDatabase`); los repositorios de este paso aún no tienen pruebas propias (ver `docs/06-CONTINUAR.md`).
 - **`EventMetadata` y la propagación al MDC** no se pudieron ejecutar fuera de Spring (necesitan logback y `context-propagation`); las cubre la prueba `EventMetadataTest` en tu entorno.
-- **Tipo de cambio escrito en un movimiento no se guarda** como el del día (decisión abierta, ver ADR 0010).
+- **Tipo de cambio escrito en un movimiento no se guarda** como el del día. Resuelto en el paso 22: lo guarda la web con `PUT /exchange-rates` (ADR 0028).
 - **Proyecto/trabajo**: hasta el paso de proyectos solo los comprueba la clave foránea.
 - **Auditoría de cambios:** el contrato dice que una edición «queda en el historial». Resuelto en el paso 12 con `EntityChangedEvent`.
 - **Restaurar movimientos borrados:** el contrato lo menciona para después; el borrado es lógico y la clave de idempotencia sigue consumida.
@@ -1740,6 +1740,16 @@ Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiar
 | `AccountName.label` | «Interbank (Cuenta de ahorro PEN)» si el nombre se repite: así se distinguen en el CSV y al importar |
 
 **Trampa:** Reportes no puede usar `ledger` (regla de arquitectura), así que arma la misma etiqueta en su SQL. `AccountLifecycleTest` y `AccountTypeServicesTest` comprueban los mismos textos.
+
+## G33. Paso 22 implementado: corregir el tipo de cambio de un día y espacios sin categorías iniciales
+
+**Estado:** hecho. Decisiones en `docs/adr/0028` y `0029`. **Base de datos:** sin cambios. **Contrato:** una operación nueva, `PUT /exchange-rates`, y un espacio nuevo no tiene categorías.
+
+| Pieza | Qué hace |
+|---|---|
+| `ExchangeRatesService.set` | Guarda el manual de ese par y día o reemplaza su valor. En el historial queda como creado o corregido |
+| `ExchangeRateRepository.upsert` | Una sola sentencia (`ON CONFLICT … DO UPDATE`): dos a la vez no chocan, y el `id` se conserva |
+| `ListCategoriesService` | Solo lista. Se eliminaron `DefaultCategories`, su servicio, el oyente de `WorkspaceCreatedEvent` y la tarea de arranque |
 
 # PARTE II · Referencia
 

@@ -70,8 +70,7 @@ class LedgerScenario {
     final LedgerCatalogService catalog = new LedgerCatalogService(accounts, accountTypes, categories);
     final AccountQueryService accountQuery = new AccountQueryService(accounts);
     final ManageStatementsService manageStatements = new ManageStatementsService(accounts, statements, changes);
-    final SeedDefaultCategoriesService seed = new SeedDefaultCategoriesService(categories, tx, clock);
-    final ListCategoriesService listCategories = new ListCategoriesService(categories, seed);
+    final ListCategoriesService listCategories = new ListCategoriesService(categories);
     final ManageCategoriesService manageCategories = new ManageCategoriesService(categories,
             new CategoryUsageGuard(usage, categoryContributors), tx, clock, changes);
 

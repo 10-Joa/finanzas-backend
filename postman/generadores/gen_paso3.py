@@ -41,7 +41,7 @@ prep = {"name": "00 · Preparación", "item": [
     register("viewer", "Beto Visualizador"),
     req("3. Ana crea el espacio «Hogar» (PEN)", "POST", "workspaces", "owner", status(201) + "\n" + setvar("wsId", "pm.response.json().id"),
         body={"name": "Hogar", "baseCurrency": "PEN", "timezone": "America/Lima"}, ws=None,
-        desc="Al crearse se publica WorkspaceCreatedEvent y ledger siembra las categorías iniciales."),
+        desc="Al crearse se publica WorkspaceCreatedEvent."),
     req("4. Ana invita a Beto como VIEWER (sin enviar correo)", "POST", "workspaces/{{wsId}}/invitations", "owner",
         status(201) + "\n" + setvar("inviteToken", "pm.response.json().link.split('#token=')[1]"),
         body={"email": "{{viewerEmail}}", "role": "VIEWER", "sendEmail": False}, ws=None),
@@ -56,15 +56,11 @@ const own = pm.response.json().find(w => w.role === 'OWNER');
 ]}
 
 cat = {"name": "01 · Categorías", "item": [
-    req("1. Categorías iniciales del espacio nuevo (Beto, VIEWER)", "GET", "categories", "viewer", status(200) + """
-const b = pm.response.json();
-pm.test('16 categorías iniciales, empezando por Comida', () => { pm.expect(b).to.have.length(16); pm.expect(b[0].name).to.eql('Comida'); });
-pm.test('trae Proyectos e Intereses y comisiones (las usarán los pasos siguientes)', () => {
-  const names = b.map(c => c.name); pm.expect(names).to.include.members(['Proyectos', 'Intereses y comisiones']);
-});
-pm.test('ninguna archivada ni con padre', () => pm.expect(b.every(c => !c.archived && c.parentId === undefined)).to.eql(true));
-""" + setvar("comidaId", "b.find(c => c.name === 'Comida').id")),
-    req("2. Solo ingresos (200)", "GET", "categories?kind=INCOME", "viewer", status(200) + "\npm.test('4 de ingresos', () => { const b = pm.response.json(); pm.expect(b).to.have.length(4); pm.expect(b.every(c => c.kind === 'INCOME')).to.eql(true); });"),
+    req("1. Un espacio nuevo empieza sin categorías (Beto, VIEWER)", "GET", "categories", "viewer", status(200) + "\npm.test('ninguna', () => pm.expect(pm.response.json()).to.have.length(0));"),
+    req("2a. Categoría «Comida»", "POST", "categories", "owner", status(201) + "\n" + setvar("comidaId", "pm.response.json().id"), body={"name": "Comida", "kind": "EXPENSE"}),
+    req("2b. Categoría «Salud»", "POST", "categories", "owner", status(201) + "\n" + setvar("saludId", "pm.response.json().id"), body={"name": "Salud", "kind": "EXPENSE"}),
+    req("2c. Categoría «Sueldo»", "POST", "categories", "owner", status(201) + "\n" + setvar("sueldoId", "pm.response.json().id"), body={"name": "Sueldo", "kind": "INCOME"}),
+    req("2d. Solo ingresos (200)", "GET", "categories?kind=INCOME", "viewer", status(200) + "\npm.test('solo Sueldo', () => pm.expect(pm.response.json().map(c => c.name)).to.eql(['Sueldo']));"),
     req("3. Tipo inválido (400)", "GET", "categories?kind=OTRO", "viewer", problem(400, "VALIDATION_ERROR")),
     req("4. Crear «Gym» (201)", "POST", "categories", "owner", status(201) + "\n" + setvar("gymId", "pm.response.json().id") + "\npm.test('EXPENSE de primer nivel', () => { const b = pm.response.json(); pm.expect(b.kind).to.eql('EXPENSE'); pm.expect(b.archived).to.eql(false); });",
         body={"name": "Gym", "kind": "EXPENSE"}),
@@ -89,7 +85,7 @@ pm.test('Gimnasio, Comida y Desayuno ya no están', () => {
   pm.expect(names).to.not.include('Comida');
   pm.expect(names).to.not.include('Desayuno');
 });
-pm.test('quedan las 15 iniciales restantes (16 menos Comida)', () => pm.expect(list).to.have.length(15));"""),
+pm.test('quedan las otras dos', () => pm.expect(names).to.eql(['Salud', 'Sueldo']));"""),
     req("15. Borrar una que no existe (404)", "DELETE", "categories/00000000-0000-4000-8000-000000000000", "owner", problem(404, "NOT_FOUND")),
 ]}
 

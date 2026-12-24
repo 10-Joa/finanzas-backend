@@ -506,21 +506,21 @@
           }
         },
         {
-          "name": "8. Categoría Sueldo",
+          "name": "8. Categoría «Sueldo»",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
-                  "pm.collectionVariables.set('salaryId', pm.response.json().find(c => c.name === 'Sueldo').id);"
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('salaryId', pm.response.json().id);"
                 ]
               }
             }
           ],
           "request": {
-            "method": "GET",
+            "method": "POST",
             "header": [
               {
                 "key": "X-Request-Id",
@@ -531,6 +531,10 @@
                 "key": "X-Workspace-Id",
                 "value": "{{wsId}}",
                 "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
               }
             ],
             "url": {
@@ -552,6 +556,15 @@
                   "type": "string"
                 }
               ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Sueldo\",\n  \"kind\": \"INCOME\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           }
         },

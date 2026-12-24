@@ -72,8 +72,8 @@ prep = {"name": "00 · Preparación", "item": [
         status(201) + "\n" + setvar("inviteToken", "pm.response.json().link.split('#token=')[1]"), body={"email": V("viewerEmail"), "role": "VIEWER", "sendEmail": False}, ws=None),
     req("5. Beto acepta", "POST", "invitations/accept", "viewer", status(200), body={"token": V("inviteToken")}, ws=None),
     req("6. Espacio personal de Beto", "GET", "workspaces", "viewer", status(200) + "\n" + setvar("viewerPersonalWsId", "pm.response.json().find(w => w.role === 'OWNER').id"), ws=None),
-    req("7. Categorías", "GET", "categories", "owner", status(200) + "\nconst b = pm.response.json();\n" + setvar("shopId", "b.find(c => c.name === 'Compras').id")
-        + "\n" + setvar("interestId", "b.find(c => c.name === 'Intereses y comisiones').id")),
+    req("7a. Categoría «Compras»", "POST", "categories", "owner", status(201) + "\n" + setvar("shopId", "pm.response.json().id"), body={"name": "Compras", "kind": "EXPENSE"}),
+    req("7b. Categoría «Intereses y comisiones»", "POST", "categories", "owner", status(201) + "\n" + setvar("interestId", "pm.response.json().id"), body={"name": "Intereses y comisiones", "kind": "EXPENSE"}),
     req("8. Cuenta «Banco» con 10000", "POST", "accounts", "owner", status(201) + "\n" + setvar("bankId", "pm.response.json().id"),
         body={"name": "Banco", "type": "SAVINGS", "currency": "PEN", "openingBalance": 10000}),
     account("9", "Visa", "visaId", "CREDIT_CARD"),

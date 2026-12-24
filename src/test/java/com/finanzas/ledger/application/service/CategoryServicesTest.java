@@ -27,52 +27,20 @@ class CategoryServicesTest {
         return s.listCategories.list(s.viewer(), kind).collectList().block();
     }
 
-    // ---- siembra ----
-
-    @Test
-    void siembra_las_16_categorias_iniciales_una_sola_vez() {
-        assertThat(s.seed.seedFor(s.ws1).block()).isTrue();
-        assertThat(s.categories.all()).hasSize(16);
-        assertThat(s.seed.seedFor(s.ws1).block()).isFalse();
-        assertThat(s.categories.all()).hasSize(16);
-    }
-
-    @Test
-    void no_vuelve_a_sembrar_lo_que_la_persona_borro() {
-        s.seed.seedFor(s.ws1).block();
-        for (Category c : List.copyOf(s.categories.all())) {
-            s.manageCategories.delete(s.owner(), c.id()).block();
-        }
-        assertThat(list(null)).isEmpty();
-        assertThat(s.seed.seedFor(s.ws1).block()).isFalse();
-    }
-
-    @Test
-    void rellena_solo_los_espacios_que_no_tienen_ninguna() {
-        s.categories.knowWorkspace(s.ws1);
-        s.categories.knowWorkspace(s.ws2);
-        create("Mía", "EXPENSE", null);   // ws1 ya tiene una
-
-        assertThat(s.seed.seedAllMissing().block()).isEqualTo(1);
-        assertThat(s.categories.all().stream().filter(c -> c.workspaceId().equals(s.ws2))).hasSize(16);
-        assertThat(s.categories.all().stream().filter(c -> c.workspaceId().equals(s.ws1))).hasSize(1);
-        assertThat(s.seed.seedAllMissing().block()).isEqualTo(0);
-    }
-
     // ---- listar ----
 
     @Test
-    void un_espacio_sin_categorias_recibe_las_iniciales_al_listar() {
-        List<Category> all = list(null);
-        assertThat(all).hasSize(16);
-        assertThat(all.get(0).name()).isEqualTo("Comida");
+    void un_espacio_empieza_sin_categorias_y_listar_no_las_crea() {
+        assertThat(list(null)).isEmpty();
+        assertThat(s.categories.all()).isEmpty();
     }
 
     @Test
     void filtra_por_tipo_y_rechaza_un_tipo_invalido() {
-        s.seed.seedFor(s.ws1).block();
-        assertThat(list("income")).hasSize(4).allSatisfy(c -> assertThat(c.kind()).isEqualTo(CategoryKind.INCOME));
-        assertThat(list("EXPENSE")).hasSize(12);
+        create("Comida", "EXPENSE", null);
+        create("Sueldo", "INCOME", null);
+        assertThat(list("income")).extracting(Category::name).containsExactly("Sueldo");
+        assertThat(list("EXPENSE")).extracting(Category::name).containsExactly("Comida");
         assertThat(Expect.thrown(ValidationException.class, () -> list("OTRO")).field()).isEqualTo("kind");
     }
 

@@ -104,7 +104,7 @@ prep = {"name": "00 · Preparación", "item": [
     req("5. Beto acepta", "POST", "invitations/accept", "viewer", status(200), body={"token": V("inviteToken")}, ws=None),
     req("6. Espacio personal de Beto", "GET", "workspaces", "viewer", status(200) + "\n" + setvar("viewerPersonalWsId", "pm.response.json().find(w => w.role === 'OWNER').id"), ws=None),
     req("7. Id de Ana", "GET", "me", "owner", status(200) + "\n" + setvar("ownerId", "pm.response.json().id"), ws=None),
-    req("8. Categoría Sueldo", "GET", "categories", "owner", status(200) + "\n" + setvar("salaryId", "pm.response.json().find(c => c.name === 'Sueldo').id")),
+    req("8. Categoría «Sueldo»", "POST", "categories", "owner", status(201) + "\n" + setvar("salaryId", "pm.response.json().id"), body={"name": "Sueldo", "kind": "INCOME"}),
     req("9. Categoría «Gym»", "POST", "categories", "owner", status(201) + "\n" + setvar("gymId", "pm.response.json().id"), body={"name": "Gym", "kind": "EXPENSE"}),
     account("10", "Efectivo", "cashId", "CASH"),
     account("11", "Banco", "bankId", "SAVINGS"),

@@ -41,8 +41,9 @@ Plantilla de mensaje:
 | 19 | Cambiar la contraseña quita el bloqueo de inicio de sesión | **Hecho**. Detalle en `03-BACK.md` G30 y `docs/adr/0024` |
 | 20 | Reactivar cuentas y categorías, y borrar una cuenta con sus movimientos | **Hecho**. Detalle en `03-BACK.md` G31 y `docs/adr/0026` |
 | 21 | Tipos de cuenta propios, y el mismo nombre con otro tipo o moneda | **Hecho**. Detalle en `03-BACK.md` G32 y `docs/adr/0027` |
+| 22 | Corregir el tipo de cambio de un día, y espacios sin categorías iniciales | **Hecho**. Detalle en `03-BACK.md` G33 y `docs/adr/0028` y `0029` |
 
-Endpoints del contrato: **117** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20 y cuatro en el 21); **todos implementados**.
+Endpoints del contrato: **118** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21 y uno en el 22); **todos implementados**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -62,7 +63,7 @@ Endpoints del contrato: **117** (dos agregados en el paso 9B, uno en el 10, cuat
 - Cuotas: a la tarjeta va el capital y el interés es un egreso aparte; la cuota y sus movimientos se guardan juntos; borrar el pago reabre la cuota (ADR 0013).
 - Proyectos: el pago es el movimiento; `ledger` pregunta a `projects` antes de vincular (ADR 0014).
 - Metas: el aporte se guarda aparte y, si es real, sigue a su transferencia cuando se corrige o se borra (ADR 0015).
-- Cuentas y categorías: borrar = archivar si hay movimientos; otros módulos impiden borrar una cuenta implementando `AccountUsageContributor`; un nivel de subcategorías; categorías iniciales por evento, arranque y red de seguridad al listar (ADR 0009).
+- Cuentas y categorías: borrar = archivar si hay movimientos; otros módulos impiden borrar una cuenta implementando `AccountUsageContributor`; un nivel de subcategorías; sin categorías iniciales desde el paso 22 (ADR 0029); antes, por evento, arranque y red de seguridad al listar (ADR 0009).
 - Permisos: los endpoints de negocio toman el espacio de `X-Workspace-Id` (filtro que comprueba la membresía y entrega un `WorkspaceAccess` con `@CurrentWorkspace`); los de `/workspaces/{id}/…` lo comprueban en el caso de uso. `RoleGuard`/`WorkspaceRole` están en `identity.api`. `WorkspaceCreatedEvent` se publica después de confirmar la transacción.
 - Base de datos creada con el script manual `db/finanzas-schema.sql`; sus secciones `V1…V9` serán las migraciones; Flyway se adopta en el paso 13 con `baseline-version: 9`.
 
@@ -804,7 +805,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F3 hechos; siguiente, F4. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F4A hechos; siguiente, F4B. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 
@@ -814,7 +815,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 | F1 · Acceso · **Hecho** | Login, Crear cuenta, Recuperar contraseña, Revisa tu correo, Nueva contraseña, Cambiar contraseña. El refresh token va en `localStorage` y el access, en memoria | paso 1 |
 | F2 · Espacios y ajustes · **Hecho** | Configuración inicial (zona detectada con `Intl`), Cambiar de espacio, Ajustes (workspace, miembros y roles, módulos activos), Invitar miembro (correo, WhatsApp `wa.me`, copiar enlace), Confirmar correo, Aceptar invitación e Invitación sin cuenta (el token se lee del fragmento `#token=` y se limpia la URL) | paso 2 |
 | F3 · Cuentas y categorías · **Hecho** | Cuentas (web y móvil), Nueva cuenta, Estado de cuenta de tarjeta, gestión de categorías en Ajustes | pasos 3 y 20 |
-| F4 · Movimientos, Semana y Resumen | Nuevo movimiento (web), Registro rápido (móvil, con cola sin conexión y `Idempotency-Key`), Editar movimiento, Semana (web) y agenda (móvil), Resumen (web y móvil) | paso 4, 5 |
+| F4 · Movimientos (4A, **Hecho**), Semana y Resumen (4B) | Nuevo movimiento (web), Registro rápido (móvil, con `Idempotency-Key`; la cola sin conexión, en F10), Editar movimiento, Semana (web) y agenda (móvil), Resumen (web y móvil) | paso 4, 5 |
 | F5 · Recurrentes y cuotas | Cuotas (web y móvil), Nueva compra en cuotas, pendientes del Resumen y alta de reglas recurrentes | paso 6, 7 |
 | F6 · Proyectos | Proyectos (lista y detalle, web y móvil), Nuevo pago de proyecto, Crear proyecto (mínimo y luego detalle opcional) | paso 8 |
 | F7 · Metas | Metas, Ficha de meta, Agregar aporte, Editar ficha (con foto), Crear meta, simulador y opciones por plazo | paso 9 |
@@ -834,7 +835,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 - **Mapeo de columnas de la importación** y **restaurar movimientos borrados**: resueltos (ADR 0018 y 0020).
 - **Dónde guarda el frontend el refresh token:** resuelto en F1, en `localStorage` (`finanzas-web/docs/adr/0004`).
 - **Abandonar un espacio:** resuelto en el paso 13. **Transferir la propiedad** sigue fuera del contrato.
-- **Categorías iniciales:** la lista propuesta en el paso 3 está pendiente de tu aprobación.
+- **Categorías iniciales:** eliminadas en el paso 22 (ADR 0029).
 - **Rotación de claves JWT con JWKS** y caché de la comprobación de sesión: descartadas por ahora (ADR 0020).
 - **Despliegue:** falta elegir servidor y dominio. Los archivos de despliegue y el perfil de producción se crean entonces (requisitos en `06-CONTINUAR.md`, sección 6).
 

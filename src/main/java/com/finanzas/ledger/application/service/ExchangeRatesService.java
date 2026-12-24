@@ -12,6 +12,7 @@ import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ValidationException;
 import java.util.Currency;
 import java.util.Locale;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -44,16 +45,39 @@ class ExchangeRatesService implements ManageExchangeRatesUseCase {
     public Mono<ExchangeRate> create(WorkspaceAccess access, ExchangeRateCommand command) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
-            ExchangeRate rate = ExchangeRate.manual(currency(command.fromCurrency(), "fromCurrency", true),
-                    currency(command.toCurrency(), "toCurrency", true), command.date(), command.rate());
+            ExchangeRate rate = manual(command);
             return rates.save(access.workspaceId(), rate)
                     .flatMap(saved -> changes.created(access, "exchange_rate", saved.id(), saved).thenReturn(saved))
                     .onErrorMap(DuplicateKeyException.class, e -> new ConflictException("RATE_ALREADY_EXISTS",
                             "Ya hay un tipo de cambio manual para ese par y esa fecha"))
-                    .doOnSuccess(saved -> log.info("Tipo de cambio guardado user={} workspace={} par={}/{} fecha={}",
-                            access.userId().value(), access.workspaceId().value(), rate.from().getCurrencyCode(),
-                            rate.to().getCurrencyCode(), rate.date()));
+                    .doOnSuccess(saved -> logSaved(access, saved));
         });
+    }
+
+    @Override
+    public Mono<ExchangeRate> set(WorkspaceAccess access, ExchangeRateCommand command) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            ExchangeRate rate = manual(command);
+            // Ante igual fecha, findLatest da primero el manual: si el que llega no lo es, ese día aún no hay ninguno
+            return rates.findLatest(access.workspaceId(), rate.from(), rate.to(), rate.date())
+                    .filter(found -> found.date().equals(rate.date()) && found.source() == rate.source())
+                    .map(Optional::of).defaultIfEmpty(Optional.empty())
+                    .flatMap(before -> rates.upsert(access.workspaceId(), rate).flatMap(saved -> (before.isPresent()
+                            ? changes.updated(access, "exchange_rate", saved.id(), before.get(), saved)
+                            : changes.created(access, "exchange_rate", saved.id(), saved)).thenReturn(saved)))
+                    .doOnSuccess(saved -> logSaved(access, saved));
+        });
+    }
+
+    private static ExchangeRate manual(ExchangeRateCommand command) {
+        return ExchangeRate.manual(currency(command.fromCurrency(), "fromCurrency", true),
+                currency(command.toCurrency(), "toCurrency", true), command.date(), command.rate());
+    }
+
+    private static void logSaved(WorkspaceAccess access, ExchangeRate rate) {
+        log.info("Tipo de cambio guardado user={} workspace={} par={}/{} fecha={}", access.userId().value(),
+                access.workspaceId().value(), rate.from().getCurrencyCode(), rate.to().getCurrencyCode(), rate.date());
     }
 
     private static Currency currency(String code, String field, boolean required) {

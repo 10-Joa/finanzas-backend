@@ -6,7 +6,6 @@ import com.finanzas.ledger.domain.CategoryKind;
 import com.finanzas.shared.domain.WorkspaceId;
 import io.r2dbc.spi.Row;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 import org.springframework.r2dbc.core.DatabaseClient;
 import org.springframework.r2dbc.core.DatabaseClient.GenericExecuteSpec;
@@ -108,42 +107,6 @@ class R2dbcCategoryRepository implements CategoryRepository {
                 .bind("ws", workspaceId.value())
                 .fetch().rowsUpdated()
                 .then();
-    }
-
-    @Override
-    public Mono<Boolean> hasAny(WorkspaceId workspaceId) {
-        return db.sql("SELECT EXISTS (SELECT 1 FROM categories WHERE workspace_id = :ws) AS found")
-                .bind("ws", workspaceId.value())
-                .map((row, metadata) -> Boolean.TRUE.equals(row.get("found", Boolean.class)))
-                .one();
-    }
-
-    /** ON CONFLICT DO NOTHING: si otro proceso sembró a la vez, el índice único ignora lo repetido. */
-    @Override
-    public Mono<Void> saveDefaults(WorkspaceId workspaceId, List<Category> categories, Instant firstCreatedAt) {
-        Mono<Void> chain = Mono.empty();
-        for (int i = 0; i < categories.size(); i++) {
-            Category category = categories.get(i);
-            chain = chain.then(db.sql("INSERT INTO categories (id, workspace_id, name, kind, created_at) "
-                            + "VALUES (:id, :ws, :name, :kind, :created) ON CONFLICT DO NOTHING")
-                    .bind("id", category.id())
-                    .bind("ws", workspaceId.value())
-                    .bind("name", category.name())
-                    .bind("kind", category.kind().name())
-                    .bind("created", Sql.timestamp(firstCreatedAt.plusMillis(i)))
-                    .fetch().rowsUpdated()
-                    .then());
-        }
-        return chain;
-    }
-
-    /** Lectura mínima (solo el id) de la tabla workspaces del módulo identity, para rellenar los espacios anteriores a este módulo. */
-    @Override
-    public Flux<WorkspaceId> findWorkspacesWithoutCategories() {
-        return db.sql("SELECT w.id FROM workspaces w WHERE w.deleted_at IS NULL "
-                        + "AND NOT EXISTS (SELECT 1 FROM categories c WHERE c.workspace_id = w.id)")
-                .map((row, metadata) -> new WorkspaceId(row.get("id", UUID.class)))
-                .all();
     }
 
     private static Category toCategory(WorkspaceId workspaceId, Row row) {
