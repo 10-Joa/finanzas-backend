@@ -14,6 +14,7 @@
 - **Base:** `/api/v1` (declarado en `servers`); versionado por prefijo.
 - **Autenticación:** `Authorization: Bearer <JWT>`. Access token corto (~15 min) y refresh token con rotación. La exigencia es **global**: todos los endpoints piden JWT salvo los públicos (`/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/forgot-password`, `/auth/reset-password`, `/invitations/preview`, `/invitations/decline`). El JWT se firma con **RS256** (RSA 2048) y cada access token está ligado a una sesión: al renovar, cerrar sesión o cambiar la contraseña, los access tokens anteriores dejan de servir de inmediato.
 - **Espacio activo:** los endpoints de negocio exigen la cabecera `X-Workspace-Id`, validada contra las membresías del usuario. El token identifica al usuario; la cabecera, el espacio. Un espacio ajeno responde 403.
+- **Campos de las respuestas:** los que vienen siempre están en `required`. Los demás se omiten cuando no hay dato; nunca llegan como `null`.
 - **Roles:** `OWNER`, `EDITOR`, `VIEWER`. Cada operación declara su mínimo en `x-required-role` (lectura: VIEWER; escritura: EDITOR; ajustes, miembros e invitaciones: OWNER).
 - **Errores:** `application/problem+json` (RFC 7807) con `type`, `title`, `status`, `detail` y, si aplica, `errors[]` y `code`. 400 inválido, 401 sin sesión, 403 sin permiso, 404 no existe, 409 conflicto o versión desactualizada, 422 regla de negocio.
 - **Idempotencia:** cabecera `Idempotency-Key` al crear movimientos, pagos de proyecto y aportes (reintentos y modo sin conexión). Única por espacio.
@@ -359,7 +360,7 @@ Cada error de negocio responde `application/problem+json` con un `code` estable;
 | `WORKSPACE_HEADER_REQUIRED` | 400 | Falta la cabecera `X-Workspace-Id` en un endpoint de negocio. |
 | `AUTH_TOKEN_INVALID` | 401 | JWT ausente, mal formado o vencido. |
 | `AUTH_INVALID_CREDENTIALS` | 401 | Correo o contraseña incorrectos. |
-| `AUTH_REFRESH_INVALID` | 401 | Refresh token inválido, vencido o ya usado. |
+| `AUTH_REFRESH_INVALID` | 401 | Refresh token inválido, vencido o ya usado (salvo repetir la última renovación en 60 s, ADR 0025). |
 | `AUTH_ACCOUNT_DISABLED` | 403 | La cuenta de usuario está deshabilitada. |
 | `NOT_A_MEMBER` | 403 | No perteneces al espacio indicado. |
 | `ROLE_INSUFFICIENT` | 403 | Tu rol no permite esta acción. |
