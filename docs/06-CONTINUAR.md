@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 18 (margen al renovar la sesión y contrato detallado) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 19 (cambiar la contraseña quita el bloqueo) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -27,6 +27,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 16 | Confirmar el correo al registrarse | Hecho (G27, ADR 0023) |
 | 17 | Correcciones de la segunda revisión | Hecho (G28, ADR 0024) |
 | 18 | Margen al renovar la sesión y contrato detallado | Hecho (G29, ADR 0025) |
+| 19 | Cambiar la contraseña quita el bloqueo de inicio de sesión | Hecho (G30, ADR 0024) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 en adelante | Frontend (`finanzas-web/docs/01-CONTINUAR.md`) | **Siguiente** |
