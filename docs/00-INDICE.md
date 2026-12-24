@@ -26,9 +26,9 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 | Base de datos | Migraciones de Flyway V1 a V12 (`src/main/resources/db/migration`); se aplican solas al arrancar el API |
 | Contrato del API | Hecho: 77 rutas, 110 operaciones, validado; todas implementadas |
 | Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman; paso 9A (metas de ahorro y aportes) probado con Postman; paso 9B (avance, simulador y foto de las metas) probado con Postman; paso 10 (reportes completos y exportación CSV) probado con Postman; pasos 11 a 13 (presupuestos, importación, historial, sesiones, límites, Flyway y despliegue) probados con Postman. **Backend terminado, salvo elegir cómo se envía el correo real** |
-| Frontend | Pasos F0 (fundación) y F1 (acceso) hechos en `finanzas-web`. Estado y plan: `finanzas-web/docs/02-PLAN.md` |
+| Frontend | Pasos F0 (fundación), F1 (acceso) y F2 (espacios y ajustes) hechos en `finanzas-web`. Estado y plan: `finanzas-web/docs/02-PLAN.md` |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
-| Siguiente | El frontend, paso F2. **Para retomarlo lee primero `finanzas-web/docs/01-CONTINUAR.md`**; para el backend, `06-CONTINUAR.md` |
+| Siguiente | El frontend, paso F3. **Para retomarlo lee primero `finanzas-web/docs/01-CONTINUAR.md`**; para el backend, `06-CONTINUAR.md` |
 
 ## 4. Repositorios
 
