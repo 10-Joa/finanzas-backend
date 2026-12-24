@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **80 rutas, 113 operaciones, 93 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **82 rutas, 117 operaciones, 96 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -25,7 +25,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (113 operaciones)
+## 3. Endpoints (117 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -88,7 +88,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | POST | `/invitations/accept` | Aceptar una invitación (requiere sesión; si no hay cuenta se crea primero) | sesión |
 | POST | `/invitations/decline` | Rechazar una invitación | público |
 
-### Accounts: **Cuentas y estados de cuenta de tarjeta.** Cuentas con nombre libre (efectivo, banco, ahorro, tarjeta). Las tarjetas tienen día de corte y de pago por defecto, ajustables mes a mes con el estado de cuenta. Pantallas: Cuentas, Nueva cuenta, Estado de cuenta de tarjeta. *(módulo: ledger)*
+### Accounts: **Cuentas y estados de cuenta de tarjeta.** Cuentas con nombre libre (efectivo, ahorro, tarjeta o un tipo propio). Las tarjetas tienen día de corte y de pago por defecto, ajustables mes a mes con el estado de cuenta. Pantallas: Cuentas, Nueva cuenta, Estado de cuenta de tarjeta. *(módulo: ledger)*
 
 | Método | Ruta | Qué hace | Rol mínimo |
 |---|---|---|---|
@@ -100,6 +100,10 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | DELETE | `/accounts/{accountId}` | Archivar o borrar (borrado lógico). Con `?withTransactions=true` (OWNER), borrarla con sus movimientos | EDITOR |
 | GET | `/accounts/{accountId}/deletion-preview` | Qué pasaría al borrarla con sus movimientos | EDITOR |
 | POST | `/accounts/{accountId}/restore` | Reactivar una archivada | EDITOR |
+| GET | `/account-types` | Listar los tipos de cuenta propios | VIEWER |
+| POST | `/account-types` | Crear un tipo | EDITOR |
+| PUT | `/account-types/{typeId}` | Cambiarle el nombre | EDITOR |
+| DELETE | `/account-types/{typeId}` | Borrarlo, si ninguna cuenta lo usa | EDITOR |
 | GET | `/accounts/{accountId}/statements` | Estados de cuenta de una tarjeta | VIEWER |
 | PUT | `/accounts/{accountId}/statements/{period}` | Fechas reales de corte y pago de un mes | EDITOR |
 

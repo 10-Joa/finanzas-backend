@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 20 (reactivar cuentas y categorías, y borrar una cuenta con sus movimientos) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 21 (tipos de cuenta propios) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -29,6 +29,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 18 | Margen al renovar la sesión y contrato detallado | Hecho (G29, ADR 0025) |
 | 19 | Cambiar la contraseña quita el bloqueo de inicio de sesión | Hecho (G30, ADR 0024) |
 | 20 | Reactivar cuentas y categorías, y borrar una cuenta con sus movimientos | Hecho (G31, ADR 0026) |
+| 21 | Tipos de cuenta propios, y el mismo nombre con otro tipo o moneda | Hecho (G32, ADR 0027) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
