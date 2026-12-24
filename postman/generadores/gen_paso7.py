@@ -75,7 +75,7 @@ prep = {"name": "00 · Preparación", "item": [
     req("7. Categorías", "GET", "categories", "owner", status(200) + "\nconst b = pm.response.json();\n" + setvar("shopId", "b.find(c => c.name === 'Compras').id")
         + "\n" + setvar("interestId", "b.find(c => c.name === 'Intereses y comisiones').id")),
     req("8. Cuenta «Banco» con 10000", "POST", "accounts", "owner", status(201) + "\n" + setvar("bankId", "pm.response.json().id"),
-        body={"name": "Banco", "type": "BANK", "currency": "PEN", "openingBalance": 10000}),
+        body={"name": "Banco", "type": "SAVINGS", "currency": "PEN", "openingBalance": 10000}),
     account("9", "Visa", "visaId", "CREDIT_CARD"),
     account("10", "Master", "masterId", "CREDIT_CARD"),
     account("11", "Visa Dólares", "usdCardId", "CREDIT_CARD", "USD"),

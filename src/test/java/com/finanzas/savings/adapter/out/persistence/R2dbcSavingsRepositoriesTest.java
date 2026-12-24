@@ -54,7 +54,7 @@ class R2dbcSavingsRepositoriesTest {
         for (WorkspaceId id : List.of(ws, other)) {
             run("INSERT INTO workspaces (id, name, base_currency, timezone) VALUES ('" + id.value() + "', 'Hogar', 'PEN', 'America/Lima')");
         }
-        run("INSERT INTO accounts (id, workspace_id, name, type, currency) VALUES ('" + bank + "', '" + ws.value() + "', 'Banco', 'BANK', 'PEN'), ('"
+        run("INSERT INTO accounts (id, workspace_id, name, type, currency) VALUES ('" + bank + "', '" + ws.value() + "', 'Banco', 'SAVINGS', 'PEN'), ('"
                 + savings + "', '" + ws.value() + "', 'Ahorro', 'SAVINGS', 'PEN')");
     }
 

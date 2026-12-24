@@ -115,7 +115,7 @@ class AccountController {
     }
 
     private static AccountCommand toCommand(AccountRequest body) {
-        return new AccountCommand(body.name(), body.type(), body.currency(), body.openingBalance(), body.paymentUrl(),
-                body.closingDay(), body.dueDay(), body.creditLimit());
+        return new AccountCommand(body.name(), body.type(), body.customTypeId(), body.currency(), body.openingBalance(),
+                body.paymentUrl(), body.closingDay(), body.dueDay(), body.creditLimit());
     }
 }

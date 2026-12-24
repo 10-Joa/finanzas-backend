@@ -26,8 +26,8 @@ public interface AccountRepository {
     /** En el orden de creación; nunca las borradas. */
     Flux<Account> findAll(WorkspaceId workspaceId, boolean includeArchived);
 
-    /** ¿Hay otra cuenta (no borrada) con ese nombre, sin distinguir mayúsculas? {@code excludeId} omite la propia al editar (puede ser null). */
-    Mono<Boolean> existsByName(WorkspaceId workspaceId, String name, UUID excludeId);
+    /** ¿Hay otra cuenta (no borrada, archivadas incluidas) con su nombre, tipo y moneda? Ver {@link Account#looksLike}. */
+    Mono<Boolean> existsLike(Account account);
 
     /** Borrado lógico. */
     Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at);

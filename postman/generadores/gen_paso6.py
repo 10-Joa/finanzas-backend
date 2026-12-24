@@ -107,7 +107,7 @@ prep = {"name": "00 · Preparación", "item": [
     req("8. Categoría Sueldo", "GET", "categories", "owner", status(200) + "\n" + setvar("salaryId", "pm.response.json().find(c => c.name === 'Sueldo').id")),
     req("9. Categoría «Gym»", "POST", "categories", "owner", status(201) + "\n" + setvar("gymId", "pm.response.json().id"), body={"name": "Gym", "kind": "EXPENSE"}),
     account("10", "Efectivo", "cashId", "CASH"),
-    account("11", "Banco", "bankId", "BANK"),
+    account("11", "Banco", "bankId", "SAVINGS"),
 ]}
 
 create = {"name": "01 · Crear reglas y ver lo que genera el job", "item": [
@@ -153,7 +153,7 @@ pm.test('En total, 4 movimientos', () => pm.expect(items).to.have.length(4));"""
 ]}
 
 usage = {"name": "03 · Cuentas y categorías que usa una regla", "item": [
-    account("1", "Reserva", "spareId", "BANK"),
+    account("1", "Reserva", "spareId", "SAVINGS"),
     ruleReq("2. Regla que empieza en 2090", "POST", "recurring-rules", "owner", status(201) + "\n" + setvar("futureRuleId", "pm.response.json().id")
         + check("Día 31 en febrero: el último del mes", "b.nextRun === '2090-02-28'"), rule("Futuro", 10, account="spareId", day=31, start="2090-02-01")),
     req("3. Borrar la cuenta (409)", "DELETE", "accounts/{{spareId}}", "owner", problem(409, "ACCOUNT_IN_USE")),

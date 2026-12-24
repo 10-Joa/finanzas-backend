@@ -20,11 +20,14 @@ import java.util.stream.Stream;
 /** Convierte una fila en el movimiento que pide, buscando las cuentas y la categoría por su nombre. */
 final class RowInterpreter {
 
-    private final Map<String, List<AccountName>> accounts;
+    private final Map<String, List<AccountName>> accounts = new HashMap<>();
     private final Map<String, List<CategoryInfo>> categories = new HashMap<>();
 
     RowInterpreter(List<AccountName> accounts, List<CategoryInfo> categories) {
-        this.accounts = accounts.stream().collect(Collectors.groupingBy(a -> Texts.key(a.name())));
+        for (AccountName a : accounts) {
+            Stream.of(a.name(), a.label()).map(Texts::key).distinct()
+                    .forEach(key -> this.accounts.computeIfAbsent(key, k -> new ArrayList<>()).add(a));
+        }
         Map<UUID, String> names = categories.stream().collect(Collectors.toMap(CategoryInfo::id, CategoryInfo::name));
         for (CategoryInfo c : categories) {
             add(c.kind() + "|" + Texts.key(c.name()), c);
@@ -42,24 +45,28 @@ final class RowInterpreter {
         RowValues row = new RowValues(data);
         String type = row.type();
         boolean transfer = "TRANSFER".equals(type);
-        AccountName account = account(row.text(ImportColumn.ACCOUNT), "account", "Falta la cuenta");
         String currency = row.text(ImportColumn.CURRENCY);
+        AccountName account = account(row.text(ImportColumn.ACCOUNT), currency, "account", "Falta la cuenta");
         if (currency != null && !currency.equalsIgnoreCase(account.currency().getCurrencyCode())) {
             throw new ValidationException("currency", "La cuenta «" + account.name() + "» está en " + account.currency().getCurrencyCode()
                     + ", no en " + currency);
         }
         return new NewTransaction(type, row.date(), row.amount(), account.id(),
-                transfer ? account(row.text(ImportColumn.TO_ACCOUNT), "toAccount", "Falta la cuenta destino").id() : null,
+                transfer ? account(row.text(ImportColumn.TO_ACCOUNT), null, "toAccount", "Falta la cuenta destino").id() : null,
                 transfer ? row.number(ImportColumn.TO_AMOUNT) : null, row.number(ImportColumn.EXCHANGE_RATE),
                 transfer ? null : category(type, row.text(ImportColumn.CATEGORY)), row.text(ImportColumn.NOTE), null, null, row.status());
     }
 
-    private AccountName account(String name, String field, String missing) {
+    /** Si varias se llaman igual, decide la moneda de la fila y, si no basta, el nombre con su tipo: «Interbank (Cuenta de ahorro PEN)». */
+    private AccountName account(String name, String currency, String field, String missing) {
         if (name == null) {
             throw new ValidationException(field, missing);
         }
-        return single(accounts.getOrDefault(Texts.key(name), List.of()), AccountName::archived, AccountName::name, name, field,
-                "La cuenta «" + name + "»");
+        List<AccountName> found = accounts.getOrDefault(Texts.key(name), List.of());
+        List<AccountName> sameCurrency = found.stream().filter(a -> a.currency().getCurrencyCode().equalsIgnoreCase(currency)).toList();
+        List<AccountName> candidates = sameCurrency.isEmpty() ? found : sameCurrency;
+        String hint = candidates.isEmpty() ? "" : "escribe cuál es, por ejemplo «" + candidates.getFirst().label() + "»";
+        return single(candidates, AccountName::archived, AccountName::name, name, field, "La cuenta «" + name + "»", hint);
     }
 
     /** Admite «Categoría > Subcategoría» para distinguir subcategorías con el mismo nombre. */
@@ -69,11 +76,12 @@ final class RowInterpreter {
         }
         String key = Stream.of(name.split(">")).map(Texts::key).collect(Collectors.joining(">"));
         return single(categories.getOrDefault(kind + "|" + key, List.of()), CategoryInfo::archived, CategoryInfo::name, name, "category",
-                "La categoría «" + name + "»").id();
+                "La categoría «" + name + "»", "si es una subcategoría, escribe «Categoría > Subcategoría»").id();
     }
 
     /** Si varias se llaman igual salvo por las tildes, vale la que está escrita igual. */
-    private static <T> T single(List<T> found, Predicate<T> archived, Function<T, String> nameOf, String name, String field, String what) {
+    private static <T> T single(List<T> found, Predicate<T> archived, Function<T, String> nameOf, String name, String field, String what,
+                                String hint) {
         if (found.isEmpty()) {
             throw new ValidationException(field, what + " no existe" + (field.equals("category") ? " en ese tipo de movimiento" : ""));
         }
@@ -83,7 +91,7 @@ final class RowInterpreter {
         }
         List<T> exact = active.size() == 1 ? active : active.stream().filter(t -> nameOf.apply(t).equalsIgnoreCase(name)).toList();
         if (exact.size() != 1) {
-            throw new ValidationException(field, what + " está repetida; si es una subcategoría, escribe «Categoría > Subcategoría»");
+            throw new ValidationException(field, what + " está repetida; " + hint);
         }
         return exact.getFirst();
     }

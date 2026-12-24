@@ -6,6 +6,7 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.ledger.application.port.in.AccountCommand;
 import com.finanzas.ledger.application.port.in.ManageAccountsUseCase;
 import com.finanzas.ledger.application.port.out.AccountRepository;
+import com.finanzas.ledger.application.port.out.AccountTypeRepository;
 import com.finanzas.ledger.application.port.out.AccountUsagePort;
 import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.AccountType;
@@ -15,6 +16,7 @@ import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.Money;
 import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
 import java.util.Currency;
@@ -31,15 +33,17 @@ class ManageAccountsService implements ManageAccountsUseCase {
     private static final Logger log = LoggerFactory.getLogger(ManageAccountsService.class);
 
     private final AccountRepository accounts;
+    private final AccountTypeRepository types;
     private final AccountUsagePort usage;
     private final AccountUsageGuard usageGuard;
     private final TransactionRunner tx;
     private final Clock clock;
     private final ChangeLog changes;
 
-    ManageAccountsService(AccountRepository accounts, AccountUsagePort usage, AccountUsageGuard usageGuard,
-                          TransactionRunner tx, Clock clock, ChangeLog changes) {
+    ManageAccountsService(AccountRepository accounts, AccountTypeRepository types, AccountUsagePort usage,
+                          AccountUsageGuard usageGuard, TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.accounts = accounts;
+        this.types = types;
         this.usage = usage;
         this.usageGuard = usageGuard;
         this.tx = tx;
@@ -55,9 +59,9 @@ class ManageAccountsService implements ManageAccountsUseCase {
             Money opening = command.openingBalance() == null
                     ? Money.zero(currency) : new Money(command.openingBalance(), currency);
             Account account = Account.create(access.workspaceId(), command.name(),
-                    AccountType.parse(command.type(), "type"), opening, command.paymentUrl(),
-                    command.closingDay(), command.dueDay(), AccountInputs.money(command.creditLimit(), currency));
-            return tx.inTransaction(accounts.existsByName(access.workspaceId(), account.name(), null)
+                    AccountType.parse(command.type(), "type"), command.customTypeId(), opening,
+                    command.paymentUrl(), command.closingDay(), command.dueDay(), AccountInputs.money(command.creditLimit(), currency));
+            return tx.inTransaction(requireType(account).then(Mono.defer(() -> accounts.existsLike(account)))
                             .flatMap(taken -> taken ? Mono.<Account>error(nameTaken()) : accounts.save(account))
                             .flatMap(saved -> changes.created(access, "account", saved.id(), saved).thenReturn(saved)))
                     .onErrorMap(DuplicateKeyException.class, e -> nameTaken())
@@ -80,21 +84,21 @@ class ManageAccountsService implements ManageAccountsUseCase {
                             .flatMap(current -> {
                                 Money opening = new Money(command.openingBalance() == null
                                         ? current.openingBalance().amount() : command.openingBalance(), currency);
-                                Account updated = current.withChanges(command.name(), type, opening, command.paymentUrl(),
-                                        command.closingDay(), command.dueDay(),
+                                Account updated = current.withChanges(command.name(), type, command.customTypeId(),
+                                        opening, command.paymentUrl(), command.closingDay(), command.dueDay(),
                                         AccountInputs.money(command.creditLimit(), currency));
-                                Mono<Boolean> hasMovements = current.changesCurrencyOrType(updated)
+                                Mono<Boolean> hasMovements = current.changesCurrencyOrCard(updated)
                                         ? usage.hasTransactions(workspaceId, accountId) : Mono.just(false);
-                                Mono<Boolean> inUse = current.changesCurrencyOrType(updated)
+                                Mono<Boolean> inUse = current.changesCurrencyOrCard(updated)
                                         ? usageGuard.isInUse(workspaceId, accountId) : Mono.just(false);
-                                return inUse.flatMap(used -> used
+                                return requireType(updated).then(inUse).flatMap(used -> used
                                                 ? Mono.<Boolean>error(new ConflictException("ACCOUNT_IN_USE",
-                                                "No se puede cambiar la moneda ni el tipo de una cuenta con reglas recurrentes, planes de cuotas o metas activos"))
+                                                "No se puede cambiar la moneda, ni que sea tarjeta, de una cuenta con reglas recurrentes, planes de cuotas o metas activos"))
                                                 : hasMovements)
                                         .flatMap(has -> has
                                                 ? Mono.<Boolean>error(new BusinessRuleException("ACCOUNT_HAS_TRANSACTIONS",
-                                                "No se puede cambiar la moneda ni el tipo de una cuenta que ya tiene movimientos"))
-                                                : accounts.existsByName(workspaceId, updated.name(), accountId))
+                                                "No se puede cambiar la moneda, ni que sea tarjeta, de una cuenta que ya tiene movimientos"))
+                                                : accounts.existsLike(updated))
                                         .flatMap(taken -> taken ? Mono.<Account>error(nameTaken()) : accounts.update(updated))
                                         .flatMap(saved -> changes.updated(access, "account", accountId, current, saved).thenReturn(saved));
                             }))
@@ -139,7 +143,15 @@ class ManageAccountsService implements ManageAccountsUseCase {
         });
     }
 
+    /** Un tipo propio tiene que existir en el espacio, y seguir ahí al guardar. */
+    private Mono<Void> requireType(Account account) {
+        return account.customTypeId() == null ? Mono.empty()
+                : types.findByIdForShare(account.workspaceId(), account.customTypeId())
+                        .switchIfEmpty(Mono.error(() -> new ValidationException("customTypeId", "El tipo de cuenta no existe")))
+                        .then();
+    }
+
     private static BusinessRuleException nameTaken() {
-        return new BusinessRuleException("ACCOUNT_NAME_TAKEN", "Ya existe una cuenta con ese nombre");
+        return new BusinessRuleException("ACCOUNT_NAME_TAKEN", "Ya existe una cuenta con ese nombre, tipo y moneda");
     }
 }

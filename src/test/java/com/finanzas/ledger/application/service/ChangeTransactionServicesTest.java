@@ -86,7 +86,7 @@ class ChangeTransactionServicesTest {
         Transaction original = f.register(f.expense("10"));
         s.usage.accountHasTransactions(f.cash.id());
         s.manageAccounts.delete(s.editor(), f.cash.id()).block();       // la cuenta del movimiento queda archivada
-        Account archivedBank = s.createAccount(s.editor(), new AccountCommand("Vieja", "BANK", "PEN", null, null, null, null, null));
+        Account archivedBank = s.createAccount(s.editor(), new AccountCommand("Vieja", "SAVINGS", null, "PEN", null, null, null, null, null));
         s.usage.accountHasTransactions(archivedBank.id());
         s.manageAccounts.delete(s.editor(), archivedBank.id()).block();
 

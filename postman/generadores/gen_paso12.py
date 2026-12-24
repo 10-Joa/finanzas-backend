@@ -9,9 +9,9 @@ prep = {"name": "00 · Preparación", "item": [
 A = "accounts/{{bankId}}"
 changes = {"name": "01 · Hacer cambios", "item": [
     req("1. Beto crea la cuenta «Banco»", "POST", "accounts", "editor", status(201) + "\n" + setvar("bankId", "pm.response.json().id") + "\n" + setvar("createRequestId", "pm.response.headers.get('X-Request-Id')"),
-        body={"name": "Banco", "type": "BANK", "currency": "PEN"}),
-    req("2. Ana le cambia el nombre", "PUT", A, "owner", status(200), body={"name": "Banco sueldo", "type": "BANK", "currency": "PEN"}),
-    req("3. Guardarla igual no es un cambio", "PUT", A, "owner", status(200), body={"name": "Banco sueldo", "type": "BANK", "currency": "PEN"}),
+        body={"name": "Banco", "type": "SAVINGS", "currency": "PEN"}),
+    req("2. Ana le cambia el nombre", "PUT", A, "owner", status(200), body={"name": "Banco sueldo", "type": "SAVINGS", "currency": "PEN"}),
+    req("3. Guardarla igual no es un cambio", "PUT", A, "owner", status(200), body={"name": "Banco sueldo", "type": "SAVINGS", "currency": "PEN"}),
     req("4. Un gasto de 25", "POST", "transactions", "owner", status(201) + "\n" + setvar("txId", "pm.response.json().id"), body=tx("EXPENSE", "2025-04-01", 25, "bankId", categoryId=V("foodId"))),
     req("5. Borrarlo", "DELETE", "transactions/{{txId}}", "owner", status(204)),
 ]}

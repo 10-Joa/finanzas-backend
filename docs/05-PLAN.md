@@ -40,8 +40,9 @@ Plantilla de mensaje:
 | 18 | Margen al renovar la sesión y contrato detallado | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G29 y `docs/adr/0025` |
 | 19 | Cambiar la contraseña quita el bloqueo de inicio de sesión | **Hecho**. Detalle en `03-BACK.md` G30 y `docs/adr/0024` |
 | 20 | Reactivar cuentas y categorías, y borrar una cuenta con sus movimientos | **Hecho**. Detalle en `03-BACK.md` G31 y `docs/adr/0026` |
+| 21 | Tipos de cuenta propios, y el mismo nombre con otro tipo o moneda | **Hecho**. Detalle en `03-BACK.md` G32 y `docs/adr/0027` |
 
-Endpoints del contrato: **113** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16 y tres en el 20); **todos implementados**.
+Endpoints del contrato: **117** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20 y cuatro en el 21); **todos implementados**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 

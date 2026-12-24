@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 20 (reactivar cuentas y categorías, y borrar una cuenta con sus movimientos) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 21 (tipos de cuenta propios) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -29,6 +29,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 18 | Margen al renovar la sesión y contrato detallado | Hecho (G29, ADR 0025) |
 | 19 | Cambiar la contraseña quita el bloqueo de inicio de sesión | Hecho (G30, ADR 0024) |
 | 20 | Reactivar cuentas y categorías, y borrar una cuenta con sus movimientos | Hecho (G31, ADR 0026) |
+| 21 | Tipos de cuenta propios, y el mismo nombre con otro tipo o moneda | Hecho (G32, ADR 0027) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
@@ -42,6 +43,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 - **Idioma:** todo en español (código de dominio, mensajes de error, comentarios, documentación, commits).
 - **Cada paso se entrega como:** los cambios hechos directamente en el repositorio, **sin commit ni push**; un `PASO-N-LEEME.md` en la raíz (qué trae, cómo probarlo, qué se verificó y qué no, decisiones, pendientes), que es **solo para la persona y está en `.gitignore`**; y en él **los comandos de git**: rama `feat/paso-N-…` y commits por capas (`domain+api` → `application+adapter/out` → `adapter/in+shared+bootstrap` → `src/test postman` → `openapi.yaml docs`), con un `git add` que nombre **cada archivo con su ruta completa** (nunca carpetas), incluidos todos los de `docs/`; antes de entregar se comprueba que no quede ninguno fuera. La persona hace los commits y los sube ella misma.
 - **Documentación de cada paso:** una sección `Gxx` en `03-BACK.md`, un ADR nuevo si hubo decisiones, estado en `05-PLAN.md` (conteo de endpoints), `00-INDICE.md`, notas en `04-FRONT.md`, y este documento.
+- **Antes de entregar un paso que cambie el contrato o una regla**, ejecuta también todas las colecciones de Postman, no solo `./gradlew test`: la CI las corre y dependen de los valores del contrato.
 - **Postman por paso** (la persona envía las peticiones **una a una** en la app; la colección debe servir así y también completa en el Collection Runner: nada de `setNextRequest`; si hay que esperar algo, se espera en el script previo. Lleva una guarda que avisa si falta el token o venció; los tokens duran ~15 min). Se generan con los scripts de `postman/generadores/` (ver su uso en la sección 8).
 - **Criterio:** la persona delega las decisiones de diseño («criterio de un senior»). Se decide, se explica el porqué en pocas líneas y se documenta. **No se cambia el contrato (`openapi.yaml`) sin avisar**; los cambios deben ser aditivos y mencionarse en el LEEME.
 - **Estado:** cada paso se entrega **ya marcado «Hecho»** en la documentación, para que entre en su mismo commit. Antes hay que ejecutar aquí la suite completa y todas las colecciones de Postman; lo que no se pudo verificar se dice siempre en el LEEME.

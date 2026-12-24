@@ -738,7 +738,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Interbank\",\n  \"type\": \"BANK\",\n  \"currency\": \"PEN\",\n  \"openingBalance\": 100\n}",
+              "raw": "{\n  \"name\": \"Interbank\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"PEN\",\n  \"openingBalance\": 100\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -801,7 +801,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Interbank USD\",\n  \"type\": \"BANK\",\n  \"currency\": \"USD\",\n  \"openingBalance\": 50\n}",
+              "raw": "{\n  \"name\": \"Interbank USD\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"USD\",\n  \"openingBalance\": 50\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4674,7 +4674,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Banco\",\n  \"type\": \"BANK\",\n  \"currency\": \"PEN\",\n  \"openingBalance\": 500\n}",
+              "raw": "{\n  \"name\": \"Banco\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"PEN\",\n  \"openingBalance\": 500\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -4737,7 +4737,7 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Dólares\",\n  \"type\": \"BANK\",\n  \"currency\": \"USD\",\n  \"openingBalance\": 100\n}",
+              "raw": "{\n  \"name\": \"Dólares\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"USD\",\n  \"openingBalance\": 100\n}",
               "options": {
                 "raw": {
                   "language": "json"

@@ -63,10 +63,10 @@ class LedgerFacadeForInstallmentsTest {
     @Test
     void no_se_cambia_la_moneda_de_una_cuenta_que_usa_otro_modulo_pero_si_su_nombre() {
         s.contributors.add((ws, id) -> Mono.just(id.equals(f.bank.id())));
-        AccountCommand usd = new AccountCommand("Interbank", "BANK", "USD", new BigDecimal("100"), null, null, null, null);
+        AccountCommand usd = new AccountCommand("Interbank", "SAVINGS", null, "USD", new BigDecimal("100"), null, null, null, null);
         assertThat(Expect.thrown(ConflictException.class, () -> s.manageAccounts.update(s.editor(), f.bank.id(), usd).block()).code())
                 .isEqualTo("ACCOUNT_IN_USE");
-        AccountCommand renamed = new AccountCommand("BCP", "BANK", "PEN", new BigDecimal("100"), null, null, null, null);
+        AccountCommand renamed = new AccountCommand("BCP", "SAVINGS", null, "PEN", new BigDecimal("100"), null, null, null, null);
         assertThat(s.manageAccounts.update(s.editor(), f.bank.id(), renamed).block().name()).isEqualTo("BCP");
     }
 }

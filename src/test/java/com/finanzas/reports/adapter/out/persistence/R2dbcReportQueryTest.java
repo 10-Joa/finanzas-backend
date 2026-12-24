@@ -49,8 +49,8 @@ class R2dbcReportQueryTest {
         run("INSERT INTO users (id, email, password_hash, name) VALUES ('" + user + "', '" + user + "@correo.com', 'x', 'Ana')");
         workspace(ws.value());
         cash = account("Efectivo", "CASH", "PEN");
-        bank = account("Banco", "BANK", "PEN");
-        usd = account("Dólares", "BANK", "USD");
+        bank = account("Banco", "SAVINGS", "PEN");
+        usd = account("Dólares", "SAVINGS", "USD");
         card = account("Visa", "CREDIT_CARD", "PEN");
         card2 = account("Amex", "CREDIT_CARD", "PEN");
         income = category("Sueldo", "INCOME");

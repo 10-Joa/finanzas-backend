@@ -19,17 +19,17 @@ class AccountTest {
     }
 
     private static Account cash(String name) {
-        return Account.create(WS, name, AccountType.CASH, pen("0"), null, null, null, null);
+        return Account.create(WS, name, AccountType.CASH, null, pen("0"), null, null, null, null);
     }
 
     private static Account card(Integer closing, Integer due, String limit) {
-        return Account.create(WS, "Crédito BCP", AccountType.CREDIT_CARD, pen("0"), null, closing, due,
+        return Account.create(WS, "Crédito BCP", AccountType.CREDIT_CARD, null, pen("0"), null, closing, due,
                 limit == null ? null : pen(limit));
     }
 
     @Test
     void crea_una_cuenta_normal_y_limpia_el_nombre() {
-        Account account = Account.create(WS, "  Mi efectivo ", AccountType.CASH, pen("1300"), null, null, null, null);
+        Account account = Account.create(WS, "  Mi efectivo ", AccountType.CASH, null, pen("1300"), null, null, null, null);
         assertThat(account.name()).isEqualTo("Mi efectivo");
         assertThat(account.openingBalance()).isEqualTo(pen("1300.00"));
         assertThat(account.currency().getCurrencyCode()).isEqualTo("PEN");
@@ -47,12 +47,12 @@ class AccountTest {
 
     @Test
     void los_campos_de_tarjeta_solo_se_aceptan_en_tarjetas_de_credito() {
-        for (AccountType type : new AccountType[] {AccountType.CASH, AccountType.BANK, AccountType.SAVINGS}) {
-            assertThat(Expect.thrown(BusinessRuleException.class, () -> Account.create(WS, "A", type, pen("0"), null, 20, null, null)).code())
+        for (AccountType type : new AccountType[] {AccountType.CASH, AccountType.SAVINGS}) {
+            assertThat(Expect.thrown(BusinessRuleException.class, () -> Account.create(WS, "A", type, null, pen("0"), null, 20, null, null)).code())
                     .isEqualTo("CARD_FIELDS_NOT_ALLOWED");
-            assertThat(Expect.thrown(BusinessRuleException.class, () -> Account.create(WS, "A", type, pen("0"), null, null, 15, null)).code())
+            assertThat(Expect.thrown(BusinessRuleException.class, () -> Account.create(WS, "A", type, null, pen("0"), null, null, 15, null)).code())
                     .isEqualTo("CARD_FIELDS_NOT_ALLOWED");
-            assertThat(Expect.thrown(BusinessRuleException.class, () -> Account.create(WS, "A", type, pen("0"), null, null, null, pen("100"))).code())
+            assertThat(Expect.thrown(BusinessRuleException.class, () -> Account.create(WS, "A", type, null, pen("0"), null, null, null, pen("100"))).code())
                     .isEqualTo("CARD_FIELDS_NOT_ALLOWED");
         }
         Account card = card(20, 15, "3000");
@@ -79,34 +79,34 @@ class AccountTest {
     void el_enlace_al_banco_solo_admite_http_y_https() {
         for (String bad : new String[] {"javascript:alert(1)", "ftp://banco.com", "data:text/html,x", "www.banco.com", "http:///x", "https://con espacio.com"}) {
             assertThat(Expect.thrown(ValidationException.class,
-                    () -> Account.create(WS, "A", AccountType.BANK, pen("0"), bad, null, null, null)).field()).as(bad).isEqualTo("paymentUrl");
+                    () -> Account.create(WS, "A", AccountType.SAVINGS, null, pen("0"), bad, null, null, null)).field()).as(bad).isEqualTo("paymentUrl");
         }
-        assertThat(Account.create(WS, "A", AccountType.BANK, pen("0"), " https://www.bcp.com.pe/login ", null, null, null).paymentUrl())
+        assertThat(Account.create(WS, "A", AccountType.SAVINGS, null, pen("0"), " https://www.bcp.com.pe/login ", null, null, null).paymentUrl())
                 .isEqualTo("https://www.bcp.com.pe/login");
-        assertThat(Account.create(WS, "A", AccountType.BANK, pen("0"), "HTTP://banco.pe", null, null, null).paymentUrl()).isEqualTo("HTTP://banco.pe");
+        assertThat(Account.create(WS, "A", AccountType.SAVINGS, null, pen("0"), "HTTP://banco.pe", null, null, null).paymentUrl()).isEqualTo("HTTP://banco.pe");
     }
 
     @Test
     void un_enlace_vacio_o_solo_el_prefijo_cuenta_como_sin_enlace() {
         for (String empty : new String[] {null, "", "  ", "https://", "http://"}) {
-            assertThat(Account.create(WS, "A", AccountType.BANK, pen("0"), empty, null, null, null).paymentUrl()).isNull();
+            assertThat(Account.create(WS, "A", AccountType.SAVINGS, null, pen("0"), empty, null, null, null).paymentUrl()).isNull();
         }
         assertThat(Expect.thrown(ValidationException.class,
-                () -> Account.create(WS, "A", AccountType.BANK, pen("0"), "https://x.com/" + "a".repeat(500), null, null, null)).field())
+                () -> Account.create(WS, "A", AccountType.SAVINGS, null, pen("0"), "https://x.com/" + "a".repeat(500), null, null, null)).field())
                 .isEqualTo("paymentUrl");
     }
 
     @Test
     void los_montos_no_pueden_pasar_de_lo_que_cabe_en_la_base() {
         assertThat(Expect.thrown(ValidationException.class,
-                () -> Account.create(WS, "A", AccountType.CASH, pen("1000000000000"), null, null, null, null)).field()).isEqualTo("openingBalance");
-        assertThat(Account.create(WS, "A", AccountType.CASH, pen("-250.50"), null, null, null, null).openingBalance()).isEqualTo(pen("-250.50"));
+                () -> Account.create(WS, "A", AccountType.CASH, null, pen("1000000000000"), null, null, null, null)).field()).isEqualTo("openingBalance");
+        assertThat(Account.create(WS, "A", AccountType.CASH, null, pen("-250.50"), null, null, null, null).openingBalance()).isEqualTo(pen("-250.50"));
     }
 
     @Test
     void cambiar_datos_conserva_id_espacio_y_archivado() {
         Account original = cash("Efectivo").archive();
-        Account changed = original.withChanges("Caja", AccountType.CASH, pen("50"), null, null, null, null);
+        Account changed = original.withChanges("Caja", AccountType.CASH, null, pen("50"), null, null, null, null);
         assertThat(changed.id()).isEqualTo(original.id());
         assertThat(changed.workspaceId()).isEqualTo(WS);
         assertThat(changed.archived()).isTrue();
@@ -115,11 +115,34 @@ class AccountTest {
     }
 
     @Test
-    void detecta_el_cambio_de_moneda_o_de_tipo() {
+    void un_tipo_propio_exige_decir_cual_y_los_demas_no_lo_admiten() {
+        assertThat(Expect.thrown(ValidationException.class, () -> Account.create(WS, "A", AccountType.CUSTOM, null, pen("0"), null, null, null, null)).field())
+                .isEqualTo("customTypeId");
+        assertThat(Expect.thrown(ValidationException.class, () -> Account.create(WS, "A", AccountType.CASH, UUID.randomUUID(), pen("0"), null, null, null, null)).field())
+                .isEqualTo("customTypeId");
+        assertThat(Expect.thrown(BusinessRuleException.class, () -> Account.create(WS, "A", AccountType.CUSTOM, UUID.randomUUID(), pen("0"), null, 20, null, null)).code())
+                .isEqualTo("CARD_FIELDS_NOT_ALLOWED");
+    }
+
+    @Test
+    void dos_cuentas_se_distinguen_por_nombre_tipo_y_moneda() {
+        UUID box = UUID.randomUUID();
+        Account savings = Account.create(WS, "Interbank", AccountType.SAVINGS, null, pen("0"), null, null, null, null);
+        Account custom = Account.create(WS, "Interbank", AccountType.CUSTOM, box, pen("0"), null, null, null, null);
+        assertThat(savings.looksLike(Account.create(WS, " INTERBANK", AccountType.SAVINGS, null, pen("5"), null, null, null, null))).isTrue();
+        assertThat(savings.looksLike(Account.create(WS, "Interbank", AccountType.CREDIT_CARD, null, pen("0"), null, null, null, null))).isFalse();
+        assertThat(savings.looksLike(Account.create(WS, "Interbank", AccountType.SAVINGS, null, Money.of("0", "USD"), null, null, null, null))).isFalse();
+        assertThat(custom.looksLike(Account.create(WS, "Interbank", AccountType.CUSTOM, UUID.randomUUID(), pen("0"), null, null, null, null))).isFalse();
+        assertThat(custom.looksLike(Account.create(WS, "Interbank", AccountType.CUSTOM, box, pen("0"), null, null, null, null))).isTrue();
+    }
+
+    @Test
+    void detecta_el_cambio_de_moneda_o_de_ser_tarjeta() {
         Account account = cash("Efectivo");
-        assertThat(account.changesCurrencyOrType(account.withChanges("Otro", AccountType.CASH, pen("0"), null, null, null, null))).isFalse();
-        assertThat(account.changesCurrencyOrType(account.withChanges("Efectivo", AccountType.BANK, pen("0"), null, null, null, null))).isTrue();
-        assertThat(account.changesCurrencyOrType(account.withChanges("Efectivo", AccountType.CASH, Money.of("0", "USD"), null, null, null, null))).isTrue();
+        assertThat(account.changesCurrencyOrCard(account.withChanges("Otro", AccountType.CASH, null, pen("0"), null, null, null, null))).isFalse();
+        assertThat(account.changesCurrencyOrCard(account.withChanges("Efectivo", AccountType.SAVINGS, null, pen("0"), null, null, null, null))).isFalse();
+        assertThat(account.changesCurrencyOrCard(account.withChanges("Efectivo", AccountType.CREDIT_CARD, null, pen("0"), null, null, null, null))).isTrue();
+        assertThat(account.changesCurrencyOrCard(account.withChanges("Efectivo", AccountType.CASH, null, Money.of("0", "USD"), null, null, null, null))).isTrue();
     }
 
     @Test
@@ -129,6 +152,6 @@ class AccountTest {
 
     @Test
     void el_limite_debe_estar_en_la_moneda_de_la_cuenta() {
-        Expect.thrown(IllegalArgumentException.class, () -> Account.create(WS, "T", AccountType.CREDIT_CARD, pen("0"), null, 20, 15, Money.of("100", "USD")));
+        Expect.thrown(IllegalArgumentException.class, () -> Account.create(WS, "T", AccountType.CREDIT_CARD, null, pen("0"), null, 20, 15, Money.of("100", "USD")));
     }
 }

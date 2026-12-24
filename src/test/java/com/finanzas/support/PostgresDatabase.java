@@ -2,6 +2,8 @@ package com.finanzas.support;
 
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactoryOptions;
+import java.sql.DriverManager;
+import java.sql.SQLException;
 import org.flywaydb.core.Flyway;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.r2dbc.core.DatabaseClient;
@@ -35,6 +37,17 @@ public final class PostgresDatabase {
                     .build()));
         }
         return client;
+    }
+
+    /** Una base vacía en el mismo contenedor, para probar una migración con datos anteriores a ella. */
+    public static synchronized String emptyDatabase(String name) throws SQLException {
+        client();
+        try (var connection = DriverManager.getConnection(container.getJdbcUrl(), container.getUsername(), container.getPassword());
+             var statement = connection.createStatement()) {
+            statement.execute("CREATE DATABASE " + name);
+        }
+        return container.getJdbcUrl().replaceFirst("/" + container.getDatabaseName() + "\\b", "/" + name)
+                + (container.getJdbcUrl().contains("?") ? "&" : "?") + "user=" + container.getUsername() + "&password=" + container.getPassword();
     }
 
     /** Para las pruebas que arrancan la aplicación entera: usan este contenedor, nunca la base de desarrollo. */

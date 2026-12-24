@@ -3,6 +3,7 @@ package com.finanzas.ledger.adapter.in.web.mapper;
 import com.finanzas.ledger.adapter.in.web.dto.AccountBalanceResponse;
 import com.finanzas.ledger.adapter.in.web.dto.AccountDeletionPreviewResponse;
 import com.finanzas.ledger.adapter.in.web.dto.AccountResponse;
+import com.finanzas.ledger.adapter.in.web.dto.AccountTypeResponse;
 import com.finanzas.ledger.adapter.in.web.dto.CardStatementResponse;
 import com.finanzas.ledger.adapter.in.web.dto.CategoryResponse;
 import com.finanzas.ledger.adapter.in.web.dto.ExchangeRateResponse;
@@ -14,6 +15,7 @@ import com.finanzas.ledger.application.port.in.TransactionPage;
 import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.CardStatement;
 import com.finanzas.ledger.domain.Category;
+import com.finanzas.ledger.domain.CustomAccountType;
 import com.finanzas.ledger.domain.ExchangeRate;
 import com.finanzas.ledger.domain.Transaction;
 
@@ -24,9 +26,13 @@ public final class LedgerWebMapper {
     }
 
     public static AccountResponse toResponse(Account a) {
-        return new AccountResponse(a.id(), a.name(), a.type().name(), a.currency().getCurrencyCode(),
+        return new AccountResponse(a.id(), a.name(), a.type().name(), a.customTypeId(), a.currency().getCurrencyCode(),
                 a.openingBalance().amount(), a.archived(), a.paymentUrl(), a.closingDay(), a.dueDay(),
                 a.creditLimit() == null ? null : a.creditLimit().amount());
+    }
+
+    public static AccountTypeResponse toResponse(CustomAccountType t) {
+        return new AccountTypeResponse(t.id(), t.name());
     }
 
     public static AccountDeletionPreviewResponse toResponse(AccountDeletionPreview p) {
@@ -64,7 +70,7 @@ public final class LedgerWebMapper {
 
     public static AccountBalanceResponse toResponse(AccountBalanceView v) {
         return new AccountBalanceResponse(v.balance().accountId(), v.balance().name(), v.balance().type().name(),
-                v.balance().balance().currency().getCurrencyCode(), v.balance().balance().amount(),
+                v.balance().customTypeId(), v.balance().balance().currency().getCurrencyCode(), v.balance().balance().amount(),
                 v.balanceBase() == null ? null : v.balanceBase().amount(),
                 v.balance().debt() == null ? null : v.balance().debt().amount());
     }

@@ -18,6 +18,7 @@ import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.support.FakeBalanceQuery;
 import com.finanzas.ledger.support.FakeLedgerUsage;
 import com.finanzas.ledger.support.InMemoryAccountRepository;
+import com.finanzas.ledger.support.InMemoryAccountTypeRepository;
 import com.finanzas.ledger.support.InMemoryCardStatementRepository;
 import com.finanzas.ledger.support.InMemoryCategoryRepository;
 import com.finanzas.ledger.support.InMemoryExchangeRateRepository;
@@ -43,6 +44,7 @@ class LedgerScenario {
 
     final TestClock clock = new TestClock();
     final InMemoryAccountRepository accounts = new InMemoryAccountRepository();
+    final InMemoryAccountTypeRepository accountTypes = new InMemoryAccountTypeRepository(accounts);
     final InMemoryCategoryRepository categories = new InMemoryCategoryRepository();
     final InMemoryCardStatementRepository statements = new InMemoryCardStatementRepository();
     final FakeLedgerUsage usage = new FakeLedgerUsage();
@@ -63,7 +65,9 @@ class LedgerScenario {
     final AccountUsageGuard guard = new AccountUsageGuard(contributors);
     final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
     final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
-    final ManageAccountsService manageAccounts = new ManageAccountsService(accounts, usage, guard, tx, clock, changes);
+    final ManageAccountsService manageAccounts = new ManageAccountsService(accounts, accountTypes, usage, guard, tx, clock, changes);
+    final ManageAccountTypesService manageTypes = new ManageAccountTypesService(accountTypes, tx, clock, changes);
+    final LedgerCatalogService catalog = new LedgerCatalogService(accounts, accountTypes, categories);
     final AccountQueryService accountQuery = new AccountQueryService(accounts);
     final ManageStatementsService manageStatements = new ManageStatementsService(accounts, statements, changes);
     final SeedDefaultCategoriesService seed = new SeedDefaultCategoriesService(categories, tx, clock);
@@ -105,11 +109,11 @@ class LedgerScenario {
     }
 
     AccountCommand cash(String name) {
-        return new AccountCommand(name, "CASH", "PEN", new BigDecimal("1300"), null, null, null, null);
+        return new AccountCommand(name, "CASH", null, "PEN", new BigDecimal("1300"), null, null, null, null);
     }
 
     AccountCommand card(String name) {
-        return new AccountCommand(name, "CREDIT_CARD", "PEN", null, "https://www.bcp.com.pe", 20, 15, new BigDecimal("3000"));
+        return new AccountCommand(name, "CREDIT_CARD", null, "PEN", null, "https://www.bcp.com.pe", 20, 15, new BigDecimal("3000"));
     }
 
     /** Crea una cuenta con el caso de uso real. */

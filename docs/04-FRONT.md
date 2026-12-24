@@ -14,7 +14,7 @@
 
 1. **Detalle nunca obligatorio.** Un proyecto o una meta se crea solo con el nombre; todo lo demás se agrega con botones "+ Agregar" cuando el usuario quiera. Estado `Idea` para ambos. Cada módulo vacío muestra un estado vacío que invita a empezar (pantalla "Estados vacíos").
 2. **Un registro, varias vistas.** Un pago de proyecto, un aporte o una cuota es el mismo movimiento que se ve en Semana, Resumen y Reportes. La interfaz avisa si ya existe un movimiento con igual monto, fecha y cuenta.
-3. **Nombres libres.** El usuario nombra sus cuentas; no hay cuentas predeterminadas ("Caja" no es un valor del sistema). El tipo de cuenta (efectivo, banco, ahorro, tarjeta) solo activa campos (por ejemplo corte y pago en tarjetas).
+3. **Nombres libres.** El usuario nombra sus cuentas; no hay cuentas predeterminadas ("Caja" no es un valor del sistema). El tipo de cuenta (efectivo, ahorro, tarjeta o uno propio) solo activa campos (por ejemplo corte y pago en tarjetas).
 4. **Moneda configurable.** Montos con el símbolo de la moneda de su cuenta y totales con la moneda base del espacio; nunca textos fijos como "S/". Si la cuenta está en otra moneda, se muestra tipo de cambio editable (prellenado con el último usado) y el equivalente.
 5. **Vocabulario:** el módulo se llama **Proyectos** (no "Obras"); el botón principal es **+ Nuevo movimiento** en todas partes; "Dueño, Editor, Visualizador" para los roles; "Responsable" (genérico, no "maestro").
 6. **Móvil primero.** El registro rápido debe tomar pocos toques y funcionar sin conexión.
@@ -195,6 +195,8 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - Todos los endpoints de `/accounts` y `/categories` llevan la cabecera `X-Workspace-Id` del espacio actual. Sin ella: 400 `WORKSPACE_HEADER_REQUIRED`.
 - «Eliminar» una cuenta o categoría puede archivarla en vez de borrarla (si tiene movimientos); la respuesta es 204 en ambos casos. Las cuentas archivadas solo vienen con `?includeArchived=true`; las categorías archivadas vienen en la lista con `archived: true` y no deben ofrecerse en los selectores.
 - **Nombre ocupado por una archivada:** `ACCOUNT_NAME_TAKEN` también sale si la cuenta está archivada. Búscala con `?includeArchived=true` y ofrece reactivarla (`POST /accounts/{id}/restore`), usar otro nombre o borrarla con sus movimientos (`DELETE …?withTransactions=true`, solo el dueño y sin deshacer). Antes de borrar, muestra `GET …/deletion-preview`.
+- **Mismo nombre:** dos cuentas pueden llamarse igual si cambia el tipo o la moneda. Donde solo se vea el nombre, muestra también el tipo y la moneda.
+- **Tipos propios:** se leen de `GET /account-types` y se usan con `type: CUSTOM` y `customTypeId`.
 - Las categorías admiten un solo nivel de subcategorías (`parentId` apunta a una categoría de primer nivel del mismo tipo).
 - «Enlace al banco» solo acepta `http://` o `https://`; si la persona deja el campo vacío o solo con el prefijo, no se guarda enlace.
 - Los montos admiten hasta 2 decimales.

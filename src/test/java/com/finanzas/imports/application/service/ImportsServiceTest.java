@@ -49,9 +49,12 @@ import reactor.core.publisher.Mono;
 
 class ImportsServiceTest {
 
-    private static final AccountName CASH = new AccountName(UUID.randomUUID(), "Mi efectivo", Currency.getInstance("PEN"), false);
-    private static final AccountName USD = new AccountName(UUID.randomUUID(), "Ahorros USD", Currency.getInstance("USD"), false);
-    private static final AccountName OLD = new AccountName(UUID.randomUUID(), "Vieja", Currency.getInstance("PEN"), true);
+    private static final AccountName CASH = new AccountName(UUID.randomUUID(), "Mi efectivo", "Mi efectivo", Currency.getInstance("PEN"), false);
+    private static final AccountName USD = new AccountName(UUID.randomUUID(), "Ahorros USD", "Ahorros USD", Currency.getInstance("USD"), false);
+    private static final AccountName SAVINGS = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Cuenta de ahorro PEN)", Currency.getInstance("PEN"), false);
+    private static final AccountName CARD = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Tarjeta de crédito PEN)", Currency.getInstance("PEN"), false);
+    private static final AccountName DOLLARS = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Cuenta de ahorro USD)", Currency.getInstance("USD"), false);
+    private static final AccountName OLD = new AccountName(UUID.randomUUID(), "Vieja", "Vieja", Currency.getInstance("PEN"), true);
     private static final CategoryInfo HOME = new CategoryInfo(UUID.randomUUID(), null, "Hogar", "EXPENSE", false);
     private static final CategoryInfo CAR = new CategoryInfo(UUID.randomUUID(), null, "Auto", "EXPENSE", false);
     private static final CategoryInfo HOME_REPAIR = new CategoryInfo(UUID.randomUUID(), HOME.id(), "Reparación", "EXPENSE", false);
@@ -79,7 +82,7 @@ class ImportsServiceTest {
 
         @Override
         public Flux<AccountName> accounts(WorkspaceAccess access) {
-            return Flux.just(CASH, USD, OLD);
+            return Flux.just(CASH, USD, SAVINGS, CARD, DOLLARS, OLD);
         }
 
         @Override
@@ -260,6 +263,21 @@ class ImportsServiceTest {
                 "La categoría «Reparación» está repetida; si es una subcategoría, escribe «Categoría > Subcategoría»", "Falta la categoría",
                 "La cuenta «Mi efectivo» está en PEN, no en USD", "Falta la cuenta destino",
                 "Fecha inválida: usa AAAA-MM-DD o DD/MM/AAAA");
+    }
+
+    @Test
+    void si_dos_cuentas_se_llaman_igual_decide_la_moneda_o_el_tipo() {
+        line("2026-12-01", "Egreso", "1", "Interbank", "Hogar", "", "USD");
+        line("2026-12-01", "Egreso", "2", "interbank (tarjeta de credito PEN)", "Hogar");
+        line("2026-12-01", "Transferencia", "3", "Interbank (Cuenta de ahorro PEN)", "", "", "PEN", "Interbank (Tarjeta de crédito PEN)");
+        line("2026-12-01", "Egreso", "4", "Interbank", "Hogar", "", "PEN");
+        line("2026-12-01", "Egreso", "5", "Interbank", "Hogar");
+        ImportBatch batch = upload();
+        String repeated = "La cuenta «Interbank» está repetida; escribe cuál es, por ejemplo «Interbank (Cuenta de ahorro PEN)»";
+        assertThat(rows(batch)).extracting(ImportRow::error).containsExactly(null, null, null, repeated, repeated);
+        service.confirm(editor, batch.id()).block();
+        assertThat(ledger.movements.values()).extracting(NewTransaction::accountId).containsExactly(DOLLARS.id(), CARD.id(), SAVINGS.id());
+        assertThat(ledger.movements.values()).extracting(NewTransaction::toAccountId).containsExactly(null, null, CARD.id());
     }
 
     @Test

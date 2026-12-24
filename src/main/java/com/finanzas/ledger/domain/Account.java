@@ -13,12 +13,12 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Cuenta del espacio (efectivo, banco, ahorro o tarjeta de crédito). El nombre es libre. Es inmutable: cada cambio
+ * Cuenta del espacio (efectivo, ahorro, tarjeta de crédito o un tipo propio). El nombre es libre. Es inmutable: cada cambio
  * devuelve otra cuenta. Todas las reglas que no necesitan consultar otras cosas viven aquí; las que sí (nombre repetido,
  * movimientos, uso en otros módulos) las orquesta el caso de uso.
  */
-public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType type, Money openingBalance,
-                      boolean archived, String paymentUrl, Integer closingDay, Integer dueDay, Money creditLimit) {
+public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType type, UUID customTypeId,
+                      Money openingBalance, boolean archived, String paymentUrl, Integer closingDay, Integer dueDay, Money creditLimit) {
 
     public static final int MAX_NAME_LENGTH = 80;
     public static final int MAX_URL_LENGTH = 500;
@@ -44,31 +44,39 @@ public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType
             }
             requireWithinLimit(creditLimit, "creditLimit");
         }
+        if (type == AccountType.CUSTOM && customTypeId == null) {
+            throw new ValidationException("customTypeId", "Indica cuál de tus tipos de cuenta es");
+        }
+        if (type != AccountType.CUSTOM && customTypeId != null) {
+            throw new ValidationException("customTypeId", "Solo se acepta si el tipo es CUSTOM");
+        }
         if (!type.isCreditCard() && (closingDay != null || dueDay != null || creditLimit != null)) {
             throw new BusinessRuleException("CARD_FIELDS_NOT_ALLOWED",
                     "El día de corte, el día de pago y el límite solo se aceptan en tarjetas de crédito");
         }
     }
 
-    public static Account create(WorkspaceId workspaceId, String name, AccountType type, Money openingBalance,
-                                 String paymentUrl, Integer closingDay, Integer dueDay, Money creditLimit) {
-        return new Account(UUID.randomUUID(), workspaceId, name, type, openingBalance, false, paymentUrl,
+    public static Account create(WorkspaceId workspaceId, String name, AccountType type, UUID customTypeId,
+                                 Money openingBalance, String paymentUrl, Integer closingDay, Integer dueDay, Money creditLimit) {
+        return new Account(UUID.randomUUID(), workspaceId, name, type, customTypeId, openingBalance, false, paymentUrl,
                 closingDay, dueDay, creditLimit);
     }
 
     /** Reemplaza los datos editables (PUT); conserva id, espacio y si está archivada. */
-    public Account withChanges(String newName, AccountType newType, Money newOpeningBalance, String newPaymentUrl,
-                               Integer newClosingDay, Integer newDueDay, Money newCreditLimit) {
-        return new Account(id, workspaceId, newName, newType, newOpeningBalance, archived, newPaymentUrl,
+    public Account withChanges(String newName, AccountType newType, UUID newCustomTypeId, Money newOpeningBalance,
+                               String newPaymentUrl, Integer newClosingDay, Integer newDueDay, Money newCreditLimit) {
+        return new Account(id, workspaceId, newName, newType, newCustomTypeId, newOpeningBalance, archived, newPaymentUrl,
                 newClosingDay, newDueDay, newCreditLimit);
     }
 
     public Account archive() {
-        return new Account(id, workspaceId, name, type, openingBalance, true, paymentUrl, closingDay, dueDay, creditLimit);
+        return new Account(id, workspaceId, name, type, customTypeId, openingBalance, true, paymentUrl, closingDay, dueDay,
+                creditLimit);
     }
 
     public Account reactivate() {
-        return new Account(id, workspaceId, name, type, openingBalance, false, paymentUrl, closingDay, dueDay, creditLimit);
+        return new Account(id, workspaceId, name, type, customTypeId, openingBalance, false, paymentUrl, closingDay, dueDay,
+                creditLimit);
     }
 
     public Currency currency() {
@@ -79,9 +87,18 @@ public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType
         return type.isCreditCard();
     }
 
-    /** Cambiar la moneda o el tipo de una cuenta con movimientos los dejaría inconsistentes: se prohíbe. */
-    public boolean changesCurrencyOrType(Account other) {
-        return !currency().equals(other.currency()) || type != other.type;
+    /**
+     * Cambiar la moneda de una cuenta con movimientos, o que deje de ser tarjeta o pase a serlo, los dejaría inconsistentes:
+     * se prohíbe. Entre los demás tipos sí se puede: son solo una etiqueta.
+     */
+    public boolean changesCurrencyOrCard(Account other) {
+        return !currency().equals(other.currency()) || isCreditCard() != other.isCreditCard();
+    }
+
+    /** Dos cuentas pueden llamarse igual si se distinguen por el tipo o la moneda, como en el índice único de la base. */
+    public boolean looksLike(Account other) {
+        return nameKey(name).equals(nameKey(other.name)) && type == other.type
+                && Objects.equals(customTypeId, other.customTypeId) && currency().equals(other.currency());
     }
 
     /** Clave para comparar nombres sin distinguir mayúsculas, igual que el índice único de la base. */

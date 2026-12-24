@@ -10,7 +10,7 @@ public interface ManageAccountsUseCase {
 
     Mono<Account> create(WorkspaceAccess access, AccountCommand command);
 
-    /** No se cambia la moneda ni el tipo de una cuenta con movimientos (422 ACCOUNT_HAS_TRANSACTIONS). */
+    /** Con movimientos no cambia de moneda, ni deja de ser tarjeta o pasa a serlo (422 ACCOUNT_HAS_TRANSACTIONS). */
     Mono<Account> update(WorkspaceAccess access, UUID accountId, AccountCommand command);
 
     /**

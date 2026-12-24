@@ -17,8 +17,8 @@ class TransactionFixture {
 
     final LedgerScenario s = new LedgerScenario();
     final Account cash = s.createAccount(s.editor(), s.cash("Mi efectivo"));
-    final Account bank = s.createAccount(s.editor(), new AccountCommand("Interbank", "BANK", "PEN", new BigDecimal("100"), null, null, null, null));
-    final Account usd = s.createAccount(s.editor(), new AccountCommand("Interbank USD", "BANK", "USD", new BigDecimal("50"), null, null, null, null));
+    final Account bank = s.createAccount(s.editor(), new AccountCommand("Interbank", "SAVINGS", null, "PEN", new BigDecimal("100"), null, null, null, null));
+    final Account usd = s.createAccount(s.editor(), new AccountCommand("Interbank USD", "SAVINGS", null, "USD", new BigDecimal("50"), null, null, null, null));
     final Category food = s.manageCategories.create(s.editor(), new CategoryCommand("Comida", "EXPENSE", null)).block();
     final Category salary = s.manageCategories.create(s.editor(), new CategoryCommand("Sueldo", "INCOME", null)).block();
 

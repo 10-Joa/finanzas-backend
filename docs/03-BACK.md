@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (80 rutas, 113 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 47 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (82 rutas, 117 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 51 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -668,7 +668,7 @@ Más allá de `java/`:
 src/main/resources/
 ├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
 ├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
-└── db/migration/                   migraciones Flyway V1..V12 (se aplican al arrancar)
+└── db/migration/                   migraciones Flyway V1..V13 (se aplican al arrancar)
 src/test/java/com/finanzas/
 ├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
 ├── shared/domain/                  pruebas de Money y del kernel
@@ -754,7 +754,7 @@ Es la forma más rápida de ver cómo encajan las piezas. Seguimos `POST /api/v1
 **1. Dominio** (`ledger/domain/AccountType.java` y `Account.java`): las reglas del negocio, sin framework.
 
 ```java
-public enum AccountType { CASH, BANK, SAVINGS, CREDIT_CARD }
+public enum AccountType { CASH, SAVINGS, CREDIT_CARD, CUSTOM }
 
 public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType type, Money openingBalance) {
 
@@ -956,7 +956,7 @@ Ejemplo de identificador: `X-Request-Id: 7f3b2c10-1234-4567-8901-abcdef123456`.
 | Errores | El `ProblemDetail` incluye `requestId`; el frontend lo muestra como "código de soporte" |
 | Logs | Todas las líneas de esa petición llevan el id (vía MDC) |
 | Auditoría | `audit_log.request_id` (columna agregada a la base) une cada cambio con sus logs |
-| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 113 endpoints y como cabecera en todas las respuestas |
+| Contrato | `X-Request-Id` está declarado como parámetro opcional en los 117 endpoints y como cabecera en todas las respuestas |
 
 ### G8.2 Piezas (carpeta `shared/web` y `bootstrap`)
 
@@ -1727,6 +1727,19 @@ Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiar
 | `TransactionRemover` | Borrar un movimiento, anotarlo y avisar a los módulos. Lo comparten el borrado de uno y el de una cuenta |
 
 **Trampa:** borrar el pago de una cuota reabre su plan. Por eso el uso de la cuenta se comprueba también **después** de borrar los movimientos; si ahora está en uso, se deshace todo.
+
+## G32. Paso 21 implementado: tipos de cuenta propios y nombres repetidos
+
+**Estado:** hecho. Decisiones en `docs/adr/0027`. **Base de datos:** V13. **Contrato:** `/account-types` (cuatro operaciones), `customTypeId` en las cuentas y sus saldos, y `BANK` desaparece de `AccountType`.
+
+| Pieza | Qué hace |
+|---|---|
+| `CustomAccountType`, `ManageAccountTypesService` | Crear, renombrar y borrar tipos del espacio. No se borra uno que use una cuenta, también archivada |
+| `Account.looksLike` | Dos cuentas chocan solo si coinciden en nombre, tipo y moneda. La base repite la regla en `ux_accounts_name` |
+| `Account.changesCurrencyOrCard` | Con movimientos no cambia la moneda ni que sea tarjeta. Entre los demás tipos, sí |
+| `AccountName.label` | «Interbank (Cuenta de ahorro PEN)» si el nombre se repite: así se distinguen en el CSV y al importar |
+
+**Trampa:** Reportes no puede usar `ledger` (regla de arquitectura), así que arma la misma etiqueta en su SQL. `AccountLifecycleTest` y `AccountTypeServicesTest` comprueban los mismos textos.
 
 # PARTE II · Referencia
 
