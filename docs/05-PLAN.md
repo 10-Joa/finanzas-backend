@@ -37,6 +37,7 @@ Plantilla de mensaje:
 | 15 | Correcciones de la revisión de seguridad | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G26 y `docs/adr/0022` |
 | 16 | Confirmar el correo al registrarse | **Hecho; probado con Postman y Mailpit**. Detalle en `03-BACK.md` G27 y `docs/adr/0023` |
 | 17 | Correcciones de la segunda revisión | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G28 y `docs/adr/0024` |
+| 18 | Margen al renovar la sesión y contrato detallado | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G29 y `docs/adr/0025` |
 
 Endpoints del contrato: **110** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13 y dos en el 16); **todos implementados**.
 

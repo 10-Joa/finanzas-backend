@@ -605,6 +605,14 @@ paths:
             X-Request-Id: *id001
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          description: '401. Correo o contraseña incorrectos (`AUTH_INVALID_CREDENTIALS`).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id: *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -686,6 +694,14 @@ paths:
             X-Request-Id: *id001
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          description: '401. El refresh token no sirve (`AUTH_REFRESH_INVALID`): hay que iniciar sesión.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            X-Request-Id: *id001
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -709,7 +725,10 @@ paths:
         - **Al renovar, el access token anterior deja de servir de inmediato** (su sesión se anula) y el nuevo queda
         ligado a la sesión nueva
 
-        - Si se reutiliza uno ya usado se considera robo y se cierran todas las sesiones de ese usuario
+        - **Si la respuesta se pierde**, se puede repetir con el mismo token durante 60 segundos: entrega una sesión nueva
+        y anula la que no llegó. Solo si nadie usó aún el refresh token nuevo
+
+        - Fuera de ese caso, reutilizar uno ya usado se considera robo y se cierran todas las sesiones de ese usuario
 
         - Público
 
@@ -735,7 +754,9 @@ paths:
 
         3. Llama a `GET /me` con el access token anterior: debe dar 401
 
-        4. Repite con el mismo refresh token viejo: debe dar 401'
+        4. Repite antes de 60 segundos con el refresh token viejo: da 200 y otra sesión
+
+        5. Renueva con el último refresh token y repite con el viejo: debe dar 401'
       x-screens: []
       x-error-codes:
       - AUTH_REFRESH_INVALID
@@ -876,6 +897,8 @@ paths:
             X-Request-Id: *id001
         '400':
           $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
         '422':
@@ -1310,6 +1333,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
       x-required-role: VIEWER
@@ -1423,6 +1448,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1466,6 +1493,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
       x-required-role: VIEWER
@@ -1530,6 +1559,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -1611,6 +1642,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
@@ -2537,6 +2570,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Lista los estados de cuenta de una tarjeta (fechas reales de corte y pago de cada mes).
 
@@ -3059,6 +3094,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Lista movimientos con filtros, del más reciente al más antiguo, con paginación por cursor.
 
@@ -7411,6 +7448,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
       x-required-role: VIEWER
       description: 'Ingresos, egresos y ahorro neto de cada mes en un rango, con promedios.
 
@@ -8785,6 +8824,10 @@ components:
           description: Código estable del error de negocio (ver el catálogo en la introducción). Úsalo en el frontend
             para decidir qué mostrar.
           example: ACCOUNT_NAME_TAKEN
+      required:
+      - title
+      - status
+      - code
       description: Error estándar (RFC 7807, `application/problem+json`). Todos los errores de la API tienen esta
         forma. Con `requestId` se buscan los logs del error.
       example:
@@ -8819,6 +8862,12 @@ components:
           type: boolean
           description: Si confirmó su correo. En `false` no puede invitar, ver sus invitaciones ni aceptarlas.
           example: true
+      required:
+      - id
+      - email
+      - name
+      - locale
+      - emailVerified
       description: Datos básicos del usuario autenticado.
     VerifyEmailRequest:
       type: object
@@ -8837,6 +8886,8 @@ components:
           type: boolean
           description: Si el servidor de correo aceptó el mensaje.
           example: true
+      required:
+      - emailSent
       description: Resultado de pedir un correo.
     RegisterRequest:
       type: object
@@ -8926,6 +8977,7 @@ components:
       - accessToken
       - refreshToken
       - expiresIn
+      - user
       description: 'Par de tokens de la sesión más los datos del usuario. Guarda el `refreshToken` de forma segura
         y usa el `accessToken` en `Authorization: Bearer`.'
     ForgotPasswordRequest:
@@ -9020,6 +9072,15 @@ components:
           description: Rol en el espacio.
           allOf:
           - $ref: '#/components/schemas/Role'
+      required:
+      - id
+      - name
+      - baseCurrency
+      - timezone
+      - weekStartsOn
+      - cardAccountingMode
+      - enabledModules
+      - role
       description: 'Un espacio: conjunto independiente de datos, moneda y miembros, con la configuración y tu rol
         en él. Pantallas «Cambiar de espacio» y «Ajustes».'
     WorkspaceCreate:
@@ -9117,6 +9178,11 @@ components:
           description: Rol en el espacio.
           allOf:
           - $ref: '#/components/schemas/Role'
+      required:
+      - userId
+      - name
+      - email
+      - role
       description: Persona que pertenece a un espacio, con su rol. Pantalla «Ajustes» (Miembros y roles).
     RoleUpdate:
       type: object
@@ -9191,6 +9257,11 @@ components:
           description: Si el servidor de correo aceptó el mensaje. En `false` no salió (falló, no se pidió o el correo
             está desactivado) y hay que compartir el enlace. Solo se devuelve al crearla.
           example: true
+      required:
+      - id
+      - email
+      - role
+      - expiresAt
       description: Invitación a un espacio. Los campos `link` y `emailSent` solo se devuelven al crearla.
     InvitationPreview:
       type: object
@@ -9222,6 +9293,13 @@ components:
           format: date-time
           description: Vencimiento. Pasada esta fecha el token deja de servir.
           example: '2026-12-14T15:30:00Z'
+      required:
+      - workspaceName
+      - invitedBy
+      - role
+      - email
+      - hasAccount
+      - expiresAt
       description: Resumen de una invitación para mostrarla antes de aceptarla. Pantallas «Aceptar invitación» e
         «Invitación sin cuenta».
     Account:
@@ -9270,6 +9348,13 @@ components:
           type: number
           description: Límite de crédito de la tarjeta. Solo tarjetas.
           example: 3000
+      required:
+      - id
+      - name
+      - type
+      - currency
+      - openingBalance
+      - archived
       description: Cuenta del espacio (efectivo, banco, ahorro o tarjeta de crédito). El nombre es libre. Pantalla
         «Cuentas».
     AccountInput:
@@ -9350,6 +9435,12 @@ components:
           type: number
           description: Deuda de la tarjeta (valor positivo). Solo tarjetas.
           example: 850
+      required:
+      - accountId
+      - name
+      - type
+      - currency
+      - balance
       description: Saldo actual de una cuenta. Pantallas «Resumen» (saldo por cuenta y total) y «Cuentas».
     CardStatement:
       type: object
@@ -9381,6 +9472,8 @@ components:
           type: string
           format: date-time
           description: Fecha en que se pagó el estado de cuenta.
+      required:
+      - period
       description: 'Estado de cuenta de una tarjeta en un mes: fechas reales de corte y pago (que varían mes a mes).
         Pantalla «Estado de cuenta de tarjeta».'
     CardStatementInput:
@@ -9433,6 +9526,11 @@ components:
           type: boolean
           description: 'Si está archivada: no aparece en los selectores, pero conserva su historial.'
           example: false
+      required:
+      - id
+      - name
+      - kind
+      - archived
       description: Categoría para clasificar ingresos o egresos (admite subcategorías).
     CategoryInput:
       type: object
@@ -9544,6 +9642,17 @@ components:
           type: integer
           description: Versión del registro (cuenta cuántas veces se modificó; sirve para detectar cambios simultáneos).
           example: 0
+      required:
+      - id
+      - date
+      - type
+      - status
+      - amount
+      - currency
+      - accountId
+      - createdBy
+      - createdAt
+      - version
       description: 'Un movimiento de dinero: ingreso, egreso o transferencia. Es el único registro de dinero; pagos
         de proyecto, aportes y cuotas son el mismo movimiento y se ven en Semana, Resumen y Reportes sin duplicarse.'
     TransactionInput:
@@ -9628,6 +9737,8 @@ components:
           description: 'Cursor opaco para pedir la siguiente página: envíalo tal cual en el parámetro `cursor`.
             Vacío cuando ya no hay más.'
           example: eyJkIjoiMjAyNi0xMi0wNSIsImkiOiI5YTFjIn0
+      required:
+      - items
       description: Una página de movimientos con el cursor para pedir la siguiente.
     ExchangeRate:
       type: object
@@ -9663,6 +9774,13 @@ components:
           - API
           description: 'Origen del tipo de cambio: MANUAL (lo escribió el usuario) o API (automático, futuro).'
           example: MANUAL
+      required:
+      - id
+      - fromCurrency
+      - toCurrency
+      - date
+      - rate
+      - source
       description: Tipo de cambio guardado para sugerirlo al registrar movimientos en otra moneda.
     ExchangeRateInput:
       type: object
@@ -9754,6 +9872,17 @@ components:
           format: date
           description: Próxima fecha en que el job generará un movimiento. No viene si la regla está en pausa o ya terminó.
           example: '2027-01-05'
+      required:
+      - id
+      - name
+      - type
+      - amount
+      - isEstimated
+      - accountId
+      - categoryId
+      - dayOfMonth
+      - startDate
+      - active
       description: Regla de un gasto o ingreso que se repite cada mes (gimnasio, luz, sueldo).
     RecurringRuleInput:
       type: object
@@ -9847,6 +9976,11 @@ components:
           format: uuid
           description: Movimiento que registró el pago.
           example: 2e0dd6b0-4cee-5273-a357-f2a5583f6769
+      required:
+      - number
+      - dueDate
+      - estimatedAmount
+      - status
       description: 'Una cuota de un plan: monto estimado, monto real y estado. Pantalla «Cuotas».'
     InstallmentPlan:
       type: object
@@ -9902,6 +10036,17 @@ components:
           items:
             $ref: '#/components/schemas/Installment'
           description: Cronograma de cuotas.
+      required:
+      - id
+      - cardAccountId
+      - description
+      - principalAmount
+      - installmentsCount
+      - interestType
+      - firstDueDate
+      - status
+      - pendingPrincipal
+      - installments
       description: Compra a cuotas sobre una tarjeta, con su cronograma. Pantalla «Cuotas».
     InstallmentPlanInput:
       type: object
@@ -10038,6 +10183,10 @@ components:
           type: string
           description: Nota libre.
           example: Pack royale
+      required:
+      - id
+      - name
+      - status
       description: Proyecto con presupuesto, trabajos y pagos (una obra, una compra grande, un evento). Solo el
         nombre es obligatorio. Pantalla «Proyectos».
     ProjectInput:
@@ -10097,6 +10246,10 @@ components:
           type: integer
           description: Posición al mostrar la lista (menor = primero).
           example: 0
+      required:
+      - id
+      - name
+      - sortOrder
       description: Área opcional de un proyecto (cocina, sala) que agrupa trabajos.
     ProjectAreaInput:
       type: object
@@ -10147,6 +10300,10 @@ components:
           type: integer
           description: Posición al mostrar la lista (menor = primero).
           example: 0
+      required:
+      - id
+      - name
+      - sortOrder
       description: Trabajo de un proyecto (enchape, tarrajeo) con su presupuesto y fechas.
     ProjectItemInput:
       type: object
@@ -10275,6 +10432,10 @@ components:
           allOf:
           - $ref: '#/components/schemas/ItemStatus'
           example: PARTIAL
+      required:
+      - item
+      - paid
+      - status
       description: Un trabajo con lo pagado, lo que falta y su estado calculado.
     ProjectAreaSummary:
       type: object
@@ -10297,6 +10458,10 @@ components:
           items:
             $ref: '#/components/schemas/ProjectItemSummary'
           description: Trabajos del área, cada uno con lo pagado, lo que falta y su estado.
+      required:
+      - area
+      - paid
+      - items
       description: Un área con su presupuesto, lo pagado y sus trabajos.
     ProjectSummary:
       type: object
@@ -10338,6 +10503,12 @@ components:
           items:
             $ref: '#/components/schemas/Transaction'
           description: Pagos programados (movimientos PLANNED) del proyecto.
+      required:
+      - project
+      - paid
+      - areas
+      - unassignedItems
+      - plannedPayments
       description: 'Vista completa de un proyecto: presupuesto, pagado, falta, duración, áreas, trabajos y pagos
         programados. Pantalla «Proyectos» (detalle).'
     Goal:
@@ -10428,6 +10599,13 @@ components:
           type: number
           description: Porcentaje de avance (ahorrado ÷ objetivo × 100). Vacío si no hay monto objetivo.
           example: 6.7
+      required:
+      - id
+      - name
+      - status
+      - currency
+      - priority
+      - saved
       description: Meta de ahorro con su ficha y su avance calculado. Pantalla «Metas».
     GoalInput:
       type: object
@@ -10526,6 +10704,11 @@ components:
           type: integer
           description: Posición al mostrar la lista (menor = primero).
           example: 0
+      required:
+      - id
+      - name
+      - visited
+      - sortOrder
       description: Lugar por visitar de una meta (por ejemplo, de un viaje).
     GoalPlaceInput:
       type: object
@@ -10573,6 +10756,11 @@ components:
           type: integer
           description: Posición al mostrar la lista (menor = primero).
           example: 0
+      required:
+      - id
+      - name
+      - amount
+      - sortOrder
       description: Rubro del presupuesto de una meta (pasajes, hospedaje).
     GoalItemInput:
       type: object
@@ -10657,6 +10845,10 @@ components:
           description: Movimiento real vinculado (la transferencia hacia el ahorro). Vacío si el aporte es solo
             seguimiento.
           example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
+      required:
+      - id
+      - date
+      - amount
       description: Aporte (o retiro) registrado en una meta.
     GoalProgress:
       type: object
@@ -10695,6 +10887,9 @@ components:
           description: Verdadero si tu ritmo real alcanza para llegar a la fecha objetivo (promedio real ≥ aporte
             requerido). Vacío si la meta no tiene fecha objetivo.
           example: true
+      required:
+      - saved
+      - averageMonthly
       description: 'Avance de una meta: ahorrado, falta, ritmo real y fecha estimada.'
     GoalProjection:
       type: object
@@ -10717,6 +10912,8 @@ components:
           description: Aporte mensual necesario para llegar a la fecha objetivo de la meta. Vacío si la meta no
             tiene fecha.
           example: 1866.67
+      required:
+      - monthly
       description: 'Resultado del simulador: cuánto tardas con un aporte mensual dado.'
     TermOption:
       type: object
@@ -10733,6 +10930,10 @@ components:
           type: boolean
           description: Verdadero si el aporte necesario cabe en tu promedio real de aportes.
           example: false
+      required:
+      - years
+      - requiredMonthly
+      - reachable
       description: Aporte mensual necesario para lograr la meta en un plazo.
     TermOptions:
       type: object
@@ -10754,6 +10955,10 @@ components:
           description: Opción calculada para el plazo libre pedido en `years`. Vacío si no enviaste `years`.
           allOf:
           - $ref: '#/components/schemas/TermOption'
+      required:
+      - remaining
+      - averageMonthly
+      - options
       description: Opciones por plazo (1, 2, 3, 5, 7, 10 y 15 años) más el plazo libre que pidas.
     SavingsSummary:
       type: object
@@ -10779,6 +10984,10 @@ components:
             si no falta ninguna.
           example:
           - USD
+      required:
+      - totalSaved
+      - activeGoals
+      - goals
       description: Resumen del ahorro de todo el espacio. Pantalla «Metas».
     WeeklyReport:
       type: object
@@ -10805,6 +11014,11 @@ components:
                 type: number
                 description: Ingresos menos egresos.
                 example: 710
+            required:
+            - weekStart
+            - income
+            - expense
+            - net
           description: Totales por semana.
         days:
           type: array
@@ -10821,7 +11035,13 @@ components:
                 items:
                   $ref: '#/components/schemas/Transaction'
                 description: Movimientos de ese día.
+            required:
+            - date
+            - transactions
           description: Movimientos agrupados por día, para dibujar la agenda de la semana.
+      required:
+      - weeks
+      - days
       description: Totales por semana y movimientos por día de un mes. Pantallas «Semana» y «Resumen».
     MonthlyReport:
       type: object
@@ -10852,6 +11072,11 @@ components:
                 type: number
                 description: Tasa de ahorro = ahorro neto ÷ ingresos (0.136 = 13.6 %).
                 example: 0.136
+            required:
+            - month
+            - income
+            - expense
+            - net
           description: Una fila por mes del rango consultado.
         averageIncome:
           type: number
@@ -10861,6 +11086,10 @@ components:
           type: number
           description: Egreso promedio por mes en el rango.
           example: 3456.67
+      required:
+      - months
+      - averageIncome
+      - averageExpense
       description: Ingresos, egresos y ahorro neto por mes. Pantalla «Reportes».
     CategoryReport:
       type: object
@@ -10893,7 +11122,12 @@ components:
                 description: 'Variación porcentual contra el promedio: (monto − promedio) ÷ promedio × 100. Positivo
                   = gastaste más de lo habitual. Falta si el promedio es 0.'
                 example: 1.35
+            required:
+            - name
+            - amount
           description: Una fila por categoría con gasto en el rango.
+      required:
+      - rows
       description: Gasto por categoría comparado con su promedio. Pantalla «Reportes».
     NetSavingsReport:
       type: object
@@ -10912,6 +11146,9 @@ components:
                 type: number
                 description: Ingresos menos egresos.
                 example: 710
+            required:
+            - month
+            - net
           description: Una fila por mes, del más antiguo al más reciente.
         average:
           type: number
@@ -10921,6 +11158,9 @@ components:
           type: number
           description: Tasa de ahorro del periodo = ahorro neto ÷ ingresos (0.136 = 13.6 %). Falta si no hubo ingresos.
           example: 0.136
+      required:
+      - months
+      - average
       description: Ahorro neto por mes. Pantalla «Reportes».
     CommitmentsReport:
       type: object
@@ -10951,7 +11191,15 @@ components:
                 type: number
                 description: Total de compromisos del mes (cuotas + pagos programados + recurrentes).
                 example: 4557
+            required:
+            - month
+            - installments
+            - plannedPayments
+            - recurring
+            - total
           description: Una fila por cada mes futuro consultado.
+      required:
+      - months
       description: Lo que ya sabes que pagarás en los próximos meses. Pantalla «Reportes».
     Budget:
       type: object
@@ -10976,6 +11224,11 @@ components:
           type: number
           description: Límite de gasto mensual para la categoría.
           example: 800
+      required:
+      - id
+      - categoryId
+      - month
+      - limitAmount
       description: Límite mensual de una categoría.
     BudgetInput:
       type: object
@@ -11032,6 +11285,14 @@ components:
           type: integer
           description: Filas con error (se muestran con su motivo y no se importan).
           example: 1
+      required:
+      - id
+      - status
+      - fileName
+      - totalRows
+      - okRows
+      - duplicateRows
+      - errorRows
       description: Lote de importación de movimientos desde un archivo.
     ImportPreview:
       type: object
@@ -11065,7 +11326,14 @@ components:
                   date: '2026-12-01'
                   amount: '36.00'
                   note: Pack royale
+            required:
+            - index
+            - status
+            - data
           description: Filas del archivo con su estado.
+      required:
+      - batch
+      - rows
       description: 'Previsualización de un lote: qué filas están bien, duplicadas o con error.'
     AuditPage:
       type: object
@@ -11159,6 +11427,11 @@ components:
           format: uuid
           description: '`X-Request-Id` de la petición que hizo el cambio: con él se buscan los logs.'
           example: 7f3b2c10-1234-4567-8901-abcdef123456
+      required:
+      - id
+      - entity
+      - action
+      - at
       description: Un cambio registrado en el historial del espacio.
     InvitationTokenRequest:
       type: object

@@ -1115,7 +1115,7 @@ Cada paso es **una rama, varios commits pequeños y un merge a `main`** cuando e
 |---|---|
 | Token de acceso | JWT **RS256** (RSA 2048) de vida corta (15 min): `sub` = id del usuario, `sid` = id de la sesión, `email`, `iss` = `finanzas-api`, `iat`, `exp`, `jti`; el encabezado lleva el `kid` de la clave. Se firma con la clave privada (`NimbusJwtEncoder`) y se valida con la pública (`NimbusReactiveJwtDecoder`): firma, emisor, vencimiento **y que la sesión siga vigente** |
 | Refresh token | Opaco, aleatorio de 256 bits (Base64 URL). En la base solo se guarda su **SHA-256** (un hash para buscarlo; no es cifrado ni firma). Dura 30 días. **Rota**: cada uso lo anula y entrega uno nuevo (`replaced_by`). Su id es la **sesión** del access token |
-| Reutilización | Si un refresh token ya rotado vuelve a presentarse, se considera copiado y se **anulan todas las sesiones** del usuario |
+| Reutilización | Si un refresh token ya rotado vuelve a presentarse, se considera copiado y se **anulan todas las sesiones** del usuario. Excepción: repetir la última renovación en los 60 s siguientes, por si la respuesta se perdió (G29) |
 | **Access token revocable** | Cada access token lleva `sid` (el refresh token con el que nació) y en cada petición se comprueba que esa sesión no esté anulada (`SELECT … FROM refresh_tokens WHERE id = :sid AND revoked_at IS NULL`, por clave primaria). Al **renovar**, **cerrar sesión**, **cambiar o restablecer la contraseña** o detectar **reutilización**, el access token anterior deja de servir **de inmediato**, sin esperar los 15 minutos. Cuesta una consulta indexada por petición autenticada |
 | Contraseñas | `DelegatingPasswordEncoder` (hoy bcrypt; el hash guarda su prefijo y se puede migrar a otro algoritmo). De 8 caracteres a 72 bytes. El cálculo corre en `boundedElastic` para no frenar el hilo reactivo |
 | Inicio de sesión | Respuesta idéntica si el correo no existe o la contraseña es incorrecta, y se compara contra un hash de relleno para que tarde lo mismo. Tras 5 fallos seguidos (por correo) bloquea 15 minutos (429). El contador es **en memoria**: sirve para una instancia |
@@ -1697,6 +1697,18 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 | Cuotas | La compra no se borra mientras exista el plan |
 | Configuración | `IdentityProperties` rechaza al arrancar duraciones de menos de un minuto y límites de 0 |
 | Docker | Imágenes base fijadas por digest |
+
+## G29. Paso 18 implementado: margen al renovar la sesión y contrato detallado
+
+**Estado:** hecho; probado con Postman. Decisiones en `docs/adr/0025`. Sin migraciones ni endpoints nuevos.
+
+| Tema | Qué cambió |
+|---|---|
+| Renovación | `RefreshSessionService` reserva al usuario y **vuelve a leer** el token antes de decidir. Con un token recién rotado (`RefreshToken.wasJustRotated`) anula a su sucesor y abre otra sesión, solo si ese sucesor seguía activo; si no, cierra todas |
+| Repetir varias veces | `RefreshTokenRepository.replaceSuccessor` apunta al último sucesor sin mover `revoked_at`: los 60 s cuentan desde la primera renovación |
+| Configuración | `app.identity.refresh-grace` (60 s; el mínimo es un minuto, como las demás duraciones) |
+| Contrato | `required` en las respuestas, con los campos que vienen siempre. **Todo campo nuevo de una respuesta debe decidirlo:** si el DTO puede llevarlo a `null`, no es `required` |
+| Contrato | Errores que el API ya devolvía y no estaban declarados: 401 en `login` y `refresh`, y 403, 404 o 422 en otras nueve operaciones |
 
 # PARTE II · Referencia
 

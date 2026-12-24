@@ -12,6 +12,7 @@ public record IdentityProperties(
         String jwtIssuer,
         Duration accessTokenTtl,
         Duration refreshTokenTtl,
+        Duration refreshGrace,
         Duration resetTokenTtl,
         boolean emailVerification,
         Duration verificationTokenTtl,
@@ -25,7 +26,8 @@ public record IdentityProperties(
 
     /** Un valor mal escrito detiene el arranque, en vez de crear enlaces que nacen vencidos. */
     public IdentityProperties {
-        for (Duration duration : new Duration[] {accessTokenTtl, refreshTokenTtl, resetTokenTtl, verificationTokenTtl, lockDuration}) {
+        for (Duration duration : new Duration[] {accessTokenTtl, refreshTokenTtl, refreshGrace, resetTokenTtl,
+                verificationTokenTtl, lockDuration}) {
             if (duration == null || duration.compareTo(Duration.ofMinutes(1)) < 0) {
                 throw new IllegalArgumentException("app.identity: las duraciones deben ser de un minuto o más, y una es " + duration);
             }
