@@ -42,8 +42,9 @@ Plantilla de mensaje:
 | 20 | Reactivar cuentas y categorías, y borrar una cuenta con sus movimientos | **Hecho**. Detalle en `03-BACK.md` G31 y `docs/adr/0026` |
 | 21 | Tipos de cuenta propios, y el mismo nombre con otro tipo o moneda | **Hecho**. Detalle en `03-BACK.md` G32 y `docs/adr/0027` |
 | 22 | Corregir el tipo de cambio de un día, y espacios sin categorías iniciales | **Hecho**. Detalle en `03-BACK.md` G33 y `docs/adr/0028` y `0029` |
+| 23 | Registrar un recurrente antes de su día | **Hecho**. Detalle en `03-BACK.md` G34 y `docs/adr/0030` |
 
-Endpoints del contrato: **118** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21 y uno en el 22); **todos implementados**.
+Endpoints del contrato: **119** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22 y uno en el 23); **todos implementados**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -405,6 +406,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 | POST | `/recurring-rules` | Crear | EDITOR |
 | PUT | `/recurring-rules/{ruleId}` | Editar | EDITOR |
 | DELETE | `/recurring-rules/{ruleId}` | Borrar | EDITOR |
+| POST | `/recurring-rules/{ruleId}/register` | Registrar la próxima vez con su fecha y monto reales (paso 23) | EDITOR |
 
 **Códigos de error de negocio de este paso:** `VALIDATION_ERROR`, `AMOUNT_MUST_BE_POSITIVE`, `CATEGORY_KIND_MISMATCH`; y `ACCOUNT_IN_USE` al borrar la cuenta.
 
@@ -805,7 +807,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F4B hechos; siguiente, F5. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F5 hechos; siguiente, F6. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 
