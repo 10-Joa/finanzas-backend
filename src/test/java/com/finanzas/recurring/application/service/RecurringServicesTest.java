@@ -14,10 +14,12 @@ import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.recurring.application.port.in.RecurringRuleCommand;
+import com.finanzas.recurring.application.port.in.RegisterOccurrenceCommand;
 import com.finanzas.recurring.domain.RecurringRule;
 import com.finanzas.recurring.support.FakeLedger;
 import com.finanzas.recurring.support.InMemoryRecurringRuleRepository;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
@@ -52,6 +54,8 @@ class RecurringServicesTest {
     private final ChangeLog changes = new ChangeLog(changeEvents, new PassThroughTransactionRunner(), clock);
     private final RecurringRulesService service = new RecurringRulesService(rules, ledger, settings, clock, changes, new PassThroughTransactionRunner());
     private final GenerateDueTransactionsService job = new GenerateDueTransactionsService(rules, ledger, settings, owners, clock);
+    private final RegisterOccurrenceService early = new RegisterOccurrenceService(rules, ledger, settings, clock, changes,
+            new PassThroughTransactionRunner());
     private final RecurringUsage usage = new RecurringUsage(rules);
 
     private WorkspaceAccess as(WorkspaceRole role) {
@@ -177,6 +181,89 @@ class RecurringServicesTest {
         ledger.failingAccounts.clear();
         assertThat(run()).isEqualTo(1);
         assertThat(ledger.movements()).hasSize(2);
+    }
+
+    private RegisterOccurrenceCommand occurrence(String dueDate, String date, String amount) {
+        return new RegisterOccurrenceCommand(dueDate == null ? null : LocalDate.parse(dueDate), date == null ? null : LocalDate.parse(date),
+                amount == null ? null : new BigDecimal(amount), null, null);
+    }
+
+    private String conflict(RecurringRule rule, String dueDate) {
+        return Expect.thrown(ConflictException.class,
+                () -> early.register(as(WorkspaceRole.EDITOR), rule.id(), occurrence(dueDate, null, null)).block()).code();
+    }
+
+    @Test
+    void se_registra_antes_de_su_dia_con_la_fecha_y_el_monto_reales_y_ese_mes_ya_no_se_genera() {
+        RecurringRule rule = service.create(as(WorkspaceRole.EDITOR), command("4000", 28, "2026-12-01", true, null)).block();
+
+        RecurringRule next = early.register(as(WorkspaceRole.EDITOR), rule.id(), occurrence("2026-12-28", "2026-12-06", "4100")).block();
+
+        assertThat(next.nextRun()).isEqualTo("2027-01-28");
+        NewTransaction movement = ledger.movements().get(0);
+        assertThat(movement.date()).isEqualTo("2026-12-06");
+        assertThat(movement.amount()).isEqualByComparingTo("4100");
+        assertThat(movement.status()).isEqualTo("POSTED");
+        assertThat(movement.note()).isEqualTo("Gimnasio");
+        assertThat(movement.accountId()).isEqualTo(account);
+
+        clock.advance(Duration.ofDays(25));   // 2027-01-01
+        assertThat(run()).isZero();
+        assertThat(ledger.movements()).hasSize(1);
+        clock.advance(Duration.ofDays(28));   // 2027-01-29
+        assertThat(run()).isEqualTo(1);
+        assertThat(ledger.movements().get(1).date()).isEqualTo("2027-01-28");
+    }
+
+    @Test
+    void sin_datos_se_registra_con_los_de_la_regla_y_fecha_de_hoy() {
+        RecurringRule rule = create(28, "2026-12-01");
+        early.register(as(WorkspaceRole.EDITOR), rule.id(), occurrence("2026-12-28", null, null)).block();
+        assertThat(ledger.movements().get(0).date()).isEqualTo("2026-12-07");
+        assertThat(ledger.movements().get(0).amount()).isEqualByComparingTo("50");
+    }
+
+    @Test
+    void repetirlo_no_registra_el_mes_siguiente() {
+        RecurringRule rule = create(28, "2026-12-01");
+        early.register(as(WorkspaceRole.EDITOR), rule.id(), occurrence("2026-12-28", null, null)).block();
+        assertThat(conflict(rule, "2026-12-28")).isEqualTo("OCCURRENCE_NOT_PENDING");
+        assertThat(ledger.movements()).hasSize(1);
+        assertThat(rules.get(rule.id()).nextRun()).isEqualTo("2027-01-28");
+    }
+
+    @Test
+    void si_el_job_ya_genero_ese_mes_no_se_duplica() {
+        RecurringRule rule = create(5, "2026-12-01");
+        rules.failNextAdvance = true;
+        run();
+        assertThat(conflict(rule, "2026-12-05")).isEqualTo("OCCURRENCE_NOT_PENDING");
+        assertThat(ledger.movements()).hasSize(1);
+    }
+
+    @Test
+    void registrar_antes_y_luego_editar_la_regla_no_repite_el_mes() {
+        RecurringRule rule = create(28, "2026-12-01");
+        early.register(as(WorkspaceRole.EDITOR), rule.id(), occurrence("2026-12-28", null, null)).block();
+        assertThat(service.update(as(WorkspaceRole.EDITOR), rule.id(), command("70", 30, "2026-12-01", null, null)).block().nextRun())
+                .isEqualTo("2027-01-30");
+    }
+
+    @Test
+    void no_se_registra_en_pausa_sin_permiso_sin_fecha_ni_desde_otro_espacio() {
+        RecurringRule paused = service.create(as(WorkspaceRole.EDITOR), command("50", 28, "2026-12-01", null, false)).block();
+        assertThat(conflict(paused, "2026-12-28")).isEqualTo("OCCURRENCE_NOT_PENDING");
+
+        RecurringRule rule = create(28, "2026-12-01");
+        RegisterOccurrenceCommand c = occurrence("2026-12-28", null, null);
+        Expect.thrown(ForbiddenException.class, () -> early.register(as(WorkspaceRole.VIEWER), rule.id(), c).block());
+        assertThat(Expect.thrown(ValidationException.class, () -> early.register(as(WorkspaceRole.EDITOR), rule.id(),
+                occurrence(null, null, null)).block()).field()).isEqualTo("dueDate");
+        WorkspaceId ws2 = new WorkspaceId(UUID.randomUUID());
+        zones.put(ws2, "America/Lima");
+        Expect.thrown(NotFoundException.class,
+                () -> early.register(new WorkspaceAccess(ws2, ownerId, WorkspaceRole.OWNER), rule.id(), c).block());
+        assertThat(ledger.movements()).isEmpty();
     }
 
     @Test

@@ -3,9 +3,12 @@ package com.finanzas.recurring.adapter.in.web;
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.recurring.adapter.in.web.dto.RecurringRuleRequest;
 import com.finanzas.recurring.adapter.in.web.dto.RecurringRuleResponse;
+import com.finanzas.recurring.adapter.in.web.dto.RegisterOccurrenceRequest;
 import com.finanzas.recurring.application.port.in.ListRecurringRulesQuery;
 import com.finanzas.recurring.application.port.in.ManageRecurringRulesUseCase;
 import com.finanzas.recurring.application.port.in.RecurringRuleCommand;
+import com.finanzas.recurring.application.port.in.RegisterOccurrenceCommand;
+import com.finanzas.recurring.application.port.in.RegisterOccurrenceUseCase;
 import com.finanzas.recurring.domain.RecurringRule;
 import com.finanzas.shared.web.CurrentWorkspace;
 import jakarta.validation.Valid;
@@ -29,10 +32,12 @@ import reactor.core.publisher.Mono;
 class RecurringRuleController {
 
     private final ManageRecurringRulesUseCase manage;
+    private final RegisterOccurrenceUseCase register;
     private final ListRecurringRulesQuery query;
 
-    RecurringRuleController(ManageRecurringRulesUseCase manage, ListRecurringRulesQuery query) {
+    RecurringRuleController(ManageRecurringRulesUseCase manage, RegisterOccurrenceUseCase register, ListRecurringRulesQuery query) {
         this.manage = manage;
+        this.register = register;
         this.query = query;
     }
 
@@ -57,6 +62,13 @@ class RecurringRuleController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     Mono<Void> delete(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID ruleId) {
         return manage.delete(access, ruleId);
+    }
+
+    @PostMapping("/{ruleId}/register")
+    Mono<RecurringRuleResponse> register(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID ruleId,
+                                         @Valid @RequestBody RegisterOccurrenceRequest b) {
+        return register.register(access, ruleId, new RegisterOccurrenceCommand(b.dueDate(), b.date(), b.amount(), b.accountId(),
+                b.exchangeRate())).map(RecurringRuleController::toResponse);
     }
 
     private static RecurringRuleCommand toCommand(RecurringRuleRequest b) {

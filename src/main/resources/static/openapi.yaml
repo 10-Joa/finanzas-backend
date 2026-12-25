@@ -127,6 +127,8 @@ info:
 
     | `INSTALLMENT_ALREADY_PAID` | 409 | La cuota ya está pagada. |
 
+    | `OCCURRENCE_NOT_PENDING` | 409 | Esa fecha de la regla ya se registró, o la regla cambió, está en pausa o terminó. |
+
     | `PROJECT_HAS_PAYMENTS` | 409 | El proyecto tiene pagos registrados. |
 
     | `AREA_NOT_EMPTY` | 409 | El área tiene trabajos. |
@@ -275,9 +277,10 @@ info:
 
     | Resumen | `GET /accounts/balances`, `GET /transactions`, `POST /transactions/{transactionId}/confirm`, `GET
     /recurring-rules`, `POST /recurring-rules`, `PUT /recurring-rules/{ruleId}`, `DELETE /recurring-rules/{ruleId}`,
-    `POST /projects/{projectId}/payments`, `GET /reports/weekly` |
+    `POST /recurring-rules/{ruleId}/register`, `POST /projects/{projectId}/payments`, `GET /reports/weekly` |
 
-    | Semana | `GET /transactions`, `POST /projects/{projectId}/payments`, `GET /reports/weekly` |
+    | Semana | `GET /transactions`, `POST /recurring-rules/{ruleId}/register`, `POST /projects/{projectId}/payments`,
+    `GET /reports/weekly` |
 
     | encabezado de la app | `GET /me` |
 
@@ -353,6 +356,9 @@ info:
   - code: PLAN_HAS_PAYMENTS
     status: 409
     when: El plan de cuotas ya tiene cuotas pagadas.
+  - code: OCCURRENCE_NOT_PENDING
+    status: 409
+    when: Esa fecha de la regla ya se registró, o la regla cambió, está en pausa o terminó.
   - code: INSTALLMENT_ALREADY_PAID
     status: 409
     when: La cuota ya está pagada.
@@ -4656,6 +4662,103 @@ paths:
         1. Bórrala y confirma que desaparece del listado'
       x-screens:
       - Resumen
+  /recurring-rules/{ruleId}/register:
+    post:
+      tags:
+      - Recurring
+      operationId: registerOccurrence
+      summary: Registrar la próxima vez con su fecha y monto reales
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: ruleId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: e1fd536e-5ec0-5e5c-bc8c-dfcb5df53528
+        description: Id de la regla recurrente (de `GET /recurring-rules`).
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterOccurrenceRequest'
+        description: Qué fecha de la regla se registra y qué pasó de verdad.
+      responses:
+        '200':
+          description: Movimiento registrado. Devuelve la regla, ya en su siguiente fecha.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecurringRule'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Registra la próxima vez de una regla sin esperar a su día.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Resumen, Semana
+
+
+        **Reglas de negocio:**
+
+        - Crea un movimiento POSTED a nombre de quien lo registra, con el nombre de la regla como nota
+
+        - La regla pasa a su siguiente fecha: ese mes no se vuelve a generar, aunque el movimiento se borre
+
+        - `dueDate` es el `nextRun` que se ve. Si ya no lo es, 409: repetir la petición no registra el mes siguiente
+
+        - Lo que no llega (`amount`, `accountId`) sale de la regla; `date`, si falta, es hoy
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `OCCURRENCE_NOT_PENDING` | 409 | Esa fecha ya se registró, o la regla cambió, está en pausa o terminó |
+
+        | `AMOUNT_MUST_BE_POSITIVE` | 422 | Monto cero o negativo |
+
+        | `EXCHANGE_RATE_REQUIRED` | 422 | La cuenta está en otra moneda y no hay tipo de cambio |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Crea una regla para un día que aún no llega
+
+        2. Regístrala con su `nextRun` en `dueDate` y mira que `nextRun` pasa al mes siguiente'
+      x-screens:
+      - Resumen
+      - Semana
+      x-error-codes:
+      - OCCURRENCE_NOT_PENDING
+      - AMOUNT_MUST_BE_POSITIVE
+      - EXCHANGE_RATE_REQUIRED
   /installment-plans:
     get:
       tags:
@@ -10772,6 +10875,35 @@ components:
       - installmentsCount
       - firstDueDate
       description: Datos para crear un plan de cuotas. Pantalla «Nueva compra en cuotas».
+    RegisterOccurrenceRequest:
+      type: object
+      properties:
+        dueDate:
+          type: string
+          format: date
+          description: Qué fecha de la regla se registra, su `nextRun`.
+          example: '2026-12-28'
+        date:
+          type: string
+          format: date
+          description: Día en que ocurrió de verdad. No puede ser futuro. Si se omite, hoy.
+          example: '2026-12-24'
+        amount:
+          type: number
+          description: Monto real. Si se omite, el de la regla.
+          example: 4000
+        accountId:
+          type: string
+          format: uuid
+          description: Cuenta en la que ocurrió. Si se omite, la de la regla.
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        exchangeRate:
+          type: number
+          description: Unidades de moneda base por 1 de la moneda de la cuenta. Si se omite, el último guardado.
+          example: 3.75
+      required:
+      - dueDate
+      description: Lo que de verdad pasó con la próxima vez de una regla recurrente.
     PayInstallmentRequest:
       type: object
       properties:
