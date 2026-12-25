@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (82 rutas, 118 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 51 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (83 rutas, 119 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 52 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -1750,6 +1750,14 @@ Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiar
 | `ExchangeRatesService.set` | Guarda el manual de ese par y día o reemplaza su valor. En el historial queda como creado o corregido |
 | `ExchangeRateRepository.upsert` | Una sola sentencia (`ON CONFLICT … DO UPDATE`): dos a la vez no chocan, y el `id` se conserva |
 | `ListCategoriesService` | Solo lista. Se eliminaron `DefaultCategories`, su servicio, el oyente de `WorkspaceCreatedEvent` y la tarea de arranque |
+
+## G34. Paso 23 implementado: registrar un recurrente antes de su día
+
+**Estado:** hecho. Decisiones en `docs/adr/0030`. **Base de datos:** sin cambios. **Contrato:** una operación nueva, `POST /recurring-rules/{ruleId}/register`, y el código `OCCURRENCE_NOT_PENDING`.
+
+| Pieza | Qué hace |
+|---|---|
+| `RegisterOccurrenceService` | Con la regla reservada, registra el movimiento con la clave del job y la pasa al mes siguiente. En el historial queda como `REGISTER` |
 
 # PARTE II · Referencia
 

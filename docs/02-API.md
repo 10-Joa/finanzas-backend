@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **82 rutas, 118 operaciones, 96 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **83 rutas, 119 operaciones, 96 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -25,7 +25,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (118 operaciones)
+## 3. Endpoints (119 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -145,6 +145,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | POST | `/recurring-rules` | Crear | EDITOR |
 | PUT | `/recurring-rules/{ruleId}` | Editar | EDITOR |
 | DELETE | `/recurring-rules/{ruleId}` | Borrar | EDITOR |
+| POST | `/recurring-rules/{ruleId}/register` | Registrar la próxima vez con su fecha y monto reales | EDITOR |
 
 ### Installments: **Compras en cuotas.** Planes de cuotas sobre tarjetas con cronograma estimado y pago del monto real. Pantallas: Cuotas, Nueva compra en cuotas. *(módulo: installments)*
 
@@ -386,6 +387,7 @@ Cada error de negocio responde `application/problem+json` con un `code` estable;
 | `RATE_ALREADY_EXISTS` | 409 | Ya hay un tipo de cambio manual para ese par y día. |
 | `PLAN_HAS_PAYMENTS` | 409 | El plan de cuotas ya tiene cuotas pagadas. |
 | `INSTALLMENT_ALREADY_PAID` | 409 | La cuota ya está pagada. |
+| `OCCURRENCE_NOT_PENDING` | 409 | Esa fecha de la regla ya se registró, o la regla cambió, está en pausa o terminó. |
 | `PROJECT_HAS_PAYMENTS` | 409 | El proyecto tiene pagos registrados. |
 | `AREA_NOT_EMPTY` | 409 | El área tiene trabajos. |
 | `ITEM_HAS_PAYMENTS` | 409 | El trabajo tiene pagos. |

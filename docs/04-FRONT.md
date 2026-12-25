@@ -6,7 +6,7 @@
 ## 1. Estado actual
 
 - **Hecho:** el **diseño visual** completo, como canvas navegable: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y (41 pantallas). Documento técnico de apoyo (resumen de decisiones): https://claude.ai/artifact/9S1K7rUAGrFwjWQZpXeGUx.
-- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías, los movimientos, la Semana y el Resumen hechos (pasos F0 a F4B). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
+- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías, los movimientos, la Semana, el Resumen, las cuotas y los fijos hechos (pasos F0 a F5). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
 - **Contrato con el backend:** `openapi.yaml` (ver `02-API.md`). El cliente HTTP y los tipos se generan desde ahí; no se escriben a mano.
 - Los datos de los mockups son **de ejemplo** (soles, "Mi efectivo", Remodelación casa, Viaje a Cusco). Los símbolos de moneda del producto real salen de la configuración del espacio.
 
