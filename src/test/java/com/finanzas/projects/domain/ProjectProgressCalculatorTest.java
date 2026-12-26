@@ -55,9 +55,9 @@ class ProjectProgressCalculatorTest {
         ProjectProgress p = ProjectProgressCalculator.calculate(project("15000", null, null), List.of(kitchen, empty),
                 List.of(floor, paint, loose), Map.of(floor.id(), n("1000.00"), loose.id(), n("350.00")), n("150.00"));
 
-        assertThat(p.budget()).isEqualByComparingTo("2800");
+        assertThat(p.budget()).isEqualByComparingTo("15000");
         assertThat(p.paid()).isEqualByComparingTo("1500");
-        assertThat(p.remaining()).isEqualByComparingTo("1300");
+        assertThat(p.remaining()).isEqualByComparingTo("13500");
         assertThat(p.areas()).hasSize(2);
         assertThat(p.areas().get(0).budget()).isEqualByComparingTo("2500");
         assertThat(p.areas().get(0).paid()).isEqualByComparingTo("1000");
@@ -69,7 +69,24 @@ class ProjectProgressCalculatorTest {
     }
 
     @Test
-    void el_presupuesto_manual_vale_mientras_los_trabajos_no_tengan_el_suyo() {
+    void agregar_trabajos_no_cambia_el_presupuesto_que_puso_la_persona() {
+        ProjectItem bath = item(null, "400", null, null);
+        ProjectProgress p = ProjectProgressCalculator.calculate(project("1500", null, null), List.of(), List.of(bath), Map.of(), n("500.00"));
+        assertThat(p.budget()).isEqualByComparingTo("1500");
+        assertThat(p.remaining()).isEqualByComparingTo("1000");
+        // Aunque sumen más que el total
+        assertThat(calculate(project("1500", null, null), List.of(bath, item(null, "2000", null, null))).budget()).isEqualByComparingTo("1500");
+    }
+
+    @Test
+    void sin_total_el_presupuesto_es_la_suma_de_los_trabajos() {
+        List<ProjectItem> items = List.of(item(null, "400", null, null), item(null, "300", null, null));
+        assertThat(calculate(project(null, null, null), items).budget()).isEqualByComparingTo("700");
+        assertThat(calculate(project("0", null, null), items).budget()).isEqualByComparingTo("700");
+    }
+
+    @Test
+    void sin_presupuesto_en_los_trabajos_vale_el_total_y_sin_ninguno_no_hay() {
         assertThat(calculate(project("15000", null, null), List.of()).budget()).isEqualByComparingTo("15000");
         ProjectProgress p = calculate(project("15000", null, null), List.of(item(null, null, null, null)));
         assertThat(p.budget()).isEqualByComparingTo("15000");

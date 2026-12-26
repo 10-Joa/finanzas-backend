@@ -1066,7 +1066,7 @@
           }
         },
         {
-          "name": "8. Ahora manda la suma de los trabajos",
+          "name": "8. Los trabajos no cambian el total",
           "event": [
             {
               "listen": "test",
@@ -1074,7 +1074,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Estado 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Presupuesto 2000', () => { const b = pm.response.json(); pm.expect(b.budget === 2000 && b.remaining === 2000 && b.areas[0].budget === 2000).to.be.true; });",
+                  "pm.test('Presupuesto 15000', () => { const b = pm.response.json(); pm.expect(b.budget === 15000 && b.remaining === 15000 && b.areas[0].budget === 2000).to.be.true; });",
                   "pm.test('Enchape PENDING', () => { const b = pm.response.json(); pm.expect(b.areas[0].items[0].status === 'PENDING').to.be.true; });"
                 ]
               }
@@ -2026,7 +2026,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Estado 200', () => pm.response.to.have.status(200));",
-                  "pm.test('2150 pagado de 2500, faltan 350', () => { const b = pm.response.json(); pm.expect(b.paid === 2150 && b.budget === 2500 && b.remaining === 350).to.be.true; });"
+                  "pm.test('2150 pagado de 15000, faltan 12850', () => { const b = pm.response.json(); pm.expect(b.paid === 2150 && b.budget === 15000 && b.remaining === 12850).to.be.true; });"
                 ]
               }
             }

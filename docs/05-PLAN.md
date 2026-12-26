@@ -43,6 +43,7 @@ Plantilla de mensaje:
 | 21 | Tipos de cuenta propios, y el mismo nombre con otro tipo o moneda | **Hecho**. Detalle en `03-BACK.md` G32 y `docs/adr/0027` |
 | 22 | Corregir el tipo de cambio de un día, y espacios sin categorías iniciales | **Hecho**. Detalle en `03-BACK.md` G33 y `docs/adr/0028` y `0029` |
 | 23 | Registrar un recurrente antes de su día | **Hecho**. Detalle en `03-BACK.md` G34 y `docs/adr/0030` |
+| 24 | El presupuesto del proyecto es el total que puso la persona | **Hecho**. Detalle en `03-BACK.md` G35 y `docs/adr/0031` |
 
 Endpoints del contrato: **119** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22 y uno en el 23); **todos implementados**.
 
@@ -526,7 +527,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 **Reglas y decisiones:**
 
 - Solo el nombre es obligatorio; estado por defecto `IDEA`; `endDate` no antes de `startDate`
-- **Presupuesto** = suma de los trabajos; mientras ninguno tenga presupuesto, `budgetTotal` manual. **Pagado** = egresos `POSTED` vinculados al proyecto (con o sin trabajo), en la moneda base
+- **Presupuesto** = `budgetTotal` manual; si no hay, la suma de los trabajos (ADR 0031). **Pagado** = egresos `POSTED` vinculados al proyecto (con o sin trabajo), en la moneda base
 - **Estado de un trabajo** calculado en `ItemStatus`: `PENDING` (nada pagado), `PARTIAL` (menos que el presupuesto), `PAID` (igual, o pagado sin presupuesto), `OVER_BUDGET` (más)
 - `createPayment`: un solo movimiento (egreso `POSTED`, o `PLANNED` si se pide) con `projectId`/`projectItemId` y la categoría «Proyectos»; el trabajo debe ser del proyecto (422 `ITEM_NOT_IN_PROJECT`); acepta `Idempotency-Key`
 - `createPaymentPlan`: crea movimientos `PLANNED` con las fechas; «Pago 3 de 4» se deduce por el orden de fecha
@@ -807,7 +808,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F5 hechos; siguiente, F6. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F6 hechos; siguiente, F7. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 

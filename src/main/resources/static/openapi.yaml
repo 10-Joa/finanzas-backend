@@ -5507,7 +5507,7 @@ paths:
 
         **Reglas de negocio:**
 
-        - **Presupuesto** = suma de los trabajos; si ninguno tiene presupuesto, el total manual
+        - **Presupuesto** = el total manual (`budgetTotal`); si no hay, la suma de los trabajos
 
         - **Pagado** = egresos POSTED vinculados al proyecto (con o sin trabajo), en la moneda base del espacio
 
@@ -5811,7 +5811,8 @@ paths:
 
         - `areaId` es opcional; si se envía debe ser del mismo proyecto
 
-        - Con trabajos, el presupuesto del proyecto es la suma de sus presupuestos
+        - Su presupuesto es una parte del total del proyecto: no lo cambia. Solo si el proyecto no tiene total manual, el
+          presupuesto es la suma de los trabajos
 
 
         **Errores de negocio:**
@@ -10954,7 +10955,7 @@ components:
           - $ref: '#/components/schemas/ProjectStatus'
         budgetTotal:
           type: number
-          description: Presupuesto global manual (estimado). Si el proyecto tiene trabajos, manda la suma de ellos.
+          description: Presupuesto total del proyecto. Si no se envía, vale la suma de sus trabajos.
           example: 15000
         location:
           type: string
@@ -10997,7 +10998,7 @@ components:
           - $ref: '#/components/schemas/ProjectStatus'
         budgetTotal:
           type: number
-          description: Presupuesto global manual (estimado). Si el proyecto tiene trabajos, manda la suma de ellos.
+          description: Presupuesto total del proyecto. Si no se envía, vale la suma de sus trabajos.
           example: 15000
         location:
           type: string
@@ -11267,8 +11268,8 @@ components:
           - $ref: '#/components/schemas/Project'
         budget:
           type: number
-          description: 'Presupuesto: la suma de los presupuestos de los trabajos; si ninguno tiene presupuesto, el
-            total manual. No viene si tampoco hay total manual.'
+          description: 'Presupuesto: el total manual; si no hay, la suma de los presupuestos de los trabajos. No
+            viene si no hay ninguno.'
           example: 15000
         paid:
           type: number
