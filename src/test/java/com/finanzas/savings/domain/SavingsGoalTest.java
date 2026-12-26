@@ -55,12 +55,25 @@ class SavingsGoalTest {
     }
 
     @Test
-    void con_rubros_el_objetivo_es_su_suma_y_editar_no_pisa_el_manual() {
-        SavingsGoal g = with(goal("3000"), "1800", "0");
-        assertThat(g.target()).isEqualByComparingTo("1800");
-        SavingsGoal edited = g.revise(draft("1800", null), NOW);
-        assertThat(edited.manualTarget()).isEqualByComparingTo("3000");
+    void los_rubros_no_cambian_el_objetivo_que_puso_la_persona() {
+        SavingsGoal g = with(goal("3000"), "800", "900");
+        assertThat(g.target()).isEqualByComparingTo("3000");
+        assertThat(g.remaining()).isEqualByComparingTo("2100");
+        assertThat(g.progressPct()).isEqualByComparingTo("30");
+        assertThat(g.targetFromItems()).isFalse();
+        // Aunque sumen más que el objetivo, y también al editarla
+        assertThat(with(goal("3000"), "3500", "0").target()).isEqualByComparingTo("3000");
+        assertThat(g.revise(draft("2500", null), NOW).target()).isEqualByComparingTo("2500");
+    }
+
+    @Test
+    void sin_objetivo_vale_la_suma_de_los_rubros() {
+        SavingsGoal g = with(goal(null), "1700", "0");
+        assertThat(g.target()).isEqualByComparingTo("1700");
+        assertThat(g.targetFromItems()).isTrue();
+        assertThat(with(goal("3000"), "1700", "0").revise(draft(null, null), NOW).target()).isEqualByComparingTo("1700");
         assertThat(goal("3000").revise(draft(null, null), NOW).target()).isNull();
+        assertThat(goal(null).targetFromItems()).isFalse();
     }
 
     @Test
@@ -102,7 +115,7 @@ class SavingsGoalTest {
         UserId user = new UserId(UUID.randomUUID());
         Contribution all = Contribution.create(UUID.randomUUID(), g, TODAY, new BigDecimal("-50"), null, user, TODAY);
         assertThat(all.isWithdrawal()).isTrue();
-        assertThat(all.corrected(TODAY, new BigDecimal("40")).amount()).isEqualByComparingTo("-40");
+        assertThat(all.corrected(TODAY, new BigDecimal("40"), null).amount()).isEqualByComparingTo("-40");
         assertThat(Expect.thrown(ValidationException.class, () -> Contribution.create(UUID.randomUUID(), g, TODAY, new BigDecimal("-50.01"), null, user, TODAY)).field()).isEqualTo("amount");
         assertThat(Expect.thrown(BusinessRuleException.class, () -> Contribution.create(UUID.randomUUID(), g, TODAY, new BigDecimal("0.00"), null, user, TODAY)).code()).isEqualTo("AMOUNT_MUST_BE_POSITIVE");
         assertThat(Expect.thrown(ValidationException.class, () -> Contribution.create(UUID.randomUUID(), g, TODAY.plusDays(1), BigDecimal.ONE, null, user, TODAY)).field()).isEqualTo("date");

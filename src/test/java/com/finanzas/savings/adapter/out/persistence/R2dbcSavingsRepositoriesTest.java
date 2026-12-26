@@ -112,7 +112,7 @@ class R2dbcSavingsRepositoriesTest {
         UUID movement = transfer();
         contribution(trip, "100", DAY, movement);
         SavingsGoal read = goals.findById(ws, trip.id()).block();
-        assertThat(read.target()).isEqualByComparingTo("1800");
+        assertThat(read.itemsTotal()).isEqualByComparingTo("1800");
         assertThat(read.saved()).isEqualByComparingTo("479.50");
 
         goals.updateItem(ws, flights.revise(trip, "Vuelos", new BigDecimal("900"), null)).block();
@@ -121,7 +121,7 @@ class R2dbcSavingsRepositoriesTest {
         assertThat(goals.findById(ws, trip.id()).block().saved()).isEqualByComparingTo("479.50");
         contributions.markDeletedByTransaction(ws, movement, Instant.now()).block();
         read = goals.findById(ws, trip.id()).block();
-        assertThat(read.target()).isEqualByComparingTo("900");
+        assertThat(read.itemsTotal()).isEqualByComparingTo("900");
         assertThat(read.saved()).isEqualByComparingTo("379.50");
         contributions.markDeletedByGoal(ws, trip.id(), Instant.now()).block();
         assertThat(goals.findById(ws, trip.id()).block().saved()).isEqualByComparingTo("0");
@@ -201,8 +201,10 @@ class R2dbcSavingsRepositoriesTest {
         assertThat(contributions.findByGoal(ws, trip.id()).collectList().block()).containsExactly(recent, old);
         assertThat(contributions.findByTransaction(ws, movement).block()).isEqualTo(old);
         assertThat(contributions.findByTransaction(other, movement).block()).isNull();
-        contributions.update(ws, old.corrected(DAY.plusDays(1), new BigDecimal("120.00"))).block();
-        assertThat(contributions.findByTransaction(ws, movement).block()).isEqualTo(old.corrected(DAY.plusDays(1), new BigDecimal("120.00")));
+        contributions.update(ws, old.corrected(DAY.plusDays(1), new BigDecimal("120.00"), "Otra nota")).block();
+        assertThat(contributions.findByTransaction(ws, movement).block()).isEqualTo(old.corrected(DAY.plusDays(1), new BigDecimal("120.00"), "Otra nota"));
+        contributions.update(ws, old.corrected(DAY, new BigDecimal("120.00"), null)).block();
+        assertThat(contributions.findByTransaction(ws, movement).block().note()).isNull();
         contributions.markDeletedByTransaction(ws, movement, Instant.now()).block();
         assertThat(contributions.findByTransaction(ws, movement).block()).isNull();
         assertThat(contributions.findAnyById(ws, old.id()).block()).isNotNull();

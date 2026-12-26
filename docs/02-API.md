@@ -194,7 +194,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | PUT | `/savings/goals/{goalId}/places/{placeId}` | Editar lugar | EDITOR |
 | DELETE | `/savings/goals/{goalId}/places/{placeId}` | Borrar lugar | EDITOR |
 | GET | `/savings/goals/{goalId}/items` | Presupuesto por rubros | VIEWER |
-| POST | `/savings/goals/{goalId}/items` | Agregar rubro (si hay rubros, el monto objetivo se calcula con ellos) | EDITOR |
+| POST | `/savings/goals/{goalId}/items` | Agregar rubro (es una parte del monto objetivo; sin monto, vale la suma de los rubros) | EDITOR |
 | PUT | `/savings/goals/{goalId}/items/{itemId}` | Editar rubro | EDITOR |
 | DELETE | `/savings/goals/{goalId}/items/{itemId}` | Borrar rubro | EDITOR |
 | GET | `/savings/goals/{goalId}/progress` | Avance, promedio real y fecha estimada | VIEWER |

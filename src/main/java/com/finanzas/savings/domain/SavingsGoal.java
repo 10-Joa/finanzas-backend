@@ -34,8 +34,8 @@ public record SavingsGoal(UUID id, WorkspaceId workspaceId, String name, GoalSta
     }
 
     /**
-     * Reemplaza los datos. El estado, la moneda y la prioridad que no se envíen se conservan. Con rubros, el monto manual
-     * tampoco cambia: lo que llega es la suma de los rubros que mostró la pantalla.
+     * Reemplaza los datos. El estado, la moneda y la prioridad que no se envíen se conservan. Sin monto, la meta pasa a
+     * valer la suma de sus rubros.
      */
     public SavingsGoal revise(GoalDraft d, Instant now) {
         GoalStatus newStatus = d.status() == null ? status : d.status();
@@ -43,7 +43,7 @@ public record SavingsGoal(UUID id, WorkspaceId workspaceId, String name, GoalSta
         BigDecimal target = Inputs.positive("targetAmount", d.targetAmount(), newCurrency);
         DatePrecision precision = d.targetDate() == null ? null
                 : d.datePrecision() == null ? DatePrecision.DAY : d.datePrecision();
-        return new SavingsGoal(id, workspaceId, Inputs.name(d.name()), newStatus, hasItems() ? manualTarget : target, newCurrency,
+        return new SavingsGoal(id, workspaceId, Inputs.name(d.name()), newStatus, target, newCurrency,
                 precision == DatePrecision.MONTH ? d.targetDate().withDayOfMonth(1) : d.targetDate(), precision,
                 Inputs.positive("plannedMonthly", d.plannedMonthly(), newCurrency), rate(d.expectedReturnRate()),
                 d.linkedAccountId(), priority(d.priority()), profile, achievedAt(newStatus, now), itemsTotal, saved,
@@ -56,9 +56,14 @@ public record SavingsGoal(UUID id, WorkspaceId workspaceId, String name, GoalSta
                 coverAssetId);
     }
 
-    /** La suma de los rubros o, si no hay ninguno con monto, el escrito a mano; null si la meta es solo una idea. */
+    /** El monto que puso la persona: los rubros son partes de él. Sin monto, su suma; null si la meta es solo una idea. */
     public BigDecimal target() {
-        return hasItems() ? itemsTotal : manualTarget;
+        return targetFromItems() ? itemsTotal : manualTarget;
+    }
+
+    /** Si el monto objetivo sale de sumar los rubros, porque la persona no puso ninguno. */
+    public boolean targetFromItems() {
+        return manualTarget == null && itemsTotal.signum() > 0;
     }
 
     /** Lo que falta, nunca negativo; null sin monto objetivo. */
@@ -69,10 +74,6 @@ public record SavingsGoal(UUID id, WorkspaceId workspaceId, String name, GoalSta
     /** Porcentaje con un decimal; pasa de 100 si se ahorró de más; null sin monto objetivo. */
     public BigDecimal progressPct() {
         return target() == null ? null : saved.multiply(HUNDRED).divide(target(), 1, RoundingMode.HALF_UP);
-    }
-
-    private boolean hasItems() {
-        return itemsTotal.signum() > 0;
     }
 
     private Instant achievedAt(GoalStatus newStatus, Instant now) {

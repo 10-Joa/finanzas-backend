@@ -52,8 +52,8 @@ public record Contribution(UUID id, UUID goalId, LocalDate date, BigDecimal amou
     }
 
     /** Lo que quedó en el movimiento real después de corregirlo; el signo no cambia. */
-    public Contribution corrected(LocalDate newDate, BigDecimal movedAmount) {
-        return new Contribution(id, goalId, newDate, isWithdrawal() ? movedAmount.negate() : movedAmount, note, transactionId, createdBy);
+    public Contribution corrected(LocalDate newDate, BigDecimal movedAmount, String newNote) {
+        return new Contribution(id, goalId, newDate, isWithdrawal() ? movedAmount.negate() : movedAmount, newNote, transactionId, createdBy);
     }
 
     /** ¿Es la misma petición repetida? */

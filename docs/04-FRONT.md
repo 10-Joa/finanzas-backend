@@ -6,7 +6,7 @@
 ## 1. Estado actual
 
 - **Hecho:** el **diseño visual** completo, como canvas navegable: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y (41 pantallas). Documento técnico de apoyo (resumen de decisiones): https://claude.ai/artifact/9S1K7rUAGrFwjWQZpXeGUx.
-- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías, los movimientos, la Semana, el Resumen, las cuotas, los fijos y los proyectos hechos (pasos F0 a F6). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
+- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías, los movimientos, la Semana, el Resumen, las cuotas, los fijos, los proyectos y las metas hechos (pasos F0 a F7). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
 - **Contrato con el backend:** `openapi.yaml` (ver `02-API.md`). El cliente HTTP y los tipos se generan desde ahí; no se escriben a mano.
 - Los datos de los mockups son **de ejemplo** (soles, "Mi efectivo", Remodelación casa, Viaje a Cusco). Los símbolos de moneda del producto real salen de la configuración del espacio.
 
@@ -174,7 +174,7 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 3. La semana empieza según el espacio (`week_starts_on`) y "hoy" se calcula con su zona horaria. Las consultas agrupan con esa zona y ese inicio de semana.
 4. Estados de trabajos de proyecto y de cuotas se derivan; no se escriben a mano.
 5. Proyectos y metas nacen con solo el nombre; cada detalle es opcional y se puede agregar o quitar después.
-6. Si hay trabajos o rubros, ellos determinan el total; si no, vale el total manual.
+6. El total de un proyecto o de una meta es el que puso la persona; sus trabajos o rubros son partes de él. Sin total manual, vale la suma de ellos.
 7. Pagar una tarjeta se **registra** en la app; la app no se conecta al banco ni ejecuta pagos. `payment_url` es solo un acceso directo opcional.
 8. Fechas de corte y pago de tarjeta: valor por defecto en la cuenta, ajustable por mes en `card_statements`.
 9. Nada se borra físicamente; todo cambio relevante queda en `audit_log`.
@@ -263,7 +263,7 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 
 - Sin monto objetivo no vienen `targetAmount`, `remaining` ni `progressPct`: muestra «Idea», no 0 %.
 - `progressPct` puede pasar de 100; `remaining` se queda en 0. La meta no cambia sola a `ACHIEVED`: al llegar a 100 % ofrece marcarla.
-- El monto manual deja de usarse en cuanto los rubros suman algo, y vuelve si se borran.
+- Manda el monto que puso la persona; los rubros son partes de él. Enseña cuánto está repartido y avisa si suman más. Sin monto, vale su suma y viene `targetFromItems: true`: al editar la meta no envíes ese `targetAmount`, o quedaría fijo (paso 25, ADR 0032).
 - Aporte real: `fromAccountId` es siempre la cuenta de la que sale el dinero. En un retiro (monto negativo) es la cuenta de ahorro.
 - Si la otra cuenta está en otra moneda, envía `exchangeRate` (unidades de esa cuenta por 1 de la meta) o se usa el último guardado; si no hay, 422 `EXCHANGE_RATE_REQUIRED`: pídelo.
 - Envía siempre `Idempotency-Key` al aportar.

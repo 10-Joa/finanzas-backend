@@ -1488,7 +1488,7 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 
 | Pieza | Decisión |
 |---|---|
-| Ahorrado y objetivo | Se calculan al leer la meta: suma de aportes y suma de rubros (o el monto manual) |
+| Ahorrado y objetivo | Se calculan al leer la meta: suma de aportes; el monto manual o, si no hay, la suma de rubros (paso 25, ADR 0032) |
 | Aporte real | Aporte y transferencia de `ledger` en la misma transacción, con la meta bloqueada |
 | Retiro | Monto negativo, nunca mayor que lo ahorrado; la transferencia sale de la cuenta de ahorro |
 | Cuenta de ahorro | En la moneda de la meta y nunca una tarjeta; la otra cuenta puede estar en otra moneda |
@@ -1767,6 +1767,16 @@ Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiar
 |---|---|
 | `ProjectProgressCalculator` | El presupuesto es el total manual. Si no hay, la suma de los trabajos |
 
+## G36. Paso 25 implementado: el monto de la meta es el que puso la persona
+
+**Estado:** hecho. Decisiones en `docs/adr/0032`. **Base de datos:** sin cambios. **Contrato:** un campo nuevo en `Goal`, `targetFromItems`; cambia cómo se calculan `targetAmount`, `remaining` y `progressPct`.
+
+| Pieza | Qué hace |
+|---|---|
+| `SavingsGoal.target()` | El monto manual. Si no hay, la suma de los rubros |
+| `SavingsGoal.targetFromItems()` | Si el monto es esa suma. La web lo usa para no enviarlo al editar: quedaría fijo |
+| `SavingsLedgerHooks` | Al editar el movimiento de un aporte, el aporte copia también su nota (antes, solo la fecha y el monto) |
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
@@ -1960,7 +1970,7 @@ Aislamiento de datos:
 3. La semana empieza según el espacio (`week_starts_on`) y "hoy" se calcula con su zona horaria. Las consultas agrupan con esa zona y ese inicio de semana.
 4. Estados de trabajos de proyecto y de cuotas se derivan; no se escriben a mano.
 5. Proyectos y metas nacen con solo el nombre; cada detalle es opcional y se puede agregar o quitar después.
-6. Si hay trabajos o rubros, ellos determinan el total; si no, vale el total manual.
+6. El total de un proyecto o de una meta es el que puso la persona; sus trabajos o rubros son partes de él. Sin total manual, vale la suma de ellos.
 7. Pagar una tarjeta se **registra** en la app; la app no se conecta al banco ni ejecuta pagos. `payment_url` es solo un acceso directo opcional.
 8. Fechas de corte y pago de tarjeta: valor por defecto en la cuenta, ajustable por mes en `card_statements`.
 9. Nada se borra físicamente; todo cambio relevante queda en `audit_log`.

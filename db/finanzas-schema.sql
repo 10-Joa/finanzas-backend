@@ -380,7 +380,7 @@ CREATE TABLE savings_goals (
     name                 text          NOT NULL,
     status               text          NOT NULL DEFAULT 'IDEA'
                          CHECK (status IN ('IDEA', 'ACTIVE', 'PAUSED', 'ACHIEVED', 'CANCELLED')),
-    target_amount        numeric(14,2) CHECK (target_amount > 0),   -- si hay rubros se calcula como su suma
+    target_amount        numeric(14,2) CHECK (target_amount > 0),   -- sin monto, se calcula como la suma de los rubros
     currency             char(3)       NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
     target_date          date,
     date_precision       text          CHECK (date_precision IN ('MONTH', 'DAY')),

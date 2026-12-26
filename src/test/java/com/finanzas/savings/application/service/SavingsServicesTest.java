@@ -196,8 +196,13 @@ class SavingsServicesTest {
     }
 
     private static RegisteredTransaction movement(UUID id, String type, String status, String amount, UUID from, UUID to, String toAmount) {
+        return movement(id, type, status, amount, from, to, toAmount, null);
+    }
+
+    private static RegisteredTransaction movement(UUID id, String type, String status, String amount, UUID from, UUID to, String toAmount,
+                                                  String note) {
         return new RegisteredTransaction(id, type, status, TODAY.minusDays(1), new BigDecimal(amount), "PEN", null, null, from, to,
-                toAmount == null ? null : new BigDecimal(toAmount), null, null, null, null, UUID.randomUUID(), Instant.EPOCH, 1);
+                toAmount == null ? null : new BigDecimal(toAmount), null, note, null, null, UUID.randomUUID(), Instant.EPOCH, 1);
     }
 
     @Test
@@ -225,6 +230,16 @@ class SavingsServicesTest {
     }
 
     @Test
+    void la_nota_del_aporte_sigue_a_la_de_su_transferencia() {
+        SavingsGoal trip = goal("1000", null, savings);
+        UUID id = add(trip, real("300", bank, savings, null)).transactionId();
+        hooks.onTransactionUpdated(editor, movement(id, "TRANSFER", "POSTED", "300", bank, savings, null, "Gratificación")).block();
+        assertThat(contributions.list(viewer, trip.id()).blockFirst().note()).isEqualTo("Gratificación");
+        hooks.onTransactionUpdated(editor, movement(id, "TRANSFER", "POSTED", "300", bank, savings, null, trip.name() + " · aporte")).block();
+        assertThat(contributions.list(viewer, trip.id()).blockFirst().note()).isNull();
+    }
+
+    @Test
     void la_cuenta_de_ahorro_es_propia_y_de_la_misma_moneda() {
         for (UUID bad : List.of(usdSavings, ledger.account("PEN", true, false), ledger.account("PEN", false, true), UUID.randomUUID())) {
             assertThat(Expect.thrown(ValidationException.class, () -> goal(null, null, bad)).field()).isEqualTo("linkedAccountId");
@@ -238,14 +253,21 @@ class SavingsServicesTest {
     }
 
     @Test
-    void los_rubros_calculan_el_objetivo() {
-        SavingsGoal trip = goal("3000", null, null);
+    void sin_monto_los_rubros_calculan_el_objetivo() {
+        SavingsGoal trip = goal(null, null, null);
         GoalItem flights = details.createItem(editor, trip.id(), new GoalItemCommand("Pasajes", new BigDecimal("800"), null)).block();
         details.createItem(editor, trip.id(), new GoalItemCommand("Hotel", new BigDecimal("1000"), null)).block();
         assertThat(goals.get(viewer, trip.id()).block().target()).isEqualByComparingTo("1800");
         details.updateItem(editor, trip.id(), flights.id(), new GoalItemCommand("Pasajes", new BigDecimal("900"), 2)).block();
         assertThat(goals.get(viewer, trip.id()).block().target()).isEqualByComparingTo("1900");
         details.items(viewer, trip.id()).flatMap(i -> details.deleteItem(editor, trip.id(), i.id())).blockLast();
+        assertThat(goals.get(viewer, trip.id()).block().target()).isNull();
+    }
+
+    @Test
+    void agregar_rubros_no_cambia_el_monto_de_la_meta() {
+        SavingsGoal trip = goal("3000", null, null);
+        details.createItem(editor, trip.id(), new GoalItemCommand("Pasajes", new BigDecimal("800"), null)).block();
         assertThat(goals.get(viewer, trip.id()).block().target()).isEqualByComparingTo("3000");
     }
 

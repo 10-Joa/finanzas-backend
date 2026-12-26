@@ -1260,7 +1260,7 @@
           }
         },
         {
-          "name": "6. El objetivo ahora es la suma: 1800",
+          "name": "6. Los rubros no cambian el objetivo",
           "event": [
             {
               "listen": "test",
@@ -1268,7 +1268,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Estado 200', () => pm.response.to.have.status(200));",
-                  "pm.test('1800', () => { const b = pm.response.json(); pm.expect(b.targetAmount === 1800).to.be.true; });"
+                  "pm.test('3000', () => { const b = pm.response.json(); pm.expect(b.targetAmount === 3000 && b.targetFromItems === false).to.be.true; });"
                 ]
               }
             }
@@ -1538,7 +1538,7 @@
           }
         },
         {
-          "name": "11. Sin rubros vuelve el objetivo manual",
+          "name": "11. Sin rubros sigue el mismo objetivo",
           "event": [
             {
               "listen": "test",
