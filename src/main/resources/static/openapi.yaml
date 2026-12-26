@@ -6305,7 +6305,7 @@ paths:
 
         - La moneda por defecto es la base del espacio
 
-        - Si luego agregas rubros, el monto objetivo se calcula con ellos
+        - Si no envías `targetAmount`, el monto objetivo es la suma de los rubros que agregues después
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7106,7 +7106,7 @@ paths:
       tags:
       - Savings
       operationId: createGoalItem
-      summary: Agregar rubro (si hay rubros, el monto objetivo se calcula con ellos)
+      summary: Agregar rubro (si la meta no tiene monto, vale la suma de ellos)
       parameters:
       - $ref: '#/components/parameters/RequestId'
       - name: goalId
@@ -7159,7 +7159,8 @@ paths:
 
         **Reglas de negocio:**
 
-        - Si la meta tiene rubros, su monto objetivo **se calcula** como la suma de ellos
+        - Su monto es una parte del objetivo de la meta: no lo cambia. Solo si la meta no tiene monto, el objetivo es la
+          suma de los rubros
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
@@ -7170,7 +7171,7 @@ paths:
 
         1. Crea «Pasajes» 800 y «Hospedaje» 900
 
-        2. Consulta la meta: `targetAmount` = 1,700'
+        2. Consulta una meta sin monto: `targetAmount` = 1,700'
       x-screens:
       - Editar ficha
   /savings/goals/{goalId}/items/{itemId}:
@@ -7243,7 +7244,7 @@ paths:
 
         **Cómo probarlo en Swagger UI:**
 
-        1. Cambia el monto y verifica el monto objetivo de la meta'
+        1. Cambia el monto; en una meta sin monto, verifica su objetivo'
       x-screens:
       - Editar ficha
     delete:
@@ -7304,7 +7305,7 @@ paths:
 
         **Cómo probarlo en Swagger UI:**
 
-        1. Bórralo y verifica que el monto objetivo se recalcula'
+        1. Bórralo; en una meta sin monto, verifica que su objetivo se recalcula'
       x-screens:
       - Editar ficha
   /savings/goals/{goalId}/progress:
@@ -11325,9 +11326,13 @@ components:
           - $ref: '#/components/schemas/GoalStatus'
         targetAmount:
           type: number
-          description: Monto que quieres juntar. Si la meta tiene rubros, es la suma de ellos. Sin monto, la meta
-            es solo una idea y no tiene proyección.
+          description: Monto que quieres juntar. Si no se envía, vale la suma de sus rubros. Sin ninguno, la meta es
+            solo una idea y no tiene proyección.
           example: 120000
+        targetFromItems:
+          type: boolean
+          description: Verdadero si `targetAmount` es la suma de los rubros, porque no se puso un monto.
+          example: false
         currency:
           type: string
           pattern: ^[A-Z]{3}$
@@ -11416,8 +11421,8 @@ components:
           - $ref: '#/components/schemas/GoalStatus'
         targetAmount:
           type: number
-          description: Monto que quieres juntar. Si la meta tiene rubros, es la suma de ellos. Sin monto, la meta
-            es solo una idea y no tiene proyección.
+          description: Monto que quieres juntar. Si no se envía, vale la suma de sus rubros. Sin ninguno, la meta es
+            solo una idea y no tiene proyección.
           example: 120000
         currency:
           type: string

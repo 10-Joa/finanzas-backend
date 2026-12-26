@@ -88,12 +88,12 @@ details = {"name": "02 · Lugares y rubros", "item": [
     req("3. Listar lugares", "GET", G + "/places", "viewer", status(200) + check("Uno", "b.length === 1")),
     req("4. Rubro «Pasajes»: 800", "POST", G + "/items", "owner", status(201) + "\n" + setvar("itemId", "pm.response.json().id"), body={"name": "Pasajes", "amount": 800}),
     req("5. Rubro «Hospedaje»: 1000", "POST", G + "/items", "owner", status(201) + "\n" + setvar("hotelId", "pm.response.json().id"), body={"name": "Hospedaje", "amount": 1000}),
-    goal("6", "El objetivo ahora es la suma: 1800", [("1800", "b.targetAmount === 1800")]),
+    goal("6", "Los rubros no cambian el objetivo", [("3000", "b.targetAmount === 3000 && b.targetFromItems === false")]),
     req("7. Subir pasajes a 1000", "PUT", G + "/items/{{itemId}}", "owner", status(200) + check("1000", "b.amount === 1000"), body={"name": "Pasajes", "amount": 1000}),
     req("8. Listar rubros", "GET", G + "/items", "viewer", status(200) + check("Suman 2000", "b.reduce((s, i) => s + i.amount, 0) === 2000")),
     req("9. Borrar un rubro (204)", "DELETE", G + "/items/{{itemId}}", "owner", status(204)),
     req("10. Borrar el otro (204)", "DELETE", G + "/items/{{hotelId}}", "owner", status(204)),
-    goal("11", "Sin rubros vuelve el objetivo manual", [("3000", "b.targetAmount === 3000")]),
+    goal("11", "Sin rubros sigue el mismo objetivo", [("3000", "b.targetAmount === 3000")]),
     req("12. Borrar el lugar (204)", "DELETE", G + "/places/{{placeId}}", "owner", status(204)),
 ]}
 

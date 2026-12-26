@@ -46,8 +46,9 @@ class R2dbcContributionRepository implements ContributionRepository {
 
     @Override
     public Mono<Void> update(WorkspaceId workspaceId, Contribution c) {
-        return db.sql("UPDATE savings_contributions SET date = :date, amount = :amount "
-                        + "WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL")
+        GenericExecuteSpec spec = db.sql("UPDATE savings_contributions SET date = :date, amount = :amount, note = :note "
+                + "WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL");
+        return (c.note() == null ? spec.bindNull("note", String.class) : spec.bind("note", c.note()))
                 .bind("date", c.date())
                 .bind("amount", c.amount())
                 .bind("id", c.id())

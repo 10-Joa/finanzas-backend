@@ -125,7 +125,7 @@ class ContributionsService implements ContributionsUseCase {
                     AccountInfo other = withdrawal ? to : from;
                     Money amount = new Money(contribution.amount().abs(), goal.currency());
                     String note = contribution.note() != null ? contribution.note()
-                            : goal.name() + (withdrawal ? " · retiro" : " · aporte");
+                            : automaticNote(goal, withdrawal);
                     return SavingsAccounts.check(savings, goal, withdrawal ? "fromAccountId" : "toAccountId")
                             .then(Mono.defer(() -> inCurrencyOf(access, other, amount, c.exchangeRate(), contribution.date())))
                             .flatMap(converted -> {
@@ -136,6 +136,11 @@ class ContributionsService implements ContributionsUseCase {
                                         same ? null : entering.amount(), note, null, null);
                             });
                 }));
+    }
+
+    /** La nota de la transferencia cuando el aporte no lleva ninguna. */
+    static String automaticNote(SavingsGoal goal, boolean withdrawal) {
+        return goal.name() + (withdrawal ? " · retiro" : " · aporte");
     }
 
     private static void requireDirection(SavingsGoal goal, Contribution contribution, ContributionCommand c) {

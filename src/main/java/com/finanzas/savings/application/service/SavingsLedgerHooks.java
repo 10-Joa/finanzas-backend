@@ -9,6 +9,7 @@ import com.finanzas.ledger.api.TransactionOwner;
 import com.finanzas.ledger.api.TransactionUpdateParticipant;
 import com.finanzas.savings.application.port.out.ContributionRepository;
 import com.finanzas.savings.application.port.out.GoalRepository;
+import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
@@ -68,7 +69,13 @@ class SavingsLedgerHooks implements AccountUsageContributor, TransactionDeletion
                     BigDecimal moved = withdrawal || movement.toAmount() == null ? movement.amount() : movement.toAmount();
                     return ledger.findAccount(access, savings)
                             .flatMap(account -> SavingsAccounts.check(account, goal, withdrawal ? "accountId" : "toAccountId"))
-                            .then(Mono.defer(() -> contributions.update(ws, contribution.corrected(movement.date(), moved))));
+                            .then(Mono.defer(() -> contributions.update(ws,
+                                    contribution.corrected(movement.date(), moved, note(movement, goal, withdrawal)))));
                 }));
+    }
+
+    /** La de la transferencia, salvo la que se le puso sola por no escribir ninguna. */
+    private static String note(RegisteredTransaction movement, SavingsGoal goal, boolean withdrawal) {
+        return ContributionsService.automaticNote(goal, withdrawal).equals(movement.note()) ? null : movement.note();
     }
 }
