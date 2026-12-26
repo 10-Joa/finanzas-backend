@@ -6,7 +6,7 @@
 ## 1. Estado actual
 
 - **Hecho:** el **diseño visual** completo, como canvas navegable: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y (41 pantallas). Documento técnico de apoyo (resumen de decisiones): https://claude.ai/artifact/9S1K7rUAGrFwjWQZpXeGUx.
-- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías, los movimientos, la Semana, el Resumen, las cuotas y los fijos hechos (pasos F0 a F5). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
+- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías, los movimientos, la Semana, el Resumen, las cuotas, los fijos y los proyectos hechos (pasos F0 a F6). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
 - **Contrato con el backend:** `openapi.yaml` (ver `02-API.md`). El cliente HTTP y los tipos se generan desde ahí; no se escriben a mano.
 - Los datos de los mockups son **de ejemplo** (soles, "Mi efectivo", Remodelación casa, Viaje a Cusco). Los símbolos de moneda del producto real salen de la configuración del espacio.
 
@@ -250,7 +250,7 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 
 - `budget` y `remaining` no vienen si el proyecto no tiene presupuesto: muestra «Sin presupuesto», no 0. `remaining` tampoco viene en un trabajo sin presupuesto.
 - `remaining` negativo es lo pagado de más.
-- El total manual (`budgetTotal`) deja de usarse en cuanto un trabajo tiene presupuesto: avísalo al agregar el primero.
+- Manda el total manual (`budgetTotal`); los trabajos son partes de él. Enseña cuánto está repartido y avisa si suman más. Sin total manual, el presupuesto es su suma (paso 24, ADR 0031).
 - Lo pagado sin trabajo = `paid` del proyecto − la suma de `paid` de los trabajos.
 - Presupuestos y pagado están en la moneda base; `amount` de cada pago, en la de su cuenta.
 - El pago es un movimiento normal: se edita, se borra y se confirma en `/transactions/{id}`, y los estados se recalculan. Al editarlo con `PUT` envía también `projectId` y `projectItemId`, o se desvincula.

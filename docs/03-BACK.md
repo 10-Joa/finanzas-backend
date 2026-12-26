@@ -1458,7 +1458,7 @@ Comprueba la cuenta y la categoría con `LedgerFacade.checkReferences` al crear 
 |---|---|
 | Pagos | Son egresos de `ledger` con `projectId` y `projectItemId`; el módulo no guarda dinero |
 | Resumen | `ProjectProgressCalculator` (dominio puro) sobre las áreas, los trabajos y lo pagado por trabajo |
-| Presupuesto | Suma de los trabajos; si ninguno tiene presupuesto, el total manual |
+| Presupuesto | El total manual; si no hay, la suma de los trabajos (paso 24, ADR 0031) |
 | Trabajo sin presupuesto | Guardado como 0; con algo pagado es `PAID`, nunca `OVER_BUDGET` |
 | Duración | Semanas empezadas, contando los dos extremos; la fecha que falte en el proyecto sale de sus trabajos |
 | Plan de pagos | Entre 1 y 60 movimientos `PLANNED` en una sola transacción |
@@ -1759,6 +1759,14 @@ Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiar
 |---|---|
 | `RegisterOccurrenceService` | Con la regla reservada, registra el movimiento con la clave del job y la pasa al mes siguiente. En el historial queda como `REGISTER` |
 
+## G35. Paso 24 implementado: el presupuesto del proyecto es el que puso la persona
+
+**Estado:** hecho. Decisiones en `docs/adr/0031`. **Base de datos:** sin cambios. **Contrato:** misma forma; cambia cómo se calculan `budget` y `remaining` del resumen de un proyecto.
+
+| Pieza | Qué hace |
+|---|---|
+| `ProjectProgressCalculator` | El presupuesto es el total manual. Si no hay, la suma de los trabajos |
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
@@ -1992,7 +2000,7 @@ Reglas derivadas (se calculan):
 |---|---|
 | Pagado de un trabajo | suma de egresos `POSTED` con ese `project_item_id` |
 | Estado de un trabajo | 0 → Pendiente · menor al presupuesto → Adelanto · igual → Pagado · mayor → Sobre presupuesto. Sin presupuesto (0), con algo pagado → Pagado |
-| Presupuesto del proyecto | suma de los presupuestos de los trabajos; si ninguno tiene: `budget_total` manual; si no: sin presupuesto |
+| Presupuesto del proyecto | `budget_total` manual; si no hay: suma de los presupuestos de los trabajos; si no: sin presupuesto |
 | Pagado del proyecto | suma de egresos `POSTED` con ese `project_id` (con o sin trabajo), en la moneda base |
 | Falta pagar | presupuesto − pagado (solo si hay presupuesto) |
 | Duración | de `start_date` a `end_date`, o del primer al último trabajo con fechas |
