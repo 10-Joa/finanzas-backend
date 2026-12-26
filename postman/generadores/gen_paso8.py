@@ -82,7 +82,7 @@ create = {"name": "01 · Proyecto, áreas y trabajos", "item": [
         + check("Luces está fuera de las áreas", "b.unassignedItems.length === 1 && b.areas[0].items.length === 0")),
     req("7. «Enchape de piso» en Cocina: 2000", "POST", PRJ + "/items", "owner", status(201) + "\n" + setvar("floorId", "pm.response.json().id"),
         body={"name": "Enchape de piso", "areaId": V("areaId"), "budgetAmount": 2000, "startDate": "2026-11-16", "endDate": "2026-11-20"}),
-    req("8. Ahora manda la suma de los trabajos", "GET", PRJ + "/summary", "owner", status(200) + check("Presupuesto 2000", "b.budget === 2000 && b.remaining === 2000 && b.areas[0].budget === 2000")
+    req("8. Los trabajos no cambian el total", "GET", PRJ + "/summary", "owner", status(200) + check("Presupuesto 15000", "b.budget === 15000 && b.remaining === 15000 && b.areas[0].budget === 2000")
         + check("Enchape PENDING", "b.areas[0].items[0].status === 'PENDING'")),
     req("9. Editar el área", "PUT", PRJ + "/areas/{{areaId}}", "owner", status(200) + check("Nombre nuevo, misma posición", "b.name === 'Cocina y patio' && b.sortOrder === 1"), body={"name": "Cocina y patio"}),
     req("10. Editar el trabajo «Luces»", "PUT", PRJ + "/items/{{lightId}}", "owner", status(200) + check("Con presupuesto 500", "b.budgetAmount === 500"), body={"name": "Luces LED", "budgetAmount": 500}),
@@ -115,7 +115,7 @@ payments = {"name": "02 · Pagos", "item": [
     req("8. Borrar ese movimiento (204)", "DELETE", "transactions/{{extraId}}", "owner", status(204)),
     floor("9", "Vuelve a PAID", "PAID", 2000, 0),
     pay("10", "150 al proyecto, sin trabajo", 150, status(201)),
-    req("11. También cuenta en el proyecto", "GET", PRJ + "/summary", "owner", status(200) + check("2150 pagado de 2500, faltan 350", "b.paid === 2150 && b.budget === 2500 && b.remaining === 350")),
+    req("11. También cuenta en el proyecto", "GET", PRJ + "/summary", "owner", status(200) + check("2150 pagado de 15000, faltan 12850", "b.paid === 2150 && b.budget === 15000 && b.remaining === 12850")),
     balances("12", "El dinero salió del banco una sola vez", {"Banco": 7850}),
     req("13. Se ve en los movimientos, filtrando por proyecto", "GET", "transactions?projectId={{houseId}}", "viewer", status(200) + check("3 movimientos", "b.items.length === 3")),
     req("14. Y en el reporte semanal", "GET", "reports/weekly?month={{payMonth}}", "viewer", status(200) + check("El adelanto está en su semana", "JSON.stringify(b).includes(pm.collectionVariables.get('payId'))")),

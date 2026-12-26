@@ -43,10 +43,14 @@ public final class ProjectProgressCalculator {
                 ItemStatus.of(budget, paid));
     }
 
-    /** Manda la suma de los trabajos; si ninguno tiene presupuesto todavía, sigue valiendo el total manual. */
+    /** Manda el total que puso la persona: los trabajos son partes de él. Sin total, vale la suma de los trabajos. */
     private static BigDecimal budget(Project project, List<ProjectItem> items) {
+        BigDecimal manual = project.budgetTotal();
+        if (manual != null && manual.signum() > 0) {
+            return manual;
+        }
         BigDecimal fromItems = sum(items.stream().map(ProjectItem::budgetAmount));
-        return fromItems.signum() > 0 ? fromItems : project.budgetTotal();
+        return fromItems.signum() > 0 ? fromItems : manual;
     }
 
     /** Semanas empezadas, contando los dos extremos. A falta de una fecha del proyecto se usa la de sus trabajos. */
