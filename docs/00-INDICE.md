@@ -26,7 +26,7 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 | Base de datos | Migraciones de Flyway V1 a V13 (`src/main/resources/db/migration`); se aplican solas al arrancar el API |
 | Contrato del API | Hecho: 83 rutas, 119 operaciones, validado; todas implementadas |
 | Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman; paso 9A (metas de ahorro y aportes) probado con Postman; paso 9B (avance, simulador y foto de las metas) probado con Postman; paso 10 (reportes completos y exportación CSV) probado con Postman; pasos 11 a 13 (presupuestos, importación, historial, sesiones, límites, Flyway y despliegue) probados con Postman. **Backend terminado, salvo elegir cómo se envía el correo real** |
-| Frontend | Pasos F0 (fundación), F1 (acceso), F2 (espacios y ajustes), F3 (cuentas y categorías), F4A (registrar movimientos), F4B (Semana y Resumen), F5 (cuotas y fijos) y F6 (proyectos) hechos en `finanzas-web`. Estado y plan: `finanzas-web/docs/02-PLAN.md` |
+| Frontend | Pasos F0 (fundación), F1 (acceso), F2 (espacios y ajustes), F3 (cuentas y categorías), F4A (registrar movimientos), F4B (Semana y Resumen), F5 (cuotas y fijos), F6 (proyectos) y F7 (metas de ahorro) hechos en `finanzas-web`. Estado y plan: `finanzas-web/docs/02-PLAN.md` |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
 | Siguiente | El frontend, paso F4. **Para retomarlo lee primero `finanzas-web/docs/01-CONTINUAR.md`**; para el backend, `06-CONTINUAR.md` |
 
@@ -104,7 +104,7 @@ docker run -d --name finanzas-postgres -e POSTGRES_DB=finanzas -e POSTGRES_USER=
 3. La semana empieza según el espacio (`week_starts_on`) y "hoy" se calcula con su zona horaria. Las consultas agrupan con esa zona y ese inicio de semana.
 4. Estados de trabajos de proyecto y de cuotas se derivan; no se escriben a mano.
 5. Proyectos y metas nacen con solo el nombre; cada detalle es opcional y se puede agregar o quitar después.
-6. Si hay trabajos o rubros, ellos determinan el total; si no, vale el total manual.
+6. El total de un proyecto o de una meta es el que puso la persona; sus trabajos o rubros son partes de él. Sin total manual, vale la suma de ellos.
 7. Pagar una tarjeta se **registra** en la app; la app no se conecta al banco ni ejecuta pagos. `payment_url` es solo un acceso directo opcional.
 8. Fechas de corte y pago de tarjeta: valor por defecto en la cuenta, ajustable por mes en `card_statements`.
 9. Nada se borra físicamente; todo cambio relevante queda en `audit_log`.

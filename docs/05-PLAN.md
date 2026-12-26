@@ -44,6 +44,7 @@ Plantilla de mensaje:
 | 22 | Corregir el tipo de cambio de un día, y espacios sin categorías iniciales | **Hecho**. Detalle en `03-BACK.md` G33 y `docs/adr/0028` y `0029` |
 | 23 | Registrar un recurrente antes de su día | **Hecho**. Detalle en `03-BACK.md` G34 y `docs/adr/0030` |
 | 24 | El presupuesto del proyecto es el total que puso la persona | **Hecho**. Detalle en `03-BACK.md` G35 y `docs/adr/0031` |
+| 25 | El monto de una meta es el que puso la persona | **Hecho**. Detalle en `03-BACK.md` G36 y `docs/adr/0032` |
 
 Endpoints del contrato: **119** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22 y uno en el 23); **todos implementados**.
 
@@ -585,7 +586,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 | PUT | `/savings/goals/{goalId}/places/{placeId}` | Editar lugar | EDITOR |
 | DELETE | `/savings/goals/{goalId}/places/{placeId}` | Borrar lugar | EDITOR |
 | GET | `/savings/goals/{goalId}/items` | Presupuesto por rubros | VIEWER |
-| POST | `/savings/goals/{goalId}/items` | Agregar rubro (si hay rubros, el monto objetivo se calcula con ellos) | EDITOR |
+| POST | `/savings/goals/{goalId}/items` | Agregar rubro (es una parte del monto objetivo; sin monto, vale la suma de los rubros) | EDITOR |
 | PUT | `/savings/goals/{goalId}/items/{itemId}` | Editar rubro | EDITOR |
 | DELETE | `/savings/goals/{goalId}/items/{itemId}` | Borrar rubro | EDITOR |
 | GET | `/savings/goals/{goalId}/progress` | Avance, promedio real y fecha estimada | VIEWER |
@@ -601,7 +602,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 **Reglas y decisiones:**
 
 - Solo el nombre es obligatorio; estado `IDEA`; moneda por defecto la base del espacio
-- Con rubros, `targetAmount` **se calcula** como su suma; mientras sumen 0 vale el monto manual, que se conserva
+- `targetAmount` es el monto manual; sin él, **se calcula** como la suma de los rubros (ADR 0032)
 - Aporte: solo seguimiento (solo `amount`) o transferencia real de `fromAccountId` a `toAccountId`, que crea una `TRANSFER` y guarda su `transactionId`; monto negativo = retiro (la cuenta de ahorro es la de origen) y no puede pasar de lo ahorrado; acepta `Idempotency-Key`; con cuentas de distinta moneda usa `exchangeRate` o el último guardado
 - Corregir o borrar esa transferencia desde `/transactions` corrige o borra el aporte
 - `saved` = suma de aportes; `progressPct = saved / target × 100` (vacío sin monto)
@@ -808,7 +809,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F6 hechos; siguiente, F7. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F7 hechos; siguiente, F8. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 

@@ -7,7 +7,7 @@
 - Decisión 3 (monedas): el monto del aporte va en la moneda de la meta y la cuenta de ahorro debe usarla. La otra cuenta puede tener otra; entonces hace falta `exchangeRate` (campo nuevo, opcional) o uno guardado.
 - Decisión 4 (retiros): no se retira más de lo ahorrado. Se bloquea la meta y la suma se lee después, así que dos retiros a la vez no lo sobrepasan.
 - Decisión 5 (idempotencia sin columna): `savings_contributions` no guarda la clave. El id del aporte se calcula con el espacio y la clave, y la clave primaria impide el duplicado. No hizo falta cambiar la base de datos.
-- Decisión 6 (monto manual): vale hasta que los rubros sumen algo, y se conserva por si se borran. Mismo criterio que los proyectos (ADR 0014).
+- Decisión 6 (monto manual; **sustituida por el ADR 0032**): vale hasta que los rubros sumen algo, y se conserva por si se borran. Mismo criterio que los proyectos (ADR 0014).
 - Decisión 7 (resumen): el total va en la moneda base con el último tipo de cambio. Una meta que no se puede convertir no hace fallar el resumen: su moneda se indica en `currenciesWithoutRate`.
 - Decisión 8 (estado): lo cambia la persona. Llegar al 100 % no marca la meta como lograda.
 - Consecuencias:
