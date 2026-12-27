@@ -1812,6 +1812,33 @@ Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiar
 - Las invitaciones y las bajas reservan la fila del dueño (`findByIdForUpdate`): nadie entra mientras se decide.
 - Una persona puede no tener ningún espacio: ningún caso de uso puede dar por hecho que exista uno.
 
+## G39. Paso 28 implementado: copia de seguridad
+
+**Estado:** hecho. Decisiones en `docs/adr/0038`. **Base de datos:** sin migración. **Contrato:** `GET /backups`, `POST /backups/restore` y el código `BACKUP_INVALID`.
+
+| Pieza | Qué hace |
+|---|---|
+| `BackupTable`, `Column` | Qué tablas y columnas lleva una copia, en qué orden se cargan y qué valores se aceptan |
+| `BackupService.download()` | Lee todo en una transacción, con los datos de un mismo instante, y escribe un archivo temporal que se borra al enviarse |
+| `BackupService.restore()` | Crea el espacio, guarda las filas y, si sustituye a otro, lo deja por eliminarse. Todo en una transacción |
+| `BackupLoad` | Una carga en curso: agrupa las filas y les da ids nuevos |
+| `R2dbcBackupStore` | El SQL de leer y guardar cualquier tabla de la copia |
+| `WorkspaceRestoration` | La puerta de `identity`: crear el espacio y retirar el anterior |
+
+- Una tabla o columna nueva se añade a `BackupTable`, o a las que no se copian en `BackupTest`.
+- Un cambio que las copias anteriores no cumplan sube `Backup.VERSION` y exige seguir leyendo las viejas.
+- Hay dos copias a la vez como máximo, entre todas las personas: cada una ocupa una conexión a la base.
+
+### Cuotas dentro del pago de la tarjeta (misma rama)
+
+Decisiones en `docs/adr/0039`. **Base de datos:** V17 (`installments.interest_transaction_id`). **Contrato:** `PUT /installment-plans/{planId}/installments/{number}/paid`, el campo `paidSeparately` en cada cuota pagada, el código `INSTALLMENT_PAID_SEPARATELY` y la acción `REOPEN` en el historial.
+
+| Pieza | Qué hace |
+|---|---|
+| `MarkInstallmentService` | Marca una cuota o la vuelve a pendiente, y anota o borra su interés en la tarjeta |
+| `PaymentKeys` | Cómo empiezan las claves de los movimientos del módulo. Con ellas se sabe si una cuota se pagó por separado |
+| `InstallmentsLedgerHooks` | Al borrar un pago, reabre todas sus cuotas y borra sus intereses |
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)

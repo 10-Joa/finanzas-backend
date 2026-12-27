@@ -42,7 +42,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | Transactions | 7 | `ledger` | TransactionController |
 | ExchangeRates | 2 | `ledger` | ExchangeRateController |
 | Recurring | 4 | `recurring` | RecurringRuleController |
-| Installments | 5 | `installments` | InstallmentPlanController |
+| Installments | 6 | `installments` | InstallmentPlanController |
 | Projects | 14 | `projects` | ProjectController |
 | Savings | 24 | `savings` | SavingsController |
 | Budgets | 3 | `budgets` | BudgetController |
@@ -162,7 +162,8 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | POST | `/installment-plans` | Crear plan (genera el cronograma estimado) | EDITOR |
 | GET | `/installment-plans/{planId}` | Detalle con cronograma | VIEWER |
 | DELETE | `/installment-plans/{planId}` | Borrar plan | EDITOR |
-| POST | `/installment-plans/{planId}/installments/{number}/pay` | Pagar una cuota con el monto real | EDITOR |
+| POST | `/installment-plans/{planId}/installments/{number}/pay` | Pagar una cuota por separado, con el monto real. La web ya no lo usa | EDITOR |
+| PUT | `/installment-plans/{planId}/installments/{number}/paid` | Marcar una cuota como pagada o pendiente, sin mover dinero | EDITOR |
 
 ### Projects: **Proyectos: áreas, trabajos y pagos.** Todo es opcional salvo el nombre: un proyecto puede ser solo una idea o tener áreas, trabajos, fechas y pagos. Los pagos son movimientos. Pantallas: Proyectos, Nuevo pago de proyecto, Crear proyecto o meta. *(módulo: projects)*
 
@@ -240,6 +241,13 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | GET | `/imports/{batchId}` | Previsualizar: columnas, duplicados y errores | VIEWER |
 | DELETE | `/imports/{batchId}` | Deshacer el lote | EDITOR |
 | POST | `/imports/{batchId}/confirm` | Confirmar la importación | EDITOR |
+
+### Backups: **Copia de seguridad.** Descargar un espacio entero en un archivo y volver a cargarlo como un espacio nuevo. *(módulo: backups)*
+
+| Método | Ruta | Qué hace | Rol mínimo |
+|---|---|---|---|
+| GET | `/backups` | Descargar la copia del espacio | OWNER |
+| POST | `/backups/restore` | Cargar una copia (sin `X-Workspace-Id`) | sesión |
 
 ### Audit: **Historial de cambios.** Historial del espacio; cada entrada guarda el `requestId` de la petición que hizo el cambio. *(módulo: audit)*
 
