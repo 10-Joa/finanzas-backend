@@ -24,6 +24,8 @@ public class FakeInstallmentLedger implements LedgerFacade {
     public final List<NewTransaction> movements = new ArrayList<>();
     public final List<String> deletedKeys = new ArrayList<>();
     public final List<String> keys = new ArrayList<>();
+    public final List<UUID> deletedIds = new ArrayList<>();
+    public final Map<UUID, RegisteredTransaction> registered = new HashMap<>();
     public BigDecimal exchangeRate;
     /** Tipo de cambio a la moneda base con el que queda cada movimiento. */
     public BigDecimal baseRate;
@@ -40,9 +42,11 @@ public class FakeInstallmentLedger implements LedgerFacade {
         return Mono.fromSupplier(() -> {
             movements.add(t);
             keys.add(key);
-            return new RegisteredTransaction(UUID.randomUUID(), t.type(), "POSTED", t.date(), t.amount(), "PEN", baseRate, null, t.accountId(),
+            RegisteredTransaction saved = new RegisteredTransaction(UUID.randomUUID(), t.type(), t.status() == null ? "POSTED" : t.status(), t.date(), t.amount(), "PEN", baseRate, null, t.accountId(),
                     t.toAccountId(), t.toAmount(), t.categoryId(),
                     t.note(), t.projectId(), t.projectItemId(), access.userId().value(), Instant.EPOCH, 0);
+            registered.put(saved.id(), saved);
+            return saved;
         });
     }
 
@@ -79,6 +83,16 @@ public class FakeInstallmentLedger implements LedgerFacade {
     @Override
     public Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey) {
         return Mono.fromRunnable(() -> deletedKeys.add(idempotencyKey));
+    }
+
+    @Override
+    public Mono<Void> deleteTransaction(WorkspaceAccess access, UUID transactionId) {
+        return Mono.fromRunnable(() -> deletedIds.add(transactionId));
+    }
+
+    @Override
+    public Mono<RegisteredTransaction> findTransaction(WorkspaceAccess access, UUID transactionId) {
+        return Mono.justOrEmpty(registered.get(transactionId));
     }
 
     @Override

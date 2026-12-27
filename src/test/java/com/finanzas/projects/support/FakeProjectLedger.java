@@ -111,4 +111,14 @@ public class FakeProjectLedger implements LedgerFacade, ProjectPaymentsQueryPort
     private static UnsupportedOperationException unused() {
         return new UnsupportedOperationException("El módulo de proyectos no lo usa");
     }
+
+    @Override
+    public Mono<Void> deleteTransaction(WorkspaceAccess access, UUID transactionId) {
+        throw new UnsupportedOperationException("Este módulo no lo usa");
+    }
+
+    @Override
+    public Mono<RegisteredTransaction> findTransaction(WorkspaceAccess access, UUID transactionId) {
+        throw new UnsupportedOperationException("Este módulo no lo usa");
+    }
 }

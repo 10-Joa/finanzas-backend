@@ -3,11 +3,12 @@ package com.finanzas.installments.support;
 import com.finanzas.installments.application.port.out.InstallmentPlanRepository;
 import com.finanzas.installments.domain.Installment;
 import com.finanzas.installments.domain.InstallmentPlan;
-import com.finanzas.installments.domain.InstallmentStatus;
 import com.finanzas.installments.domain.PlanStatus;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import reactor.core.publisher.Flux;
@@ -44,18 +45,19 @@ public class InMemoryInstallmentPlanRepository implements InstallmentPlanReposit
     }
 
     @Override
-    public Mono<Boolean> reopenPaidWith(WorkspaceId workspaceId, UUID transactionId) {
-        for (InstallmentPlan p : plans.values()) {
-            if (p.workspaceId().equals(workspaceId) && p.installments().stream().anyMatch(i -> transactionId.equals(i.paymentTransactionId()))) {
-                plans.put(p.id(), new InstallmentPlan(p.id(), p.workspaceId(), p.cardAccountId(), p.description(),
-                        p.purchaseTransactionId(), p.principal(), p.interestType(), p.annualRate(), p.firstDueDate(),
-                        p.installments().stream().map(i -> transactionId.equals(i.paymentTransactionId())
-                                ? new Installment(i.number(), i.dueDate(), i.estimated(), i.principal(), null, InstallmentStatus.PENDING, null)
-                                : i).toList()));
-                return Mono.just(true);
+    public Flux<Reopened> reopenPaidWith(WorkspaceId workspaceId, UUID transactionId) {
+        List<Reopened> reopened = new ArrayList<>();
+        for (InstallmentPlan p : List.copyOf(plans.values())) {
+            for (Installment i : p.installments()) {
+                if (p.workspaceId().equals(workspaceId) && transactionId.equals(i.paymentTransactionId())) {
+                    reopened.add(new Reopened(p.id(), i.interestTransactionId()));
+                }
             }
+            plans.put(p.id(), new InstallmentPlan(p.id(), p.workspaceId(), p.cardAccountId(), p.description(),
+                    p.purchaseTransactionId(), p.principal(), p.interestType(), p.annualRate(), p.firstDueDate(),
+                    p.installments().stream().map(i -> transactionId.equals(i.paymentTransactionId()) ? i.reopened() : i).toList()));
         }
-        return Mono.just(false);
+        return Flux.fromIterable(reopened);
     }
 
     @Override

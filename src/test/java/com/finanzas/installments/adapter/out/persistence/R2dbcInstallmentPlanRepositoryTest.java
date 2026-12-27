@@ -2,6 +2,7 @@ package com.finanzas.installments.adapter.out.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.installments.application.port.out.InstallmentPlanRepository;
 import com.finanzas.installments.domain.InstallmentPlan;
 import com.finanzas.installments.domain.InterestType;
 import com.finanzas.installments.domain.PlanDraft;
@@ -53,9 +54,13 @@ class R2dbcInstallmentPlanRepositoryTest {
     }
 
     private UUID transfer() {
+        return transfer("installment-payment:");
+    }
+
+    private UUID transfer(String key) {
         UUID id = UUID.randomUUID();
-        run("INSERT INTO transactions (id, workspace_id, date, type, status, amount, account_id, to_account_id, created_by) VALUES ('" + id + "', '"
-                + ws.value() + "', '2027-01-10', 'TRANSFER', 'POSTED', 100, '" + bank + "', '" + card + "', '" + user + "')");
+        run("INSERT INTO transactions (id, workspace_id, date, type, status, amount, account_id, to_account_id, idempotency_key, created_by) VALUES ('" + id + "', '"
+                + ws.value() + "', '2027-01-10', 'TRANSFER', 'POSTED', 100, '" + bank + "', '" + card + "', '" + key + id + "', '" + user + "')");
         return id;
     }
 
@@ -94,11 +99,24 @@ class R2dbcInstallmentPlanRepositoryTest {
         assertThat(paid.status()).isEqualTo(PlanStatus.DONE);
         assertThat(repository.existsActiveWithCard(ws, card).block()).isFalse();
 
-        assertThat(repository.reopenPaidWith(other, payment).block()).isFalse();
-        assertThat(repository.reopenPaidWith(ws, UUID.randomUUID()).block()).isFalse();
-        assertThat(repository.reopenPaidWith(ws, payment).block()).isTrue();
+        assertThat(repository.reopenPaidWith(other, payment).collectList().block()).isEmpty();
+        assertThat(repository.reopenPaidWith(ws, UUID.randomUUID()).collectList().block()).isEmpty();
+        assertThat(repository.reopenPaidWith(ws, payment).collectList().block()).hasSize(1);
         assertThat(find(plan)).isEqualTo(plan);
         assertThat(repository.existsActiveWithCard(ws, card).block()).isTrue();
+    }
+
+    @Test
+    void al_borrar_el_pago_de_la_tarjeta_la_cuota_suelta_tambien_su_interes() {
+        InstallmentPlan plan = save(null, 1);
+        UUID payment = transfer("tarjeta:");
+        UUID interest = transfer("installment-charge:");
+        InstallmentPlan marked = plan.mark(1, Money.of("1010.50", "USD"), payment, interest);
+        repository.savePayment(marked, 1).block();
+        assertThat(find(plan)).isEqualTo(marked);
+        assertThat(repository.reopenPaidWith(ws, payment).collectList().block())
+                .containsExactly(new InstallmentPlanRepository.Reopened(plan.id(), interest));
+        assertThat(find(plan)).isEqualTo(plan);
     }
 
     @Test
