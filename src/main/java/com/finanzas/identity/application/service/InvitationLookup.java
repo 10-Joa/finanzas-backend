@@ -7,11 +7,15 @@ import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.application.port.out.WorkspaceRepository;
 import com.finanzas.identity.domain.Invitation;
 import com.finanzas.identity.domain.User;
+import com.finanzas.identity.domain.Workspace;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /** Encuentra una invitación pendiente a partir de su token y arma su resumen. Lo comparten preview, accept, decline y /me/invitations. */
@@ -52,12 +56,32 @@ class InvitationLookup {
         });
     }
 
+    /**
+     * Todas las que responde ese enlace, con la suya primero: quien elimina su cuenta puede dejar varios espacios a la misma
+     * persona, y se contesta una sola vez.
+     */
+    Flux<Invitation> together(Invitation invitation, User inviter) {
+        return invitation.givesOwnership() && inviter.deletionAt() != null
+                ? Flux.concat(Mono.just(invitation), invitations.findPendingByEmail(invitation.email(), clock.instant())
+                        .filter(other -> other.givesOwnership() && other.invitedBy().equals(inviter.id()) && !other.id().equals(invitation.id())))
+                : Flux.just(invitation);
+    }
+
+    Flux<Invitation> together(Invitation invitation) {
+        return users.findById(invitation.invitedBy()).flatMapMany(inviter -> together(invitation, inviter)).defaultIfEmpty(invitation);
+    }
+
     /** Resumen para mostrar. Vacío si el espacio ya no existe. */
     Mono<InvitationPreviewView> details(Invitation invitation) {
         return workspaces.findById(invitation.workspaceId()).flatMap(workspace ->
-                users.findById(invitation.invitedBy()).map(User::name).defaultIfEmpty(UNKNOWN_INVITER)
-                        .flatMap(inviter -> users.existsByEmail(invitation.email()).map(hasAccount ->
-                                new InvitationPreviewView(workspace.name(), inviter, invitation.role(),
-                                        invitation.email().value(), hasAccount, invitation.expiresAt()))));
+                users.findById(invitation.invitedBy()).map(Optional::of).defaultIfEmpty(Optional.empty())
+                        .flatMap(inviter -> Mono.zip(users.existsByEmail(invitation.email()), otherSpaces(invitation)).map(found ->
+                                new InvitationPreviewView(workspace.name(), inviter.map(User::name).orElse(UNKNOWN_INVITER), invitation.role(),
+                                        invitation.email().value(), found.getT1(), invitation.expiresAt(),
+                                        invitation.givesOwnership() ? inviter.map(User::deletionAt).orElse(null) : null, found.getT2()))));
+    }
+
+    private Mono<List<String>> otherSpaces(Invitation invitation) {
+        return together(invitation).skip(1).concatMap(other -> workspaces.findById(other.workspaceId())).map(Workspace::name).collectList();
     }
 }

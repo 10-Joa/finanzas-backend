@@ -4,11 +4,14 @@ import com.finanzas.identity.application.port.out.WorkspaceRepository;
 import com.finanzas.identity.domain.CardAccountingMode;
 import com.finanzas.identity.domain.ModuleName;
 import com.finanzas.identity.domain.Role;
+import com.finanzas.identity.domain.SpaceDeletion;
 import com.finanzas.identity.domain.WeekStart;
 import com.finanzas.identity.domain.Workspace;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import io.r2dbc.spi.Row;
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Currency;
 import java.util.EnumSet;
@@ -24,7 +27,14 @@ import reactor.core.publisher.Mono;
 class R2dbcWorkspaceRepository implements WorkspaceRepository {
 
     private static final String COLUMNS = "w.id, w.name, w.base_currency, w.timezone, w.week_starts_on, "
-            + "w.card_accounting_mode, w.enabled_modules";
+            + "w.card_accounting_mode, w.enabled_modules, w.deletion_at, "
+            + "(SELECT u.deletion_at FROM memberships o JOIN users u ON u.id = o.user_id WHERE o.workspace_id = w.id AND o.role = 'OWNER') "
+            + "AS owner_deletion_at, "
+            + "(SELECT CASE WHEN d.invitation_id IS NOT NULL THEN (SELECT CASE WHEN i.revoked_at IS NULL THEN 'NEW_OWNER_PENDING' "
+            + "ELSE 'NEW_OWNER_LEFT' END FROM invitations i WHERE i.id = d.invitation_id) WHEN d.new_owner_id IS NULL THEN 'ACCOUNT' "
+            + "WHEN NOT EXISTS (SELECT 1 FROM memberships h JOIN users hu ON hu.id = h.user_id "
+            + "WHERE h.workspace_id = w.id AND h.user_id = d.new_owner_id AND hu.deletion_at IS NULL) THEN 'NEW_OWNER_LEFT' END "
+            + "FROM account_deletion_spaces d WHERE d.workspace_id = w.id) AS account_reason";
 
     private final DatabaseClient db;
 
@@ -99,6 +109,18 @@ class R2dbcWorkspaceRepository implements WorkspaceRepository {
                 ZoneId.of(row.get("timezone", String.class)),
                 WeekStart.valueOf(row.get("week_starts_on", String.class)),
                 CardAccountingMode.valueOf(row.get("card_accounting_mode", String.class)),
-                modules);
+                modules,
+                deletionOf(row));
+    }
+
+    /** Si lo eliminó y además eliminó su cuenta, vale lo que llegue antes. */
+    private static SpaceDeletion deletionOf(Row row) {
+        Instant own = RowMapping.instant(row.get("deletion_at", OffsetDateTime.class));
+        Instant account = RowMapping.instant(row.get("owner_deletion_at", OffsetDateTime.class));
+        String reason = row.get("account_reason", String.class);
+        if (own != null) {
+            return new SpaceDeletion(account != null && account.isBefore(own) ? account : own, SpaceDeletion.Reason.SPACE);
+        }
+        return account == null || reason == null ? null : new SpaceDeletion(account, SpaceDeletion.Reason.valueOf(reason));
     }
 }

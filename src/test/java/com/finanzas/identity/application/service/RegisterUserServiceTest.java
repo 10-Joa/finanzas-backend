@@ -44,7 +44,7 @@ class RegisterUserServiceTest {
             events, new TestClock(), verification);
 
     private RegisterUserCommand command(String email, String password, String timezone, String currency) {
-        return new RegisterUserCommand("Ana Torres", email, password, timezone, currency);
+        return new RegisterUserCommand("Ana Torres", email, password, timezone, currency, true);
     }
 
     @Test
@@ -65,6 +65,17 @@ class RegisterUserServiceTest {
         assertThat(memberships.all().get(0).role()).isEqualTo(Role.OWNER);
         assertThat(memberships.all().get(0).workspaceId()).isEqualTo(ws.id());
         assertThat(refreshTokens.activeCount(users.all().get(0).id())).isEqualTo(1L);
+    }
+
+    @Test
+    void quien_no_quiere_un_espacio_por_defecto_nace_sin_ninguno() {
+        AuthSession session = service.register(new RegisterUserCommand("Ana", "ana@correo.com", "MiClave2026", null, null, false)).block();
+        assertThat(session.accessToken()).isNotNull();
+        assertThat(users.all()).hasSize(1);
+        assertThat(workspaces.all()).isEmpty();
+        assertThat(memberships.all()).isEmpty();
+        assertThat(events.published()).isEmpty();
+        assertThat(emails.sent()).hasSize(1);
     }
 
     @Test
@@ -123,7 +134,7 @@ class RegisterUserServiceTest {
         IdentityProperties d = TestProperties.defaults();
         IdentityProperties off = new IdentityProperties(d.jwtPrivateKeyLocation(), d.jwtPublicKeyLocation(), false, d.jwtIssuer(), d.accessTokenTtl(),
                 d.refreshTokenTtl(), d.refreshGrace(), d.resetTokenTtl(), false, d.verificationTokenTtl(), d.defaultBaseCurrency(), d.defaultTimezone(),
-                d.maxLoginAttempts(), d.lockDuration(), d.maxSessions(), d.dailyEmails(), d.frontendUrl());
+                d.maxLoginAttempts(), d.lockDuration(), d.maxSessions(), d.dailyEmails(), d.deletionGrace(), d.frontendUrl());
         RegisterUserService testing = new RegisterUserService(users, workspaces, memberships, new FakePasswordHasher(), sessions,
                 new PassThroughTransactionRunner(), off, events, new TestClock(), verification);
         assertThat(testing.register(command("ana@correo.com", "MiClave2026", null, null)).block().user().emailVerified()).isTrue();

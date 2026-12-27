@@ -39,4 +39,13 @@ public interface InvitationRepository {
 
     /** Revoca (o registra el rechazo del invitado) SOLO si sigue pendiente. Devuelve true si esta llamada la consumió. */
     Mono<Boolean> markRevoked(UUID id, Instant at);
+
+    /** Anula las que daban el espacio: se eligió otra cosa. */
+    default Mono<Void> revokeForOwner(WorkspaceId workspaceId, Instant at) {
+        return listPending(workspaceId, at).filter(Invitation::givesOwnership)
+                .concatMap(invitation -> markRevoked(invitation.id(), at)).then();
+    }
+
+    /** Anula todas las pendientes de un espacio que se va a borrar o a cambiar de dueño. */
+    Mono<Void> revokeAll(WorkspaceId workspaceId, Instant at);
 }

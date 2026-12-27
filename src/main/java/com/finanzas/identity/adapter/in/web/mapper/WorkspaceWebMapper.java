@@ -21,11 +21,12 @@ public final class WorkspaceWebMapper {
         Workspace w = view.workspace();
         return new WorkspaceResponse(w.id().value(), w.name(), w.baseCurrency().getCurrencyCode(), w.timezone().getId(),
                 w.weekStartsOn().name(), w.cardAccountingMode().name(),
-                w.enabledModules().stream().map(Enum::name).toList(), view.role().name());
+                w.enabledModules().stream().map(Enum::name).toList(), view.role().name(),
+                w.deletion() == null ? null : w.deletion().at(), w.deletion() == null ? null : w.deletion().reason().name());
     }
 
     public static MemberResponse toResponse(Member member) {
-        return new MemberResponse(member.userId().value(), member.name(), member.email().value(), member.role().name());
+        return new MemberResponse(member.userId().value(), member.name(), member.email().value(), member.role().name(), member.leaving());
     }
 
     public static InvitationResponse toResponse(InvitationView view) {
@@ -36,6 +37,7 @@ public final class WorkspaceWebMapper {
 
     public static InvitationPreviewResponse toResponse(InvitationPreviewView view) {
         return new InvitationPreviewResponse(view.workspaceName(), view.invitedBy(), view.role().name(), view.email(),
-                view.hasAccount(), view.expiresAt());
+                view.hasAccount(), view.expiresAt(), view.handoverAt(),
+                view.otherWorkspaces().isEmpty() ? null : view.otherWorkspaces());
     }
 }

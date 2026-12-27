@@ -2,6 +2,7 @@ package com.finanzas.identity.application.service;
 
 import com.finanzas.identity.application.port.in.ValidateSessionQuery;
 import com.finanzas.identity.application.port.out.RefreshTokenRepository;
+import com.finanzas.identity.domain.SessionStatus;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
@@ -20,7 +21,7 @@ class ValidateSessionService implements ValidateSessionQuery {
     }
 
     @Override
-    public Mono<Boolean> isActive(UUID sessionId) {
-        return refreshTokens.isActive(sessionId);
+    public Mono<SessionStatus> status(UUID sessionId) {
+        return refreshTokens.status(sessionId);
     }
 }

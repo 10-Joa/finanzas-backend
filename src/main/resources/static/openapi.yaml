@@ -94,6 +94,8 @@ info:
 
     | `NOT_A_MEMBER` | 403 | No perteneces al espacio indicado. |
 
+    | `ACCOUNT_LEAVING` | 403 | Pediste eliminar tu cuenta: solo puedes recuperarla, elegir quién se queda con tus espacios o descargar. |
+
     | `ROLE_INSUFFICIENT` | 403 | Tu rol no permite esta acción. |
 
     | `INVITATION_EMAIL_MISMATCH` | 403 | El correo de tu cuenta no es el de la invitación. |
@@ -112,6 +114,9 @@ info:
     | `ALREADY_MEMBER` | 409 | Esa persona ya es miembro del espacio. |
 
     | `INVITATION_PENDING` | 409 | Ya hay una invitación pendiente para ese correo. |
+    | `DELETION_SCHEDULED` | 409 | No se puede invitar a un espacio que se va a eliminar o a cambiar de dueño. |
+    | `LAST_WORKSPACE` | 422 | Es tu único espacio: no se puede eliminar ni pasar. |
+    | `INVITATION_NOT_SENT` | 422 | No se pudo enviar la invitación a quedarse con un espacio. |
 
     | `ACCOUNT_IN_USE` | 409 | La cuenta se usa en recurrentes, cuotas o metas activos. |
 
@@ -140,6 +145,10 @@ info:
     | `IMPORT_INVALID_STATE` | 409 | El lote no está en el estado que exige la operación. |
 
     | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña actual no coincide. |
+
+    | `SPACE_DECISION_REQUIRED` | 422 | Falta elegir qué hacer con un espacio que tiene más miembros. |
+
+    | `NEW_OWNER_LEAVING` | 422 | La persona elegida también va a eliminar su cuenta. |
 
     | `CANNOT_CHANGE_OWNER` | 422 | No se puede cambiar el rol del dueño. |
 
@@ -311,6 +320,9 @@ info:
   - code: NOT_A_MEMBER
     status: 403
     when: No perteneces al espacio indicado.
+  - code: ACCOUNT_LEAVING
+    status: 403
+    when: Pediste eliminar tu cuenta, y solo puedes recuperarla, elegir quién se queda con tus espacios o descargar.
   - code: ROLE_INSUFFICIENT
     status: 403
     when: Tu rol no permite esta acción.
@@ -338,6 +350,15 @@ info:
   - code: INVITATION_PENDING
     status: 409
     when: Ya hay una invitación pendiente para ese correo.
+  - code: DELETION_SCHEDULED
+    status: 409
+    when: No se puede invitar a un espacio que se va a eliminar o a cambiar de dueño.
+  - code: LAST_WORKSPACE
+    status: 422
+    when: Es tu único espacio, no se puede eliminar ni pasar.
+  - code: INVITATION_NOT_SENT
+    status: 422
+    when: No se pudo enviar la invitación a quedarse con un espacio.
   - code: ACCOUNT_IN_USE
     status: 409
     when: La cuenta se usa en recurrentes, cuotas o metas activos.
@@ -380,6 +401,12 @@ info:
   - code: CURRENT_PASSWORD_INCORRECT
     status: 422
     when: La contraseña actual no coincide.
+  - code: SPACE_DECISION_REQUIRED
+    status: 422
+    when: Falta elegir qué hacer con un espacio que tiene más miembros.
+  - code: NEW_OWNER_LEAVING
+    status: 422
+    when: La persona elegida también va a eliminar su cuenta.
   - code: CANNOT_CHANGE_OWNER
     status: 422
     when: No se puede cambiar el rol del dueño.
@@ -515,7 +542,7 @@ paths:
       tags:
       - Auth
       operationId: register
-      summary: Crear cuenta (crea también tu espacio propio)
+      summary: Crear cuenta (y, si quieres, tu espacio propio)
       requestBody:
         required: true
         content:
@@ -560,6 +587,9 @@ paths:
         - El correo es único (sin distinguir mayúsculas)
 
         - La contraseña tiene de 8 a 72 caracteres y se guarda con hash (nunca en claro)
+
+        - Con `createWorkspace: false` no se crea ningún espacio: `GET /workspaces` responde una lista vacía hasta que la persona
+        cree uno o acepte una invitación
 
         - Si no envías `baseCurrency` o `timezone`, el espacio usa los valores por defecto del servidor y se ajustan
         después en Ajustes
@@ -1442,6 +1472,353 @@ paths:
       - Ajustes
       x-error-codes:
       - NOT_A_MEMBER
+  /workspaces/{workspaceId}/deletion:
+    post:
+      tags:
+      - Workspaces
+      operationId: requestWorkspaceDeletion
+      summary: Eliminar un espacio (dentro de unos días)
+      description: 'Programa el borrado de un espacio para todos sus miembros. Hasta la fecha de `deletionAt` (14 días) todo sigue igual y el dueño puede arrepentirse con `DELETE /workspaces/{workspaceId}/deletion`.
+
+
+        **Acceso:** requiere sesión (token); rol mínimo en el espacio de la ruta: **OWNER**.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Solo el dueño
+
+        - Siempre conservas otro espacio, tuyo o compartido, que no se vaya a borrar
+
+        - Los miembros ven la fecha en `deletionAt` y el motivo en `deletionReason`
+
+        - Las invitaciones pendientes dejan de servir y no se puede invitar a nadie más
+
+        - Volver a pedirlo no mueve la fecha
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña no coincide |
+
+        | `ROLE_INSUFFICIENT` | 403 | No eres el dueño del espacio |
+
+        | `LAST_WORKSPACE` | 422 | Es tu único espacio, o los demás ya se van a borrar |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 10 intentos en 15 minutos |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Crea un espacio con `POST /workspaces`
+
+        2. Envía `{"password": "MiClave2026"}` con su id
+
+        3. Ejecuta `GET /workspaces`: ese espacio trae `deletionAt`'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordConfirmation'
+      responses:
+        '200':
+          description: El espacio, con la fecha en `deletionAt`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-required-role: OWNER
+      x-screens:
+      - Ajustes
+      x-error-codes:
+      - CURRENT_PASSWORD_INCORRECT
+      - ROLE_INSUFFICIENT
+      - LAST_WORKSPACE
+      - AUTH_TOO_MANY_ATTEMPTS
+    delete:
+      tags:
+      - Workspaces
+      operationId: cancelWorkspaceDeletion
+      summary: Conservar un espacio
+      description: 'Cancela el borrado de un espacio. No se borró nada.
+
+
+        **Acceso:** requiere sesión (token); rol mínimo en el espacio de la ruta: **OWNER**.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Solo el dueño
+
+        - Si no se había pedido, no cambia nada
+
+        - Las invitaciones que había siguen sin servir: hay que invitar otra vez
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `ROLE_INSUFFICIENT` | 403 | No eres el dueño del espacio |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Después de `POST /workspaces/{workspaceId}/deletion`, ejecútalo: `GET /workspaces` ya no trae `deletionAt`'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
+      responses:
+        '200':
+          description: El espacio, sin `deletionAt`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Workspace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+      x-required-role: OWNER
+      x-screens:
+      - Ajustes
+      x-error-codes:
+      - ROLE_INSUFFICIENT
+  /workspaces/{workspaceId}/transfer:
+    post:
+      tags:
+      - Workspaces
+      operationId: transferWorkspace
+      summary: Pasar un espacio a otro miembro
+      description: 'Otro miembro pasa a ser el dueño del espacio en el momento, y tú sales de él. No se borra nada.
+
+
+        **Acceso:** requiere sesión (token); rol mínimo en el espacio de la ruta: **OWNER**.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Solo el dueño, y solo a un miembro (editor o visualizador)
+
+        - Siempre conservas otro espacio, tuyo o compartido, que no se vaya a borrar
+
+        - Si el espacio se iba a borrar, ya no se borra
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña no coincide |
+
+        | `ROLE_INSUFFICIENT` | 403 | No eres el dueño del espacio |
+
+        | `MEMBER_NOT_FOUND` | 404 | La persona elegida no es miembro del espacio |
+
+        | `NEW_OWNER_LEAVING` | 422 | La persona elegida también va a eliminar su cuenta |
+
+        | `LAST_WORKSPACE` | 422 | Es tu único espacio, o los demás ya se van a borrar |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 10 intentos en 15 minutos |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Con un espacio tuyo que tenga otro miembro, envía `{"password": "MiClave2026", "newOwnerId": "…"}`
+
+        2. Ejecuta `GET /workspaces`: ya no aparece'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WorkspaceTransfer'
+      responses:
+        '204':
+          description: Espacio traspasado.
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-required-role: OWNER
+      x-screens:
+      - Ajustes
+      x-error-codes:
+      - CURRENT_PASSWORD_INCORRECT
+      - ROLE_INSUFFICIENT
+      - MEMBER_NOT_FOUND
+      - NEW_OWNER_LEAVING
+      - LAST_WORKSPACE
+      - AUTH_TOO_MANY_ATTEMPTS
+  /workspaces/{workspaceId}/leave:
+    post:
+      tags:
+      - Workspaces
+      operationId: leaveWorkspace
+      summary: Salir de un espacio
+      description: 'Sales de un espacio de otra persona. Lo que registraste se conserva.
+
+
+        **Acceso:** requiere sesión (token); rol mínimo en el espacio de la ruta: **VIEWER**.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Cualquier miembro, menos el dueño
+
+        - Para volver tendrán que invitarte otra vez
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña no coincide |
+
+        | `CANNOT_REMOVE_OWNER` | 422 | Eres el dueño: pásalo o elimínalo |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 10 intentos en 15 minutos |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Con un espacio donde eres editor o visualizador, envía `{"password": "MiClave2026"}`'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        description: Id del espacio (lo obtienes de `GET /workspaces`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordConfirmation'
+      responses:
+        '204':
+          description: Saliste del espacio.
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-required-role: VIEWER
+      x-screens:
+      - Ajustes
+      x-error-codes:
+      - CURRENT_PASSWORD_INCORRECT
+      - CANNOT_REMOVE_OWNER
+      - AUTH_TOO_MANY_ATTEMPTS
   /workspaces/{workspaceId}/settings:
     put:
       tags:
@@ -1734,7 +2111,7 @@ paths:
 
         - Solo el dueño puede quitar a otra persona
 
-        - Cualquier miembro puede salir del espacio enviando su propio `userId`
+        - Cualquier miembro puede salir del espacio enviando su propio `userId` (la web usa `POST /workspaces/{workspaceId}/leave`, que pide la contraseña)
 
         - El dueño no se puede quitar
 
@@ -1837,6 +2214,9 @@ paths:
 
         - Solo el dueño
 
+        - Con el rol `OWNER` pasas el espacio a alguien que no es miembro: será el dueño cuando acepte, y tú saldrás. Pide tu
+        contraseña, y conservas siempre otro espacio. Solo vale la última
+
         - El token es largo y aleatorio, se guarda como hash, es de un solo uso y vence a los 7 días
 
         - El enlace lleva el token en el fragmento (`#token=…`)
@@ -1861,9 +2241,17 @@ paths:
 
         | `INVITATION_PENDING` | 409 | Ya hay una invitación pendiente para ese correo |
 
+        | `DELETION_SCHEDULED` | 409 | El espacio, o la cuenta de su dueño, se va a eliminar |
+
         | `ROLE_INSUFFICIENT` | 403 | No eres el dueño |
 
         | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar tu correo |
+
+        | `CURRENT_PASSWORD_INCORRECT` | 422 | Con `OWNER`: la contraseña no coincide |
+
+        | `LAST_WORKSPACE` | 422 | Con `OWNER`: es tu único espacio, o los demás ya se van a borrar |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Con `OWNER`: más de 10 intentos en 15 minutos |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
@@ -1914,6 +2302,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       x-required-role: OWNER
       x-screens:
       - Invitar miembro
@@ -1921,7 +2311,11 @@ paths:
       - EMAIL_NOT_VERIFIED
       - ALREADY_MEMBER
       - INVITATION_PENDING
+      - DELETION_SCHEDULED
       - ROLE_INSUFFICIENT
+      - CURRENT_PASSWORD_INCORRECT
+      - LAST_WORKSPACE
+      - AUTH_TOO_MANY_ATTEMPTS
   /workspaces/{workspaceId}/invitations/{invitationId}:
     delete:
       tags:
@@ -1982,6 +2376,181 @@ paths:
         **Cómo probarlo en Swagger UI:**
 
         1. Revoca y prueba `POST /invitations/preview` con ese token: debe dar 404'
+      x-screens:
+      - Ajustes
+  /me/deletion:
+    post:
+      tags:
+      - Auth
+      operationId: requestAccountDeletion
+      summary: Eliminar mi cuenta (dentro de unos días)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountDeletionRequest'
+        description: Tu contraseña y qué hacer con cada espacio tuyo que tiene más miembros.
+      responses:
+        '200':
+          description: Tus datos, con la fecha en `deletionAt`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Programa la eliminación de tu cuenta. La primera vez se cierran todas tus sesiones. Hasta la fecha de
+        `deletionAt` (14 días) puedes volver a entrar y arrepentirte con `DELETE /me/deletion`.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Los espacios donde estás solo se borran con todo lo que contienen
+
+        - Por cada espacio tuyo con más miembros eliges: `TRANSFER` lo pasa a uno de ellos (editor o visualizador); `DELETE`
+        lo borra para todos, y los demás lo ven en el `deletionAt` del espacio
+
+        - A la persona elegida le llega un correo, y puede salir del espacio si no lo quiere
+
+        - Si antes de ese día sale o también pide eliminar su cuenta, te llega un correo y `GET /workspaces` lo dice (`deletionReason`:
+        `NEW_OWNER_LEFT`) y puedes elegir a otra.
+        Si faltaban menos de 3 días, la fecha se mueve para que los tengas. Si no eliges, el espacio se borra
+
+        - `INVITE` lo pasa a alguien que no es miembro: le llega un correo y, si acepta antes de ese día, entra como editor y se queda
+        con él. Mientras no acepte, `deletionReason` es `NEW_OWNER_PENDING`; si nadie acepta, el espacio se borra. Vale también para
+        un espacio donde estás solo. Si el correo no sale, no se guarda nada.
+        Con el mismo correo en varios espacios se envía una sola invitación, y se responde por todos a la vez
+
+        - Las demás invitaciones pendientes de tus espacios dejan de servir y no se puede invitar a nadie más
+
+        - Un espacio que ya ibas a borrar se borra con la cuenta: no hace falta decidir sobre él
+
+        - En los espacios de otros, lo que registraste se queda, a nombre de «Usuario eliminado» y un número
+
+        - Tu nombre, tu correo, tu contraseña y tus sesiones se borran, y el correo queda libre para otra cuenta
+
+        - Mientras tanto tu sesión solo sirve para `GET /me`, `POST` y `DELETE /me/deletion`, `GET /workspaces`, sus miembros,
+        `GET /reports/export.csv` y cerrar sesión. Lo demás responde 403 `ACCOUNT_LEAVING`
+
+        - Los demás miembros siguen usando los espacios compartidos con normalidad
+
+        - Volver a pedirlo reemplaza lo elegido, sin mover la fecha ni cerrar sesiones
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña no coincide |
+
+        | `SPACE_DECISION_REQUIRED` | 422 | Falta elegir qué hacer con un espacio que tiene más miembros |
+
+        | `NOT_A_MEMBER` | 403 | No perteneces a uno de los espacios enviados |
+
+        | `ROLE_INSUFFICIENT` | 403 | Uno de los espacios enviados no es tuyo |
+
+        | `MEMBER_NOT_FOUND` | 404 | La persona elegida no es miembro del espacio |
+
+        | `NEW_OWNER_LEAVING` | 422 | La persona elegida también va a eliminar su cuenta |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 10 intentos en 15 minutos |
+
+        | `ALREADY_MEMBER` | 409 | La persona invitada ya es miembro: usa `TRANSFER` |
+
+        | `EMAIL_NOT_VERIFIED` | 403 | Para invitar falta confirmar tu correo |
+
+        | `INVITATION_NOT_SENT` | 422 | No se pudo enviar el correo a la persona invitada |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Autorízate con una cuenta de prueba y envía `{"password": "MiClave2026"}`
+
+        2. Vuelve a entrar con `POST /auth/login` y ejecuta `GET /me`: debe traer `deletionAt`
+
+        3. Ejecuta `DELETE /me/deletion` para recuperarla'
+      x-screens:
+      - Ajustes
+      x-error-codes:
+      - CURRENT_PASSWORD_INCORRECT
+      - SPACE_DECISION_REQUIRED
+      - NOT_A_MEMBER
+      - ROLE_INSUFFICIENT
+      - MEMBER_NOT_FOUND
+      - NEW_OWNER_LEAVING
+      - ALREADY_MEMBER
+      - EMAIL_NOT_VERIFIED
+      - INVITATION_NOT_SENT
+      - AUTH_TOO_MANY_ATTEMPTS
+    delete:
+      tags:
+      - Auth
+      operationId: cancelAccountDeletion
+      summary: Conservar mi cuenta
+      responses:
+        '200':
+          description: Tus datos, sin `deletionAt`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Cancela la eliminación de tu cuenta y olvida lo que elegiste para tus espacios.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Ajustes, aviso en toda la app
+
+
+        **Reglas de negocio:**
+
+        - Si no la habías pedido, no cambia nada
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Después de `POST /me/deletion`, ejecútalo: `GET /me` ya no trae `deletionAt`'
       x-screens:
       - Ajustes
   /me/sessions:
@@ -9577,6 +10146,84 @@ components:
         detail: Ya existe una cuenta con ese nombre
         code: ACCOUNT_NAME_TAKEN
         requestId: 7f3b2c10-1234-4567-8901-abcdef123456
+    PasswordConfirmation:
+      type: object
+      description: Confirma con tu contraseña que eres tú.
+      properties:
+        password:
+          type: string
+          format: password
+          maxLength: 200
+          example: MiClave2026
+      required:
+      - password
+    WorkspaceTransfer:
+      type: object
+      description: A quién pasa el espacio.
+      properties:
+        password:
+          type: string
+          format: password
+          maxLength: 200
+          description: Tu contraseña.
+          example: MiClave2026
+        newOwnerId:
+          type: string
+          format: uuid
+          description: Un miembro del espacio (de `GET /workspaces/{workspaceId}/members`).
+          example: efbc7cfe-7639-508f-9136-4dc8018dfd06
+      required:
+      - password
+      - newOwnerId
+    AccountDeletionRequest:
+      type: object
+      properties:
+        password:
+          type: string
+          maxLength: 200
+          description: Tu contraseña, para confirmar que eres tú.
+          example: MiClave2026
+        spaces:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/SpaceChoice'
+          description: Una decisión por cada espacio tuyo con más miembros. Los que son solo tuyos no hacen falta.
+      required:
+      - password
+      description: Eliminar mi cuenta.
+    SpaceChoice:
+      type: object
+      properties:
+        workspaceId:
+          type: string
+          format: uuid
+          description: Un espacio del que eres dueño.
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        action:
+          type: string
+          enum:
+          - TRANSFER
+          - INVITE
+          - DELETE
+          description: 'TRANSFER: pasa a `newOwnerId`. INVITE: pasa a quien acepte la invitación que se envía a `email`. DELETE:
+            se borra para todos.'
+          example: TRANSFER
+        newOwnerId:
+          type: string
+          format: uuid
+          description: Quién será el dueño. Obligatorio con TRANSFER; debe ser miembro del espacio.
+          example: 3f1c9a52-6d0e-4b7a-8c25-91e7d4b0a6f3
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: A quién invitar. Obligatorio con INVITE; no debe ser miembro del espacio.
+          example: carla@correo.com
+      required:
+      - workspaceId
+      - action
+      description: Qué hacer con un espacio tuyo cuando se elimine tu cuenta.
     User:
       type: object
       properties:
@@ -9602,6 +10249,11 @@ components:
           type: boolean
           description: Si confirmó su correo. En `false` no puede invitar, ver sus invitaciones ni aceptarlas.
           example: true
+        deletionAt:
+          type: string
+          format: date-time
+          description: Cuándo se elimina la cuenta. Solo aparece si lo pidió.
+          example: '2026-12-21T15:30:00Z'
       required:
       - id
       - email
@@ -9668,6 +10320,12 @@ components:
           pattern: ^[A-Z]{3}$
           example: PEN
           description: Moneda base del espacio (ISO 4217). Los totales y reportes se expresan en ella.
+        createWorkspace:
+          type: boolean
+          default: true
+          description: En `false` la cuenta nace sin ningún espacio, y `timezone` y `baseCurrency` no se usan. La persona crea el
+            suyo con `POST /workspaces` o entra a uno con una invitación.
+          example: false
       required:
       - name
       - email
@@ -9822,6 +10480,22 @@ components:
           description: Rol en el espacio.
           allOf:
           - $ref: '#/components/schemas/Role'
+        deletionAt:
+          type: string
+          format: date-time
+          description: Cuándo se borra el espacio para todos. Solo aparece si se va a borrar.
+          example: '2026-12-21T15:30:00Z'
+        deletionReason:
+          type: string
+          enum:
+          - SPACE
+          - ACCOUNT
+          - NEW_OWNER_LEFT
+          - NEW_OWNER_PENDING
+          description: 'Por qué se borra; aparece junto a `deletionAt`. `SPACE`: su dueño lo eliminó. `ACCOUNT`: su dueño eliminó
+            su cuenta y eligió borrarlo. `NEW_OWNER_LEFT`: eliminó su cuenta y la persona a la que iba a pasar ya no es miembro
+            o también elimina la suya. `NEW_OWNER_PENDING`: eliminó su cuenta e invitó a alguien de fuera, que aún no acepta.'
+          example: SPACE
       required:
       - id
       - name
@@ -9928,6 +10602,10 @@ components:
           description: Rol en el espacio.
           allOf:
           - $ref: '#/components/schemas/Role'
+        leaving:
+          type: boolean
+          description: Pidió eliminar su cuenta. No se le puede pasar un espacio.
+          example: false
       required:
       - userId
       - name
@@ -9953,15 +10631,21 @@ components:
           description: Correo electrónico. Único por usuario, sin distinguir mayúsculas.
           example: ana@correo.com
         role:
-          description: Rol en el espacio.
+          description: 'Rol en el espacio. `OWNER`: quien acepte se queda con el espacio y tú sales de él; exige `password`.'
           allOf:
-          - $ref: '#/components/schemas/InviteRole'
+          - $ref: '#/components/schemas/Role'
         sendEmail:
           type: boolean
           default: true
           description: Si es `false` no se envía el correo; solo se crea la invitación y se devuelve el enlace (para
             compartirlo por WhatsApp o copiarlo). Opcional.
           example: true
+        password:
+          type: string
+          format: password
+          maxLength: 200
+          description: Tu contraseña. Solo hace falta con el rol `OWNER`.
+          example: MiClave2026
       required:
       - email
       - role
@@ -9982,7 +10666,7 @@ components:
         role:
           description: Rol en el espacio.
           allOf:
-          - $ref: '#/components/schemas/InviteRole'
+          - $ref: '#/components/schemas/Role'
         expiresAt:
           type: string
           format: date-time
@@ -10027,7 +10711,7 @@ components:
         role:
           description: Rol en el espacio.
           allOf:
-          - $ref: '#/components/schemas/InviteRole'
+          - $ref: '#/components/schemas/Role'
         email:
           type: string
           format: email
@@ -10043,6 +10727,19 @@ components:
           format: date-time
           description: Vencimiento. Pasada esta fecha el token deja de servir.
           example: '2026-12-14T15:30:00Z'
+        handoverAt:
+          type: string
+          format: date-time
+          description: Solo con el rol `OWNER`, si quien invita está eliminando su cuenta. Al aceptar entras como editor, y ese día
+            serás el dueño. Sin él, lo eres al aceptar.
+          example: '2026-12-21T15:30:00Z'
+        otherWorkspaces:
+          type: array
+          description: Los demás espacios que recibirías con este mismo enlace, si quien invita está eliminando su cuenta. Se aceptan
+            o rechazan todos a la vez.
+          items:
+            type: string
+            example: Casa de playa
       required:
       - workspaceName
       - invitedBy
@@ -12260,6 +12957,10 @@ components:
           format: uuid
           description: Quién hizo el cambio. No aparece si no tenía sesión (rechazar una invitación con su enlace).
           example: efbc7cfe-7639-508f-9136-4dc8018dfd06
+        userName:
+          type: string
+          description: Cómo se llama hoy quien hizo el cambio, aunque ya no sea miembro. Falta cuando falta `userId`.
+          example: Ana Torres
         entity:
           type: string
           description: Tipo de lo que cambió (account, transaction, project, goal, …).

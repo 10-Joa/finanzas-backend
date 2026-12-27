@@ -6,6 +6,7 @@ import com.finanzas.identity.domain.Membership;
 import com.finanzas.identity.domain.Role;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.domain.Workspace;
+import com.finanzas.identity.support.InMemoryAccountDeletionRepository;
 import com.finanzas.identity.support.InMemoryInvitationRepository;
 import com.finanzas.identity.support.InMemoryMembershipRepository;
 import com.finanzas.identity.support.InMemoryUserRepository;
@@ -40,17 +41,31 @@ class Scenario {
     final UpdateWorkspaceSettingsService updateSettings = new UpdateWorkspaceSettingsService(access, workspaces, tx, changes);
     final ListWorkspacesService listWorkspaces = new ListWorkspacesService(workspaces);
     final GetWorkspaceService getWorkspace = new GetWorkspaceService(access, workspaces);
-    final ManageMembersService members = new ManageMembersService(access, memberships, tx, changes);
+    final InMemoryAccountDeletionRepository deletions = new InMemoryAccountDeletionRepository();
+    final LostHeirs lostHeirs = new LostHeirs(deletions, TestProperties.defaults(), clock);
+    final DeletionNotices notices = new DeletionNotices(users, workspaces, emails, new EmailQuota(TestProperties.defaults(), clock),
+            TestProperties.defaults());
+    final ManageMembersService members = new ManageMembersService(access, memberships, tx, changes, deletions, lostHeirs, notices);
+    final SpaceHandover handover = new SpaceHandover(memberships, workspaces, changes);
+    final PasswordConfirmation passwords = new PasswordConfirmation(users, new com.finanzas.identity.support.FakePasswordHasher(), clock);
     final InviteMemberService invite = invite(emails);
     final ManageInvitationsService manageInvitations = new ManageInvitationsService(access, invitations, tx, clock, changes);
     final PreviewInvitationService preview = new PreviewInvitationService(lookup);
-    final AcceptInvitationService accept = new AcceptInvitationService(lookup, users, memberships, invitations, workspaces, tx, clock, changes);
-    final DeclineInvitationService decline = new DeclineInvitationService(lookup, invitations, tx, clock, changes);
+    final AcceptInvitationService accept = new AcceptInvitationService(lookup, users, memberships, invitations, workspaces, tx, clock, changes, deletions, handover, notices);
+    final DeclineInvitationService decline = new DeclineInvitationService(lookup, invitations, tx, clock, changes, deletions, lostHeirs, notices);
     final ListMyInvitationsService myInvitations = new ListMyInvitationsService(users, invitations, memberships, lookup, clock);
 
     InviteMemberService invite(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {
-        return new InviteMemberService(access, memberships, invitations, workspaces, users, tokens, emailPort, tx,
-                TestProperties.defaults(), clock, changes, new EmailQuota(TestProperties.defaults(), clock));
+        return new InviteMemberService(access, memberships, invitations, workspaces, users, tokens, mail(emailPort), passwords, handover, tx,
+                TestProperties.defaults(), clock, changes);
+    }
+
+    InvitationMail mail(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {
+        return new InvitationMail(emailPort, new EmailQuota(TestProperties.defaults(), clock), clock);
+    }
+
+    HeirInvitations heirs(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {
+        return new HeirInvitations(memberships, invitations, workspaces, tokens, mail(emailPort), TestProperties.defaults(), changes, clock);
     }
 
     /** Con el correo ya confirmado. */

@@ -38,4 +38,9 @@ public final class RequestLimiter {
                 ? new Window(now, 1) : new Window(w.start(), Math.min(w.uses() + 1, max + 1)));
         return current.uses() <= max ? Optional.empty() : Optional.of(Duration.between(now, current.start().plus(window)));
     }
+
+    /** Olvida lo usado: al acertar, los intentos fallidos ya no cuentan. */
+    public void forget(String key) {
+        windows.remove(key);
+    }
 }

@@ -1,8 +1,10 @@
 package com.finanzas.identity.application.service;
 
 import com.finanzas.identity.application.port.in.ManageMembersUseCase;
+import com.finanzas.identity.application.port.out.AccountDeletionRepository;
 import com.finanzas.identity.application.port.out.MembershipRepository;
 import com.finanzas.identity.domain.Member;
+import com.finanzas.identity.domain.PromisedSpace;
 import com.finanzas.identity.domain.Role;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
@@ -10,6 +12,7 @@ import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
+import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,12 +29,19 @@ class ManageMembersService implements ManageMembersUseCase {
     private final MembershipRepository memberships;
     private final TransactionRunner tx;
     private final ChangeLog changes;
+    private final AccountDeletionRepository deletions;
+    private final LostHeirs lostHeirs;
+    private final DeletionNotices notices;
 
-    ManageMembersService(WorkspaceAccessService access, MembershipRepository memberships, TransactionRunner tx, ChangeLog changes) {
+    ManageMembersService(WorkspaceAccessService access, MembershipRepository memberships, TransactionRunner tx, ChangeLog changes,
+                         AccountDeletionRepository deletions, LostHeirs lostHeirs, DeletionNotices notices) {
         this.access = access;
         this.memberships = memberships;
         this.tx = tx;
         this.changes = changes;
+        this.deletions = deletions;
+        this.lostHeirs = lostHeirs;
+        this.notices = notices;
     }
 
     @Override
@@ -72,9 +82,15 @@ class ManageMembersService implements ManageMembersUseCase {
                                 return Mono.<Void>error(new BusinessRuleException("CANNOT_REMOVE_OWNER",
                                         "No se puede quitar al dueño del espacio"));
                             }
-                            return tx.inTransaction(memberships.remove(workspaceId, target)
+                            // Si lo quita el dueño ya lo sabe, y si se estaba yendo ya se le avisó
+                            Flux<PromisedSpace> promised = actor.equals(target) && !member.leaving()
+                                    ? deletions.promisedTo(target).filter(space -> space.workspaceId().equals(workspaceId))
+                                    : Flux.empty();
+                            return tx.inTransaction(lostHeirs.giveTime(promised).flatMap(spaces -> memberships.remove(workspaceId, target)
                                     .then(Mono.defer(() -> changes.record(workspaceId, actor, "member", target.value(), ChangeLog.DELETE,
-                                            Map.of("name", Map.of("before", member.name()), "role", Map.of("before", member.role().name()))))));
+                                            Map.of("name", Map.of("before", member.name()), "role", Map.of("before", member.role().name())))))
+                                    .thenReturn(spaces)))
+                                    .flatMap(spaces -> notices.heirLeft(target, DeletionNotices.LEFT, spaces));
                         })
                         .doOnSuccess(done -> log.info("Miembro quitado user={} workspace={} miembro={}",
                                 actor.value(), workspaceId.value(), target.value())));

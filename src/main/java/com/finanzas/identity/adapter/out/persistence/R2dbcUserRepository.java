@@ -16,7 +16,7 @@ import reactor.core.publisher.Mono;
 @Repository
 class R2dbcUserRepository implements UserRepository {
 
-    private static final String COLUMNS = "id, email, password_hash, name, locale, disabled_at, email_verified_at";
+    private static final String COLUMNS = "id, email, password_hash, name, locale, disabled_at, email_verified_at, deletion_at";
 
     private final DatabaseClient db;
 
@@ -107,6 +107,7 @@ class R2dbcUserRepository implements UserRepository {
                 row.get("name", String.class),
                 row.get("locale", String.class),
                 RowMapping.instant(row.get("disabled_at", OffsetDateTime.class)),
-                RowMapping.instant(row.get("email_verified_at", OffsetDateTime.class)));
+                RowMapping.instant(row.get("email_verified_at", OffsetDateTime.class)),
+                RowMapping.instant(row.get("deletion_at", OffsetDateTime.class)));
     }
 }

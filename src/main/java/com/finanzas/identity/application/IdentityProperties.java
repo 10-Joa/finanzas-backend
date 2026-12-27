@@ -22,12 +22,13 @@ public record IdentityProperties(
         Duration lockDuration,
         int maxSessions,
         int dailyEmails,
+        Duration deletionGrace,
         String frontendUrl) {
 
     /** Un valor mal escrito detiene el arranque, en vez de crear enlaces que nacen vencidos. */
     public IdentityProperties {
         for (Duration duration : new Duration[] {accessTokenTtl, refreshTokenTtl, refreshGrace, resetTokenTtl,
-                verificationTokenTtl, lockDuration}) {
+                verificationTokenTtl, lockDuration, deletionGrace}) {
             if (duration == null || duration.compareTo(Duration.ofMinutes(1)) < 0) {
                 throw new IllegalArgumentException("app.identity: las duraciones deben ser de un minuto o más, y una es " + duration);
             }

@@ -124,6 +124,14 @@ class R2dbcInvitationRepository implements InvitationRepository {
                 .map(rows -> rows > 0);
     }
 
+    @Override
+    public Mono<Void> revokeAll(WorkspaceId workspaceId, Instant at) {
+        return db.sql("UPDATE invitations SET revoked_at = :at WHERE workspace_id = :workspace AND accepted_at IS NULL AND revoked_at IS NULL")
+                .bind("at", RowMapping.timestamp(at))
+                .bind("workspace", workspaceId.value())
+                .fetch().rowsUpdated().then();
+    }
+
     private static Invitation toInvitation(Row row) {
         return new Invitation(
                 row.get("id", UUID.class),

@@ -8,7 +8,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Invitación a un espacio con un rol (EDITOR o VIEWER). Solo se guarda el hash del token. Está pendiente mientras no se
+ * Invitación a un espacio con un rol. Con OWNER, quien la acepta se queda con el espacio (ADR 0037). Solo se guarda el hash del token. Está pendiente mientras no se
  * haya aceptado, revocado (o rechazado) ni vencido. El rechazo del invitado se registra como revocación.
  */
 public record Invitation(UUID id, WorkspaceId workspaceId, EmailAddress email, Role role, String tokenHash,
@@ -24,15 +24,22 @@ public record Invitation(UUID id, WorkspaceId workspaceId, EmailAddress email, R
         Objects.requireNonNull(tokenHash, "tokenHash");
         Objects.requireNonNull(expiresAt, "expiresAt");
         Objects.requireNonNull(invitedBy, "invitedBy");
-        if (role == null || !role.isAssignable()) {
-            throw new IllegalArgumentException("Una invitación solo puede ser EDITOR o VIEWER");
-        }
+        Objects.requireNonNull(role, "role");
     }
 
     public static Invitation issue(WorkspaceId workspaceId, EmailAddress email, Role role, String tokenHash,
                                    UserId invitedBy, Instant now) {
         return new Invitation(UUID.randomUUID(), workspaceId, email, role, tokenHash, now.plus(VALIDITY), null, null,
                 invitedBy, now);
+    }
+
+    /** Para quedarse con el espacio cuando su dueño elimine su cuenta: vale hasta ese día. */
+    public static Invitation forHeir(UUID id, WorkspaceId workspaceId, EmailAddress email, String tokenHash, UserId owner, Instant now, Instant until) {
+        return new Invitation(id, workspaceId, email, Role.OWNER, tokenHash, until, null, null, owner, now);
+    }
+
+    public boolean givesOwnership() {
+        return role == Role.OWNER;
     }
 
     public boolean isPending(Instant now) {

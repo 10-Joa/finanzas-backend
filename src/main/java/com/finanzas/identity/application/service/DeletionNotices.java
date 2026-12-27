@@ -1,0 +1,141 @@
+package com.finanzas.identity.application.service;
+
+import com.finanzas.identity.application.IdentityProperties;
+import com.finanzas.identity.application.port.out.SendEmailPort;
+import com.finanzas.identity.application.port.out.SendEmailPort.EmailMessage;
+import com.finanzas.identity.application.port.out.UserRepository;
+import com.finanzas.identity.application.port.out.WorkspaceRepository;
+import com.finanzas.identity.domain.EmailAddress;
+import com.finanzas.identity.domain.PromisedSpace;
+import com.finanzas.identity.domain.SpaceDecision;
+import com.finanzas.identity.domain.User;
+import com.finanzas.identity.domain.Workspace;
+import com.finanzas.shared.domain.UserId;
+import com.finanzas.shared.domain.WorkspaceId;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+/**
+ * Correos de quien elimina su cuenta y de quien se queda con sus espacios. Salen después de guardar y en segundo plano: si uno
+ * falla, lo pedido sigue en pie. Sin confirmar, el correo puede ser de otra persona y no se le escribe.
+ */
+@Component
+class DeletionNotices {
+
+    static final String LEFT = "salió del espacio";
+    static final String DECLINED = "rechazó la invitación";
+    static final String ALSO_LEAVING = "también va a eliminar su cuenta";
+
+    private static final String RECOVER = "/recover-account";
+    private static final Logger log = LoggerFactory.getLogger(DeletionNotices.class);
+
+    private final UserRepository users;
+    private final WorkspaceRepository workspaces;
+    private final SendEmailPort email;
+    private final EmailQuota quota;
+    private final IdentityProperties properties;
+
+    DeletionNotices(UserRepository users, WorkspaceRepository workspaces, SendEmailPort email, EmailQuota quota, IdentityProperties properties) {
+        this.users = users;
+        this.workspaces = workspaces;
+        this.email = email;
+        this.quota = quota;
+        this.properties = properties;
+    }
+
+    /** Si alguien más lo pidió desde su sesión, el correo la avisa a tiempo. */
+    Mono<Void> requested(User user, Instant at) {
+        return inBackground(send(user, to -> EmailTemplates.accountDeletion(to, day(at), page(RECOVER))));
+    }
+
+    /** Un correo por persona, con todos los suyos. A quien además se invita a otro ya se lo dice la invitación. */
+    Mono<Void> chosen(User owner, Instant at, List<SpaceDecision> decisions) {
+        Map<UserId, List<WorkspaceId>> byHeir = decisions.stream().filter(decision -> !decision.deletes()).collect(Collectors.groupingBy(
+                SpaceDecision::newOwner, LinkedHashMap::new, Collectors.mapping(SpaceDecision::workspaceId, Collectors.toList())));
+        return inBackground(Flux.fromIterable(byHeir.entrySet())
+                .concatMap(heir -> Mono.zip(users.findById(heir.getKey()), names(heir.getValue()))
+                        .flatMap(found -> send(found.getT1(), to -> EmailTemplates.newOwner(to, owner.name(), found.getT2(), day(at), page("/settings")))))
+                .then());
+    }
+
+    private Mono<List<String>> names(List<WorkspaceId> spaces) {
+        return Flux.fromIterable(spaces).concatMap(workspaces::findById).map(Workspace::name).collectList().filter(names -> !names.isEmpty());
+    }
+
+    /** Contaban con un espacio y ya no será suyo: {@code recovered}, porque su dueño se queda; si no, porque eligió otra cosa. */
+    Mono<Void> released(User owner, boolean recovered, Map<EmailAddress, List<WorkspaceId>> spaces) {
+        return inBackground(Flux.fromIterable(spaces.entrySet())
+                .concatMap(heir -> names(heir.getValue())
+                        .filter(names -> quota.tryUse())
+                        .flatMap(names -> email.send(EmailTemplates.released(heir.getKey().value(), owner.name(), recovered, names, page("/"))))
+                        .then()
+                        .onErrorResume(error -> {
+                            log.error("No se pudo avisar a quien ya no recibirá un espacio user={}", owner.id().value(), error);
+                            return Mono.empty();
+                        }))
+                .then());
+    }
+
+    /** Quien iba a recibirlos ya no puede: cada dueño aún está a tiempo de elegir a otra persona. */
+    Mono<Void> heirLeft(UserId heir, String why, List<PromisedSpace> spaces) {
+        return inBackground(users.findById(heir).flatMap(gone -> lost(gone.name(), why, spaces)));
+    }
+
+    /** No hace falta que tenga cuenta: se le nombra por el correo que escribió el dueño. */
+    Mono<Void> declined(EmailAddress invited, List<PromisedSpace> spaces) {
+        return inBackground(lost(invited.value(), DECLINED, spaces));
+    }
+
+    /** Un correo por dueño: sus espacios comparten la fecha. */
+    private Mono<Void> lost(String name, String why, List<PromisedSpace> spaces) {
+        Map<UserId, List<PromisedSpace>> byOwner = spaces.stream().collect(Collectors.groupingBy(PromisedSpace::owner, LinkedHashMap::new, Collectors.toList()));
+        return Flux.fromIterable(byOwner.values())
+                .concatMap(lost -> users.findById(lost.getFirst().owner()).flatMap(owner -> send(owner, to -> EmailTemplates.heirLeft(to, name, why,
+                        lost.stream().map(PromisedSpace::name).toList(), day(lost.getFirst().at()), lost.getFirst().postponed(), page(RECOVER)))))
+                .then();
+    }
+
+    /** {@code owner}: con la fecha en que se va, si está eliminando su cuenta; si no, el espacio ya no es suyo. */
+    Mono<Void> ownerFound(User owner, String heir, List<String> spaces) {
+        return inBackground(send(owner, to -> EmailTemplates.ownerFound(to, heir, spaces,
+                owner.deletionAt() == null ? null : day(owner.deletionAt()), page("/"))));
+    }
+
+    private Mono<Void> send(User user, Function<String, EmailMessage> message) {
+        return Mono.defer(() -> user.isEmailVerified() && user.isEnabled() && quota.tryUse()
+                        ? email.send(message.apply(user.email().value())).then() : Mono.empty())
+                .onErrorResume(error -> {
+                    log.error("No se pudo avisar por correo de una eliminación user={}", user.id().value(), error);
+                    return Mono.empty();
+                });
+    }
+
+    private static Mono<Void> inBackground(Mono<Void> notices) {
+        return Mono.deferContextual(context -> {
+            notices.onErrorResume(error -> {
+                log.error("No se pudieron preparar los avisos de una eliminación", error);
+                return Mono.empty();
+            }).contextWrite(context).subscribe();
+            return Mono.empty();
+        });
+    }
+
+    private LocalDate day(Instant at) {
+        return at.atZone(ZoneId.of(properties.defaultTimezone())).toLocalDate();
+    }
+
+    private String page(String path) {
+        return properties.frontendUrl() + path;
+    }
+}

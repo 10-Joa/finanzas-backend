@@ -51,9 +51,9 @@ class R2dbcAuditRepository implements AuditRepository {
 
     @Override
     public Flux<AuditEntry> find(WorkspaceId workspaceId, String entity, AuditCursor before, int limit) {
-        DatabaseClient.GenericExecuteSpec spec = db.sql("SELECT id, user_id, entity, entity_id, action, changes::text AS changes, at, request_id "
-                        + "FROM audit_log WHERE workspace_id = :ws" + (entity == null ? "" : " AND entity = :entity")
-                        + (before == null ? "" : " AND id < :before") + " ORDER BY id DESC LIMIT :limit")
+        DatabaseClient.GenericExecuteSpec spec = db.sql("SELECT a.id, a.user_id, u.name AS user_name, a.entity, a.entity_id, a.action, a.changes::text AS changes, a.at, a.request_id "
+                        + "FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.workspace_id = :ws" + (entity == null ? "" : " AND a.entity = :entity")
+                        + (before == null ? "" : " AND a.id < :before") + " ORDER BY a.id DESC LIMIT :limit")
                 .bind("ws", workspaceId.value())
                 .bind("limit", limit);
         if (entity != null) {
@@ -65,10 +65,19 @@ class R2dbcAuditRepository implements AuditRepository {
         return spec.map(this::toEntry).all();
     }
 
+    @Override
+    public Mono<Void> renameMember(UserId userId, String newName) {
+        return db.sql("UPDATE audit_log SET changes = jsonb_set(changes, '{name,before}', to_jsonb(CAST(:name AS text))) "
+                        + "WHERE entity = 'member' AND entity_id = :user AND changes #> '{name,before}' IS NOT NULL")
+                .bind("name", newName)
+                .bind("user", userId.value())
+                .fetch().rowsUpdated().then();
+    }
+
     private AuditEntry toEntry(Readable row) {
         UUID user = row.get("user_id", UUID.class);
         String changes = row.get("changes", String.class);
-        return new AuditEntry(row.get("id", Long.class), user == null ? null : new UserId(user), row.get("entity", String.class),
+        return new AuditEntry(row.get("id", Long.class), user == null ? null : new UserId(user), row.get("user_name", String.class), row.get("entity", String.class),
                 row.get("entity_id", UUID.class), row.get("action", String.class),
                 changes == null ? Map.of() : json.readValue(changes, CHANGES),
                 row.get("at", OffsetDateTime.class).toInstant(), row.get("request_id", UUID.class));

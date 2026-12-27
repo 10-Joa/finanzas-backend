@@ -9,9 +9,12 @@ import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
 
-/** Espacio: conjunto independiente de datos, moneda y miembros. Es inmutable: cambiar ajustes devuelve otro espacio. */
+/**
+ * Espacio: conjunto independiente de datos, moneda y miembros. Es inmutable: cambiar ajustes devuelve otro espacio.
+ * {@code deletion}: null si no se va a borrar.
+ */
 public record Workspace(WorkspaceId id, String name, Currency baseCurrency, ZoneId timezone, WeekStart weekStartsOn,
-                        CardAccountingMode cardAccountingMode, Set<ModuleName> enabledModules) {
+                        CardAccountingMode cardAccountingMode, Set<ModuleName> enabledModules, SpaceDeletion deletion) {
 
     public static final int MAX_NAME_LENGTH = 120;
 
@@ -24,7 +27,7 @@ public record Workspace(WorkspaceId id, String name, Currency baseCurrency, Zone
     /** El espacio propio que recibe cada persona al registrarse. */
     public static Workspace createPersonal(String name, Currency baseCurrency, ZoneId timezone) {
         return new Workspace(new WorkspaceId(UUID.randomUUID()), name, baseCurrency, timezone, WeekStart.MONDAY,
-                CardAccountingMode.ON_PAYMENT, EnumSet.allOf(ModuleName.class));
+                CardAccountingMode.ON_PAYMENT, EnumSet.allOf(ModuleName.class), null);
     }
 
     /** Un espacio nuevo creado por una persona. Lo que no se indica (null) toma el valor por defecto. */
@@ -33,7 +36,7 @@ public record Workspace(WorkspaceId id, String name, Currency baseCurrency, Zone
         return new Workspace(new WorkspaceId(UUID.randomUUID()), cleanName(name), baseCurrency, timezone,
                 weekStartsOn == null ? WeekStart.MONDAY : weekStartsOn,
                 cardAccountingMode == null ? CardAccountingMode.ON_PAYMENT : cardAccountingMode,
-                enabledModules == null ? EnumSet.allOf(ModuleName.class) : enabledModules);
+                enabledModules == null ? EnumSet.allOf(ModuleName.class) : enabledModules, null);
     }
 
     /**
@@ -48,7 +51,12 @@ public record Workspace(WorkspaceId id, String name, Currency baseCurrency, Zone
                 newTimezone == null ? timezone : newTimezone,
                 newWeekStart == null ? weekStartsOn : newWeekStart,
                 newMode == null ? cardAccountingMode : newMode,
-                newModules == null ? enabledModules : newModules);
+                newModules == null ? enabledModules : newModules, deletion);
+    }
+
+    /** Su dueño lo eliminó a propósito, sin eliminar su cuenta. */
+    public boolean isBeingDeleted() {
+        return deletion != null && deletion.reason() == SpaceDeletion.Reason.SPACE;
     }
 
     private static String cleanName(String name) {

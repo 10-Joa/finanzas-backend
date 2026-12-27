@@ -109,8 +109,9 @@ class InvitationServicesTest {
     }
 
     @Test
-    void solo_se_invita_como_editor_o_visualizador_con_un_correo_valido() {
-        assertThat(Expect.thrown(ValidationException.class, () -> invite("nueva@correo.com", "OWNER")).field()).isEqualTo("role");
+    void con_un_rol_y_un_correo_validos_y_como_dueno_con_la_contrasena() {
+        assertThat(Expect.thrown(ValidationException.class, () -> invite("nueva@correo.com", "OWNER")).field()).isEqualTo("password");
+        assertThat(Expect.thrown(ValidationException.class, () -> invite("nueva@correo.com", "JEFE")).field()).isEqualTo("role");
         assertThat(Expect.thrown(ValidationException.class, () -> invite("nueva@correo.com", null)).field()).isEqualTo("role");
         assertThat(Expect.thrown(ValidationException.class, () -> invite("no-es-correo", "VIEWER")).field()).isEqualTo("email");
         assertThat(s.invitations.all()).isEmpty();

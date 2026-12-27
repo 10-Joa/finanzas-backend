@@ -1,5 +1,6 @@
 package com.finanzas.identity.adapter.in.web;
 
+import com.finanzas.identity.adapter.in.web.dto.AccountDeletionRequest;
 import com.finanzas.identity.adapter.in.web.dto.ChangePasswordRequest;
 import com.finanzas.identity.adapter.in.web.dto.EmailSentResponse;
 import com.finanzas.identity.adapter.in.web.dto.ForgotPasswordRequest;
@@ -13,6 +14,7 @@ import com.finanzas.identity.adapter.in.web.dto.UserResponse;
 import com.finanzas.identity.adapter.in.web.dto.VerifyEmailRequest;
 import com.finanzas.identity.adapter.in.web.mapper.AuthWebMapper;
 import com.finanzas.identity.application.port.in.ChangePasswordUseCase;
+import com.finanzas.identity.application.port.in.DeleteAccountUseCase;
 import com.finanzas.identity.application.port.in.ForgotPasswordUseCase;
 import com.finanzas.identity.application.port.in.GetCurrentUserQuery;
 import com.finanzas.identity.application.port.in.LoginUseCase;
@@ -29,6 +31,7 @@ import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -56,11 +59,12 @@ class AuthController {
     private final GetCurrentUserQuery currentUser;
     private final UpdateProfileUseCase updateProfile;
     private final VerifyEmailUseCase verifyEmail;
+    private final DeleteAccountUseCase deletion;
 
     AuthController(RegisterUserUseCase register, LoginUseCase login, RefreshSessionUseCase refresh, LogoutUseCase logout,
                    ForgotPasswordUseCase forgotPassword, ResetPasswordUseCase resetPassword,
                    ChangePasswordUseCase changePassword, GetCurrentUserQuery currentUser,
-                   UpdateProfileUseCase updateProfile, VerifyEmailUseCase verifyEmail) {
+                   UpdateProfileUseCase updateProfile, VerifyEmailUseCase verifyEmail, DeleteAccountUseCase deletion) {
         this.register = register;
         this.login = login;
         this.refresh = refresh;
@@ -71,12 +75,14 @@ class AuthController {
         this.currentUser = currentUser;
         this.updateProfile = updateProfile;
         this.verifyEmail = verifyEmail;
+        this.deletion = deletion;
     }
 
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     Mono<TokenResponse> register(@Valid @RequestBody RegisterRequest body) {
-        return register.register(new RegisterUserCommand(body.name(), body.email(), body.password(), body.timezone(), body.baseCurrency()))
+        return register.register(new RegisterUserCommand(body.name(), body.email(), body.password(), body.timezone(), body.baseCurrency(),
+                !Boolean.FALSE.equals(body.createWorkspace())))
                 .map(AuthWebMapper::toResponse);
     }
 
@@ -133,6 +139,16 @@ class AuthController {
     @PutMapping("/me")
     Mono<UserResponse> updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileRequest body) {
         return updateProfile.update(userId(jwt), body.name()).map(AuthWebMapper::toResponse);
+    }
+
+    @PostMapping("/me/deletion")
+    Mono<UserResponse> requestDeletion(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AccountDeletionRequest body) {
+        return deletion.request(userId(jwt), body.password(), body.choices()).map(AuthWebMapper::toResponse);
+    }
+
+    @DeleteMapping("/me/deletion")
+    Mono<UserResponse> cancelDeletion(@AuthenticationPrincipal Jwt jwt) {
+        return deletion.cancel(userId(jwt)).map(AuthWebMapper::toResponse);
     }
 
     private static UserId userId(Jwt jwt) {

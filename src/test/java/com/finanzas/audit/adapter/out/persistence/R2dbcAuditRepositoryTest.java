@@ -56,11 +56,25 @@ class R2dbcAuditRepositoryTest {
 
         List<AuditEntry> all = repository.find(ws, null, null, 10).collectList().block();
         assertThat(all).extracting(AuditEntry::entityId).containsExactly(second.entityId(), first.entityId());
-        assertThat(all.getLast()).usingRecursiveComparison().ignoringFields("id").isEqualTo(new AuditEntry(0, user, "goal", first.entityId(),
+        assertThat(all.getLast()).usingRecursiveComparison().ignoringFields("id").isEqualTo(new AuditEntry(0, user, "Ana", "goal", first.entityId(),
                 "UPDATE", first.changes(), first.occurredAt(), first.requestId()));
         assertThat(all.getFirst().userId()).isNull();
         assertThat(repository.find(ws, "goal", null, 10).collectList().block()).hasSize(1);
         assertThat(repository.find(ws, null, new AuditCursor(all.getFirst().id()), 10).collectList().block()).containsExactly(all.getLast());
         assertThat(repository.find(ws, null, null, 1).collectList().block()).containsExactly(all.getFirst());
+    }
+
+    @Test
+    void al_eliminar_una_cuenta_solo_cambia_el_nombre_de_esa_persona() {
+        UserId stranger = new UserId(UUID.randomUUID());
+        for (UserId gone : List.of(user, stranger)) {
+            repository.append(new EntityChangedEvent(ws, null, null, "member", gone.value(), "DELETE",
+                    Map.of("name", Map.of("before", "Ana"), "role", Map.of("before", "EDITOR")), Instant.EPOCH)).block();
+        }
+        repository.append(new EntityChangedEvent(ws, null, null, "member", user.value(), "UPDATE", Map.of("role", Map.of("after", "EDITOR")),
+                Instant.EPOCH)).block();
+        repository.renameMember(user, "Usuario eliminado 1").block();
+        assertThat(repository.find(ws, null, null, 10).collectList().block()).extracting(e -> e.changes().get("name"))
+                .containsExactly(null, Map.of("before", "Ana"), Map.of("before", "Usuario eliminado 1"));
     }
 }
