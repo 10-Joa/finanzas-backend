@@ -98,7 +98,9 @@ class PayInstallmentService implements PayInstallmentUseCase {
                                 InstallmentPlan updated = plan.pay(number, actual, payment.id());
                                 return plans.savePayment(updated, number)
                                         .then(Mono.defer(() -> changes.record(access.workspaceId(), access.userId(), "installment_plan",
-                                                plan.id(), "PAY", Map.of("installment", Map.of("after", number),
+                                                plan.id(), "PAY", Map.of("description", Map.of("after", plan.description()),
+                                                        "cardAccountId", Map.of("after", plan.cardAccountId().toString()),
+                                                        "installment", Map.of("after", number),
                                                         "actualAmount", Map.of("after", actual.amount())))))
                                         .thenReturn(updated.installments().get(number - 1));
                             })));

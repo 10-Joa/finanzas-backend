@@ -41,9 +41,9 @@ public class ChangeLog {
         return record(access.workspaceId(), access.userId(), entity, id, CREATE, ChangeSet.between(null, after));
     }
 
-    /** Si no cambió nada, no se anuncia. */
+    /** Con lo que cambió y lo que dice de cuál se trata. Si no cambió nada, no se anuncia. */
     public Mono<Void> updated(WorkspaceAccess access, String entity, UUID id, Record before, Record after) {
-        Map<String, Object> changes = ChangeSet.between(before, after);
+        Map<String, Object> changes = ChangeSet.identified(before, after);
         return changes.isEmpty() ? Mono.empty()
                 : record(access.workspaceId(), access.userId(), entity, id, UPDATE, changes);
     }

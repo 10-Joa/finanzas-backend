@@ -26,6 +26,12 @@ public final class ChangeSet {
     private static final Set<String> TECHNICAL = Set.of("id", "workspaceId", "version", "createdBy", "createdAt", "updatedAt",
             "idempotency");
     private static final List<String> SECRET = List.of("password", "token", "hash", "secret", "key");
+    /** Con esto se reconoce algo, y las cuentas dicen en qué moneda están sus montos. */
+    private static final List<String> NAMES = List.of("name", "description");
+    private static final List<String> ACCOUNTS = List.of("accountId", "cardAccountId");
+    /** Lo que no tiene nombre (un movimiento, un aporte, un límite) se reconoce por esto. */
+    private static final List<String> NAMELESS = List.of("note", "type", "date", "amount", "toAccountId", "categoryId", "goalId",
+            "month", "from", "to");
     private static final Object NOT_SIMPLE = new Object();
 
     private ChangeSet() {
@@ -50,6 +56,30 @@ public final class ChangeSet {
                     change.put("after", b);
                 }
                 changes.put(field, change);
+            }
+        }
+        return changes;
+    }
+
+    /**
+     * Como {@link #between} al editar y, si algo cambió, también lo que dice de cuál se trata aunque siga igual, con
+     * {@code before} y {@code after} iguales. Sin eso, «el monto pasó de 30 a 35» no dice de qué movimiento.
+     */
+    public static Map<String, Object> identified(Record before, Record after) {
+        Map<String, Object> changes = between(before, after);
+        if (changes.isEmpty()) {
+            return changes;
+        }
+        Map<String, Object> now = values(after);
+        List<String> identity = new ArrayList<>(NAMES);
+        identity.addAll(ACCOUNTS);
+        if (NAMES.stream().noneMatch(now::containsKey)) {
+            identity.addAll(NAMELESS);
+        }
+        for (String field : identity) {
+            Object value = now.get(field);
+            if (value != null && !changes.containsKey(field)) {
+                changes.put(field, Map.of("before", value, "after", value));
             }
         }
         return changes;

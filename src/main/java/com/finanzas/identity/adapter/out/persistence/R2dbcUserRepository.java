@@ -73,6 +73,15 @@ class R2dbcUserRepository implements UserRepository {
     }
 
     @Override
+    public Mono<Void> updateName(UserId id, String name) {
+        return db.sql("UPDATE users SET name = :name, version = version + 1 WHERE id = :id")
+                .bind("name", name)
+                .bind("id", id.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    @Override
     public Mono<Void> updatePasswordHash(UserId id, String passwordHash) {
         return db.sql("UPDATE users SET password_hash = :hash, version = version + 1 WHERE id = :id")
                 .bind("hash", passwordHash)

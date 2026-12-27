@@ -39,6 +39,17 @@ public class ChangeLogTest {
                 "UPDATE", Map.of("name", Map.of("before", "a", "after", "b")), clock.instant()));
     }
 
+    public record Priced(String name, int price) {
+    }
+
+    @Test
+    void al_editar_dice_de_cual_se_trata() {
+        new ChangeLog(events, new PassThroughTransactionRunner(), clock)
+                .updated(access, "thing", UUID.randomUUID(), new Priced("Luz", 1), new Priced("Luz", 2)).block();
+        assertThat(((EntityChangedEvent) events.published().getFirst()).changes())
+                .isEqualTo(Map.of("price", Map.of("before", 1, "after", 2), "name", Map.of("before", "Luz", "after", "Luz")));
+    }
+
     @Test
     void si_no_cambio_nada_no_anuncia() {
         new ChangeLog(events, new PassThroughTransactionRunner(), clock)

@@ -45,8 +45,9 @@ Plantilla de mensaje:
 | 23 | Registrar un recurrente antes de su día | **Hecho**. Detalle en `03-BACK.md` G34 y `docs/adr/0030` |
 | 24 | El presupuesto del proyecto es el total que puso la persona | **Hecho**. Detalle en `03-BACK.md` G35 y `docs/adr/0031` |
 | 25 | El monto de una meta es el que puso la persona | **Hecho**. Detalle en `03-BACK.md` G36 y `docs/adr/0032` |
+| 26 | Cambiar mi nombre, y un historial que dice de cuál se trata | **Hecho**. Detalle en `03-BACK.md` G37 y `docs/adr/0033` |
 
-Endpoints del contrato: **119** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22 y uno en el 23); **todos implementados**.
+Endpoints del contrato: **120** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22, uno en el 23 y uno en el 26); **todos implementados**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -809,7 +810,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F8 hechos; siguiente, F9. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F9 hechos; siguiente, F10. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 

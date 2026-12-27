@@ -81,7 +81,9 @@ class RestoreTransactionServiceTest {
         List<EntityChangedEvent> events = s.changeEvents.published().stream().map(EntityChangedEvent.class::cast)
                 .filter(e -> e.entity().equals("transaction")).toList();
         assertThat(events).extracting(EntityChangedEvent::action).containsExactly("CREATE", "UPDATE", "CONFIRM", "DELETE");
-        assertThat(events.get(1).changes()).isEqualTo(Map.of("amount", Map.of("before", new BigDecimal("25.00"), "after", new BigDecimal("30.00"))));
-        assertThat(events.get(2).changes()).isEqualTo(Map.of("status", Map.of("before", "PLANNED", "after", "POSTED")));
+        assertThat(events.get(1).changes()).containsEntry("amount", Map.of("before", new BigDecimal("25.00"), "after", new BigDecimal("30.00")))
+                .containsOnlyKeys("amount", "type", "date", "accountId", "categoryId");
+        assertThat(events.get(2).changes()).containsEntry("status", Map.of("before", "PLANNED", "after", "POSTED"))
+                .containsEntry("amount", Map.of("before", new BigDecimal("30.00"), "after", new BigDecimal("30.00")));
     }
 }

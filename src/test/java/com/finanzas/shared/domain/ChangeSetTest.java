@@ -30,6 +30,31 @@ class ChangeSetTest {
                 .isEqualTo(Map.of("name", Map.of("before", "Caja", "after", "Mi efectivo")));
     }
 
+    private record Movement(String note, BigDecimal amount, LocalDate date, UUID accountId, UUID projectId) {
+    }
+
+    private record Rule(String name, BigDecimal amount, LocalDate date, UUID accountId) {
+    }
+
+    @Test
+    void al_editar_se_sabe_de_cual_se_trata() {
+        UUID bank = UUID.randomUUID();
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        Movement before = new Movement("Pan", BigDecimal.TEN, day, bank, bank);
+        Map<String, Object> account = Map.of("before", bank.toString(), "after", bank.toString());
+        assertThat(ChangeSet.identified(before, new Movement("Pan", BigDecimal.TWO, day, bank, bank))).isEqualTo(Map.of(
+                "amount", Map.of("before", BigDecimal.TEN, "after", BigDecimal.TWO), "note", Map.of("before", "Pan", "after", "Pan"),
+                "date", Map.of("before", "2026-12-07", "after", "2026-12-07"), "accountId", account));
+        assertThat(ChangeSet.identified(before, new Movement(null, BigDecimal.TEN, day, bank, bank)))
+                .containsEntry("note", Map.of("before", "Pan"));
+        assertThat(ChangeSet.identified(before, new Movement("Pan", new BigDecimal("10.00"), day, bank, bank))).isEmpty();
+        // Lo que tiene nombre se reconoce por él
+        assertThat(ChangeSet.identified(new Rule("Luz", BigDecimal.ONE, day, bank), new Rule("Luz", BigDecimal.ONE, day.plusDays(1), bank)))
+                .containsOnlyKeys("date", "name", "accountId");
+        assertThat(ChangeSet.identified(new Rule("Luz", BigDecimal.ONE, day, null), new Rule("Agua", BigDecimal.ONE, day, null)))
+                .containsOnlyKeys("name");
+    }
+
     @Test
     void al_crear_solo_hay_despues_y_al_borrar_solo_antes() {
         Map<String, Object> created = ChangeSet.between(null, sample("Caja", "10"));
