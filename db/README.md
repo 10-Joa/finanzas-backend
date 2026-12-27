@@ -10,4 +10,5 @@ Las tablas las crea y actualiza **Flyway** al arrancar el API, con las migracion
 |---|---|
 | `finanzas-schema.sql` | Las 27 tablas tal como estaban en la V9. Se conserva como referencia; ya no se actualiza |
 | `V9__asset_contents.sql` | Agrega la tabla de las fotos a una base creada **antes del paso 9B** |
+| `limpiar-datos.sql` | **Vacía** todas las tablas y conserva su estructura, para probar con datos limpios. Solo desarrollo |
 | `finanzas-reset.sql` | **Borra** el esquema `public` completo (tablas y datos). Al arrancar, el API lo vuelve a crear. Solo desarrollo |
