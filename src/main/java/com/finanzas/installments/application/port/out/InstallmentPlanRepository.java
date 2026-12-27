@@ -21,11 +21,15 @@ public interface InstallmentPlanRepository {
     /** En orden de creación. */
     Flux<InstallmentPlan> findAll(WorkspaceId workspaceId);
 
-    /** Guarda el pago de esa cuota y el estado del plan. */
+    /** Guarda cómo quedó esa cuota (pagada o pendiente otra vez) y el estado del plan. */
     Mono<Void> savePayment(InstallmentPlan plan, int number);
 
-    /** La cuota pagada con ese movimiento vuelve a pendiente y su plan a activo; responde si había alguna. */
-    Mono<Boolean> reopenPaidWith(WorkspaceId workspaceId, UUID transactionId);
+    /** Las cuotas pagadas con ese movimiento vuelven a pendientes y sus planes a activos. Responde cómo estaban. */
+    Flux<Reopened> reopenPaidWith(WorkspaceId workspaceId, UUID transactionId);
+
+    /** {@code interestTransactionId}: el interés que se cargó a la tarjeta con esa cuota, o null. */
+    record Reopened(UUID planId, UUID interestTransactionId) {
+    }
 
     Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at);
 

@@ -99,9 +99,25 @@ class LedgerFacadeService implements LedgerFacade {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             return transactions.findByIdempotencyKey(access.workspaceId(), idempotencyKey)
-                    .flatMap(found -> transactions.findByIdForUpdate(access.workspaceId(), found.id()))   // vacío si ya se borró
+                    .flatMap(found -> deleteTransaction(access, found.id()));
+        });
+    }
+
+    @Override
+    public Mono<Void> deleteTransaction(WorkspaceAccess access, UUID transactionId) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            return transactions.findByIdForUpdate(access.workspaceId(), transactionId)   // vacío si ya se borró
                     .flatMap(t -> transactions.markDeleted(access.workspaceId(), t.id(), clock.instant())
                             .then(Mono.defer(() -> changes.deleted(access, "transaction", t.id(), t))));
+        });
+    }
+
+    @Override
+    public Mono<RegisteredTransaction> findTransaction(WorkspaceAccess access, UUID transactionId) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            return transactions.findByIdForUpdate(access.workspaceId(), transactionId).map(LedgerFacadeService::toRegistered);
         });
     }
 

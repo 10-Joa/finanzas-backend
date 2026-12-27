@@ -5,11 +5,17 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * Una cuota. {@code principal} es la parte de capital del monto estimado (iguales si no hay interés). {@code actual} y
- * {@code paymentTransactionId} solo existen si está pagada.
+ * Una cuota. {@code principal} es la parte de capital del monto estimado (iguales si no hay interés). {@code actual} solo
+ * existe si está pagada. {@code paymentTransactionId} es el pago: el suyo propio ({@code paidSeparately}) o el de la tarjeta
+ * entera, que puede cubrir varias; falta si solo se marcó. {@code interestTransactionId}: el interés cargado a la tarjeta.
  */
 public record Installment(int number, LocalDate dueDate, Money estimated, Money principal, Money actual,
-                          InstallmentStatus status, UUID paymentTransactionId) {
+                          InstallmentStatus status, UUID paymentTransactionId, UUID interestTransactionId,
+                          boolean paidSeparately) {
+
+    static Installment pending(int number, LocalDate dueDate, Money estimated, Money principal) {
+        return new Installment(number, dueDate, estimated, principal, null, InstallmentStatus.PENDING, null, null, false);
+    }
 
     public boolean isPaid() {
         return status == InstallmentStatus.PAID;
@@ -25,6 +31,14 @@ public record Installment(int number, LocalDate dueDate, Money estimated, Money 
     }
 
     Installment paid(Money actualAmount, UUID transactionId) {
-        return new Installment(number, dueDate, estimated, principal, actualAmount, InstallmentStatus.PAID, transactionId);
+        return new Installment(number, dueDate, estimated, principal, actualAmount, InstallmentStatus.PAID, transactionId, null, true);
+    }
+
+    Installment marked(Money actualAmount, UUID cardPaymentId, UUID interestId) {
+        return new Installment(number, dueDate, estimated, principal, actualAmount, InstallmentStatus.PAID, cardPaymentId, interestId, false);
+    }
+
+    public Installment reopened() {
+        return pending(number, dueDate, estimated, principal);
     }
 }

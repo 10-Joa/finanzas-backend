@@ -5,6 +5,7 @@ import com.finanzas.installments.domain.Installment;
 import com.finanzas.installments.domain.InstallmentPlan;
 import com.finanzas.installments.domain.InstallmentStatus;
 import com.finanzas.installments.domain.InterestType;
+import com.finanzas.installments.domain.PaymentKeys;
 import com.finanzas.installments.domain.ScheduleGenerator;
 import com.finanzas.shared.domain.Money;
 import com.finanzas.shared.domain.WorkspaceId;
@@ -38,7 +39,10 @@ class R2dbcInstallmentPlanRepository implements InstallmentPlanRepository {
             + "WHERE p.workspace_id = :ws AND p.deleted_at IS NULL ";
 
     private static final String SELECT_INSTALLMENTS = "SELECT i.plan_id, i.number, i.due_date, i.estimated_amount, "
-            + "i.actual_amount, i.status, i.payment_transaction_id FROM installments i WHERE i.workspace_id = :ws ";
+            + "i.actual_amount, i.status, i.payment_transaction_id, i.interest_transaction_id, "
+            + "COALESCE(t.idempotency_key LIKE '" + PaymentKeys.PAYMENT + "%', false) AS paid_separately FROM installments i "
+            + "LEFT JOIN transactions t ON t.id = i.payment_transaction_id AND t.workspace_id = i.workspace_id "
+            + "WHERE i.workspace_id = :ws ";
 
     private final DatabaseClient db;
 
@@ -123,28 +127,33 @@ class R2dbcInstallmentPlanRepository implements InstallmentPlanRepository {
     @Override
     public Mono<Void> savePayment(InstallmentPlan plan, int number) {
         Installment paid = plan.installments().get(number - 1);
-        return db.sql("UPDATE installments SET status = :status, actual_amount = :actual, payment_transaction_id = :payment, "
-                        + "updated_at = now() WHERE plan_id = :plan AND number = :number AND workspace_id = :ws")
+        GenericExecuteSpec update = db.sql("UPDATE installments SET status = :status, actual_amount = :actual, "
+                        + "payment_transaction_id = :payment, interest_transaction_id = :interest, updated_at = now() WHERE plan_id = :plan AND number = :number AND workspace_id = :ws")
                 .bind("status", paid.status().name())
-                .bind("actual", paid.actual().amount())
-                .bind("payment", paid.paymentTransactionId())
                 .bind("plan", plan.id())
                 .bind("number", number)
-                .bind("ws", plan.workspaceId().value())
-                .fetch().rowsUpdated()
+                .bind("ws", plan.workspaceId().value());
+        update = bind(update, "actual", paid.actual() == null ? null : paid.actual().amount(), BigDecimal.class);
+        update = bind(update, "payment", paid.paymentTransactionId(), UUID.class);
+        update = bind(update, "interest", paid.interestTransactionId(), UUID.class);
+        return update.fetch().rowsUpdated()
                 .then(Mono.defer(() -> updateStatus(plan.workspaceId(), plan.id(), plan.status().name())));
     }
 
     @Override
-    public Mono<Boolean> reopenPaidWith(WorkspaceId workspaceId, UUID transactionId) {
-        return db.sql("UPDATE installments SET status = 'PENDING', actual_amount = NULL, payment_transaction_id = NULL, "
-                        + "updated_at = now() WHERE payment_transaction_id = :payment AND workspace_id = :ws RETURNING plan_id")
+    public Flux<Reopened> reopenPaidWith(WorkspaceId workspaceId, UUID transactionId) {
+        // La subconsulta da el interés de antes: RETURNING devuelve ya el valor nuevo
+        return db.sql("UPDATE installments i SET status = 'PENDING', actual_amount = NULL, payment_transaction_id = NULL, "
+                        + "interest_transaction_id = NULL, updated_at = now() FROM (SELECT id, interest_transaction_id FROM installments "
+                        + "WHERE payment_transaction_id = :payment AND workspace_id = :ws FOR UPDATE) old "
+                        + "WHERE i.id = old.id RETURNING i.plan_id, old.interest_transaction_id")
                 .bind("payment", transactionId)
                 .bind("ws", workspaceId.value())
-                .map(row -> row.get("plan_id", UUID.class))
-                .one()
-                .flatMap(planId -> updateStatus(workspaceId, planId, "ACTIVE").thenReturn(true))
-                .defaultIfEmpty(false);
+                .map(row -> new Reopened(row.get("plan_id", UUID.class), row.get("interest_transaction_id", UUID.class)))
+                .all().collectList()   // termina de leer antes de usar la conexión otra vez
+                .flatMapMany(reopened -> Flux.fromStream(reopened.stream().map(Reopened::planId).distinct())
+                        .concatMap(planId -> updateStatus(workspaceId, planId, "ACTIVE"))
+                        .thenMany(Flux.fromIterable(reopened)));
     }
 
     private Mono<Void> updateStatus(WorkspaceId workspaceId, UUID planId, String status) {
@@ -213,14 +222,15 @@ class R2dbcInstallmentPlanRepository implements InstallmentPlanRepository {
             List<ScheduleGenerator.Share> shares = ScheduleGenerator.generate(principal, count, annualRate);
             List<Installment> installments = rows.stream().map(r -> new Installment(r.number(), r.dueDate(),
                     new Money(r.estimated(), principal.currency()), shares.get(r.number() - 1).principal(),
-                    r.actual() == null ? null : new Money(r.actual(), principal.currency()), r.status(), r.paymentId())).toList();
+                    r.actual() == null ? null : new Money(r.actual(), principal.currency()), r.status(), r.paymentId(),
+                    r.interestId(), r.separately())).toList();
             return new InstallmentPlan(id, workspaceId, cardAccountId, description, purchaseId, principal, interestType,
                     annualRate, firstDueDate, installments);
         }
     }
 
     private record InstallmentRow(UUID planId, int number, LocalDate dueDate, BigDecimal estimated, BigDecimal actual,
-                                  InstallmentStatus status, UUID paymentId) {
+                                  InstallmentStatus status, UUID paymentId, UUID interestId, boolean separately) {
 
         static InstallmentRow of(Readable row) {
             return new InstallmentRow(row.get("plan_id", UUID.class),
@@ -229,7 +239,9 @@ class R2dbcInstallmentPlanRepository implements InstallmentPlanRepository {
                     row.get("estimated_amount", BigDecimal.class),
                     row.get("actual_amount", BigDecimal.class),
                     InstallmentStatus.valueOf(row.get("status", String.class)),
-                    row.get("payment_transaction_id", UUID.class));
+                    row.get("payment_transaction_id", UUID.class),
+                    row.get("interest_transaction_id", UUID.class),
+                    Boolean.TRUE.equals(row.get("paid_separately", Boolean.class)));
         }
     }
 }

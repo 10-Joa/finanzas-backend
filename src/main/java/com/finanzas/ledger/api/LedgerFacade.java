@@ -47,6 +47,15 @@ public interface LedgerFacade {
     /** Borra (lógicamente) el movimiento registrado con esa clave de idempotencia; si no existe o ya se borró, nada. */
     Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey);
 
+    /** Borra (lógicamente) un movimiento que creó el módulo que llama; si ya se borró, nada. No avisa a los demás módulos. */
+    Mono<Void> deleteTransaction(WorkspaceAccess access, UUID transactionId);
+
+    /**
+     * Un movimiento del espacio, o vacío si no existe o se borró. Dentro de una transacción nadie puede borrarlo ni cambiarlo
+     * hasta que termine.
+     */
+    Mono<RegisteredTransaction> findTransaction(WorkspaceAccess access, UUID transactionId);
+
     /** El movimiento registrado con esa clave, borrado o no; vacío si no hay ninguno o la clave viene vacía. */
     Mono<RegisteredTransaction> findByIdempotencyKey(WorkspaceAccess access, String idempotencyKey);
 

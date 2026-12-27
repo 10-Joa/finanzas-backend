@@ -2,6 +2,7 @@ package com.finanzas.installments.application.service;
 
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.installments.application.port.out.InstallmentPlanRepository;
+import com.finanzas.installments.domain.PaymentKeys;
 import com.finanzas.ledger.api.AccountUsageContributor;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.TransactionDeletionParticipant;
@@ -10,12 +11,13 @@ import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
  * Lo que ledger pregunta o avisa a este módulo: una tarjeta con planes activos no se puede borrar, y si se borra el
- * movimiento con que se pagó una cuota, la cuota vuelve a pendiente y su egreso de intereses se borra también. La compra de
- * un plan activo no se puede borrar: quedarían cuotas de algo que ya no figura como comprado.
+ * movimiento con que se pagaron una o varias cuotas, vuelven a pendientes y sus intereses se borran también. La compra de un
+ * plan activo no se puede borrar: quedarían cuotas de algo que ya no figura como comprado.
  */
 @Component
 class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDeletionParticipant,
@@ -36,7 +38,7 @@ class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDel
 
     @Override
     public Mono<Boolean> owns(WorkspaceId workspaceId, UUID transactionId, String idempotencyKey) {
-        return Mono.just(idempotencyKey != null && idempotencyKey.startsWith(PayInstallmentService.KEY_PREFIX));
+        return Mono.just(idempotencyKey != null && idempotencyKey.startsWith(PaymentKeys.PREFIX));
     }
 
     @Override
@@ -48,9 +50,11 @@ class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDel
     }
 
     private Mono<Void> reopen(WorkspaceAccess access, UUID transactionId) {
-        return plans.reopenPaidWith(access.workspaceId(), transactionId)
-                .flatMap(reopened -> reopened
-                        ? ledger.deleteByIdempotencyKey(access, PayInstallmentService.interestKey(transactionId))
-                        : Mono.empty());
+        return plans.reopenPaidWith(access.workspaceId(), transactionId).collectList()
+                .filter(reopened -> !reopened.isEmpty())
+                .flatMap(reopened -> ledger.deleteByIdempotencyKey(access, PayInstallmentService.interestKey(transactionId))
+                        .thenMany(Flux.fromIterable(reopened).filter(one -> one.interestTransactionId() != null))
+                        .concatMap(one -> ledger.deleteTransaction(access, one.interestTransactionId()))
+                        .then());
     }
 }
