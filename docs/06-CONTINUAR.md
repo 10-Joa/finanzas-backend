@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 25 (el monto de una meta) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 26 (cambiar mi nombre e historial) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -34,6 +34,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 23 | Registrar un recurrente antes de su día | Hecho (G34, ADR 0030) |
 | 24 | El presupuesto del proyecto es el total que puso la persona | Hecho (G35, ADR 0031) |
 | 25 | El monto de una meta es el que puso la persona | Hecho (G36, ADR 0032) |
+| 26 | Cambiar mi nombre, y un historial que dice de cuál se trata | Hecho (G37, ADR 0033) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
@@ -44,7 +45,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | F6 | Frontend: proyectos | Hecho |
 | F7 | Frontend: metas de ahorro | Hecho |
 | F8 | Frontend: reportes | Hecho |
-| F9 en adelante | Frontend (`finanzas-web/docs/01-CONTINUAR.md`) | **Siguiente** |
+| F9 | Frontend: presupuestos, importación e historial | Hecho |
+| F10 | Frontend (`finanzas-web/docs/01-CONTINUAR.md`) | **Siguiente** |
 
 **Qué hacer primero al retomar:** (1) `git pull` y confirmar con `./gradlew test` que todo está en verde; (2) ejecutar la colección Postman del último paso completa y en orden; (3) si la persona encontró un fallo al probarlo, corregirlo primero; (4) leer en `05-PLAN.md` la sección del siguiente paso y la sección `G` del paso anterior; (5) seguir la sección 7 de este documento.
 

@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **83 rutas, 119 operaciones, 96 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **83 rutas, 120 operaciones, 97 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -25,7 +25,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (119 operaciones)
+## 3. Endpoints (120 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -65,6 +65,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | POST | `/auth/resend-verification` | Enviarme otra vez el correo de confirmación | sesión |
 | POST | `/auth/change-password` | Cambiar contraseña (pide la actual) | sesión |
 | GET | `/me` | Usuario actual | sesión |
+| PUT | `/me` | Cambiar mi nombre | sesión |
 | GET | `/me/sessions` | Mis sesiones abiertas (hasta 5) | sesión |
 | DELETE | `/me/sessions` | Cerrar las demás sesiones | sesión |
 | DELETE | `/me/sessions/{sessionId}` | Cerrar una sesión | sesión |

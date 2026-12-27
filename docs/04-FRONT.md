@@ -6,7 +6,7 @@
 ## 1. Estado actual
 
 - **Hecho:** el **diseño visual** completo, como canvas navegable: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y (41 pantallas). Documento técnico de apoyo (resumen de decisiones): https://claude.ai/artifact/9S1K7rUAGrFwjWQZpXeGUx.
-- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías, los movimientos, la Semana, el Resumen, las cuotas, los fijos, los proyectos, las metas y los reportes hechos (pasos F0 a F8). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
+- **El código está en `finanzas-web`** (https://github.com/10-Joa/finanzas-web), con la base, el acceso, los espacios, las cuentas, las categorías, los movimientos, la Semana, el Resumen, las cuotas, los fijos, los proyectos, las metas, los reportes, los presupuestos, la importación y el historial hechos (pasos F0 a F9). Sus convenciones, su plan y sus decisiones están en su carpeta `docs/`; este documento sigue siendo la referencia de pantallas, reglas y uso del API.
 - **Contrato con el backend:** `openapi.yaml` (ver `02-API.md`). El cliente HTTP y los tipos se generan desde ahí; no se escriben a mano.
 - Los datos de los mockups son **de ejemplo** (soles, "Mi efectivo", Remodelación casa, Viaje a Cusco). Los símbolos de moneda del producto real salen de la configuración del espacio.
 
@@ -296,7 +296,8 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 
 ### Notas de los pasos 11 a 13 (presupuestos, importación, historial y sesiones)
 
-- **Presupuestos:** `GET /budgets?month=` trae los límites; lo gastado sale de `GET /reports/by-category` del mismo mes. Un límite de 0 es válido.
+- **Presupuestos:** `GET /budgets?month=` trae los límites; lo gastado sale de `GET /reports/by-category` del mismo mes. Con `ON_PAYMENT` hay que sumarle `GET /reports/card-purchases-by-category`: si no, lo comprado con tarjeta no cuenta en su categoría. Un límite de 0 es válido.
+- **Historial:** al editar, `changes` trae también campos con `before` y `after` iguales: dicen de cuál se trata y no son un cambio. El nombre de quien lo hizo sale de los miembros; se cambia con `PUT /me`.
 - **Importar:** sube el archivo con `FormData` en `file`, muestra `GET /imports/{id}` y confirma aparte. Pinta el motivo de cada fila con error. Tras confirmar, ofrece «Deshacer» (`DELETE /imports/{id}`).
 - Confirmar puede importar menos filas que las previstas: vuelve a mostrar los contadores de la respuesta.
 - **Borrar un movimiento:** ofrece «Deshacer» unos segundos con `POST /transactions/{id}/restore`. Con 409 `TRANSACTION_NOT_RESTORABLE` muestra el `detail`.
