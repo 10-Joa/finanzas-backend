@@ -11,6 +11,14 @@ public record User(UserId id, EmailAddress email, String passwordHash, String na
                    Instant emailVerifiedAt) {
 
     public static User register(EmailAddress email, String passwordHash, String name) {
+        return new User(new UserId(UUID.randomUUID()), email, passwordHash, cleanName(name), "es-PE", null, null);
+    }
+
+    public User renamed(String newName) {
+        return new User(id, email, passwordHash, cleanName(newName), locale, disabledAt, emailVerifiedAt);
+    }
+
+    private static String cleanName(String name) {
         if (name == null || name.isBlank()) {
             throw new ValidationException("name", "El nombre es obligatorio");
         }
@@ -18,7 +26,7 @@ public record User(UserId id, EmailAddress email, String passwordHash, String na
         if (clean.length() > 120) {
             throw new ValidationException("name", "El nombre admite hasta 120 caracteres");
         }
-        return new User(new UserId(UUID.randomUUID()), email, passwordHash, clean, "es-PE", null, null);
+        return clean;
     }
 
     public User withEmailVerified(Instant at) {

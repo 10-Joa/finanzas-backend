@@ -1199,6 +1199,59 @@ paths:
       x-screens:
       - Ajustes
       - encabezado de la app
+    put:
+      tags:
+      - Auth
+      operationId: updateMe
+      summary: Cambiar mi nombre
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileRequest'
+        description: Tu nombre.
+      responses:
+        '200':
+          description: Tus datos, ya cambiados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Cambia el nombre con el que te ven los demás.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - El nombre vale en todos tus espacios: miembros e historial de cambios, también en lo que hiciste antes
+
+        - El correo no se cambia aquí
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Autorízate y envía `{"name": "Ana Torres"}`
+
+        2. Ejecuta `GET /me`: debe mostrar el nombre nuevo'
+      x-screens:
+      - Ajustes
   /workspaces:
     get:
       tags:
@@ -9576,6 +9629,16 @@ components:
       required:
       - emailSent
       description: Resultado de pedir un correo.
+    ProfileRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          description: Nombre de la persona. No puede quedar vacío.
+          example: Ana Torres
+      required:
+      - name
     RegisterRequest:
       type: object
       properties:
@@ -12213,7 +12276,9 @@ components:
         changes:
           type: object
           additionalProperties: true
-          description: Qué cambió (valores antes y después), sin datos sensibles.
+          description: Qué cambió (valores antes y después), sin datos sensibles. Al editar vienen también, con los dos
+            valores iguales, los campos que dicen de cuál se trata (su nombre o, en un movimiento, su nota, fecha, monto
+            y cuenta).
           example:
             name:
               before: Caja

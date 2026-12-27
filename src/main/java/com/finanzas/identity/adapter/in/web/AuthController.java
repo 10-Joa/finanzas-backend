@@ -4,6 +4,7 @@ import com.finanzas.identity.adapter.in.web.dto.ChangePasswordRequest;
 import com.finanzas.identity.adapter.in.web.dto.EmailSentResponse;
 import com.finanzas.identity.adapter.in.web.dto.ForgotPasswordRequest;
 import com.finanzas.identity.adapter.in.web.dto.LoginRequest;
+import com.finanzas.identity.adapter.in.web.dto.ProfileRequest;
 import com.finanzas.identity.adapter.in.web.dto.RefreshRequest;
 import com.finanzas.identity.adapter.in.web.dto.RegisterRequest;
 import com.finanzas.identity.adapter.in.web.dto.ResetPasswordRequest;
@@ -21,6 +22,7 @@ import com.finanzas.identity.application.port.in.RefreshSessionUseCase;
 import com.finanzas.identity.application.port.in.RegisterUserUseCase;
 import com.finanzas.identity.application.port.in.RegisterUserUseCase.RegisterUserCommand;
 import com.finanzas.identity.application.port.in.ResetPasswordUseCase;
+import com.finanzas.identity.application.port.in.UpdateProfileUseCase;
 import com.finanzas.identity.application.port.in.VerifyEmailUseCase;
 import com.finanzas.shared.domain.UserId;
 import jakarta.validation.Valid;
@@ -29,6 +31,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -51,12 +54,13 @@ class AuthController {
     private final ResetPasswordUseCase resetPassword;
     private final ChangePasswordUseCase changePassword;
     private final GetCurrentUserQuery currentUser;
+    private final UpdateProfileUseCase updateProfile;
     private final VerifyEmailUseCase verifyEmail;
 
     AuthController(RegisterUserUseCase register, LoginUseCase login, RefreshSessionUseCase refresh, LogoutUseCase logout,
                    ForgotPasswordUseCase forgotPassword, ResetPasswordUseCase resetPassword,
                    ChangePasswordUseCase changePassword, GetCurrentUserQuery currentUser,
-                   VerifyEmailUseCase verifyEmail) {
+                   UpdateProfileUseCase updateProfile, VerifyEmailUseCase verifyEmail) {
         this.register = register;
         this.login = login;
         this.refresh = refresh;
@@ -65,6 +69,7 @@ class AuthController {
         this.resetPassword = resetPassword;
         this.changePassword = changePassword;
         this.currentUser = currentUser;
+        this.updateProfile = updateProfile;
         this.verifyEmail = verifyEmail;
     }
 
@@ -123,6 +128,11 @@ class AuthController {
     @GetMapping("/me")
     Mono<UserResponse> me(@AuthenticationPrincipal Jwt jwt) {
         return currentUser.get(userId(jwt)).map(AuthWebMapper::toResponse);
+    }
+
+    @PutMapping("/me")
+    Mono<UserResponse> updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileRequest body) {
+        return updateProfile.update(userId(jwt), body.name()).map(AuthWebMapper::toResponse);
     }
 
     private static UserId userId(Jwt jwt) {

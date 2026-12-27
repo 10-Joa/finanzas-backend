@@ -62,7 +62,7 @@ class ExchangeRatesServiceTest {
             EntityChangedEvent event = (EntityChangedEvent) e;
             assertThat(event.action()).isEqualTo("UPDATE");
             assertThat(event.entityId()).isEqualTo(first.id());
-            assertThat(event.changes()).containsOnlyKeys("rate");
+            assertThat(event.changes()).containsOnlyKeys("rate", "from", "to", "date");
         });
 
         // El de otro día no cuenta como anterior: es uno nuevo

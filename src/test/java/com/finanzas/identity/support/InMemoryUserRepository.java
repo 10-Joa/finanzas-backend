@@ -46,6 +46,12 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public Mono<Void> updateName(UserId id, String name) {
+        byId.computeIfPresent(id, (key, user) -> user.renamed(name));
+        return Mono.empty();
+    }
+
+    @Override
     public Mono<Void> updatePasswordHash(UserId id, String passwordHash) {
         User current = byId.get(id);
         byId.put(id, new User(current.id(), current.email(), passwordHash, current.name(), current.locale(), current.disabledAt(), current.emailVerifiedAt()));

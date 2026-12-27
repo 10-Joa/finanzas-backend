@@ -108,6 +108,16 @@ class R2dbcSessionsAndInvitationsTest {
     }
 
     @Test
+    void cambia_el_nombre_de_una_sola_persona() {
+        R2dbcUserRepository users = new R2dbcUserRepository(DB);
+        User eva = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Eva")).block();
+        User leo = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Leo")).block();
+        users.updateName(eva.id(), "Eva Ruiz").block();
+        assertThat(users.findById(eva.id()).block()).isEqualTo(eva.renamed("Eva Ruiz"));
+        assertThat(users.findById(leo.id()).block()).isEqualTo(leo);
+    }
+
+    @Test
     void confirma_el_correo_una_sola_vez_y_conserva_la_fecha() {
         R2dbcEmailVerificationTokenRepository links = new R2dbcEmailVerificationTokenRepository(DB);
         R2dbcUserRepository users = new R2dbcUserRepository(DB);

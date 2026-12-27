@@ -49,7 +49,7 @@ class ConfirmTransactionService implements ConfirmTransactionUseCase {
                                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
                                     .flatMap(current -> transactions.update(current.confirm(ctx.today()))
                                             .flatMap(confirmed -> changes.record(access.workspaceId(), access.userId(), "transaction",
-                                                    transactionId, "CONFIRM", ChangeSet.between(current, confirmed)).thenReturn(confirmed)))))
+                                                    transactionId, "CONFIRM", ChangeSet.identified(current, confirmed)).thenReturn(confirmed)))))
                     .doOnSuccess(confirmed -> {
                         log.info("Movimiento confirmado user={} workspace={} movimiento={}",
                                 access.userId().value(), access.workspaceId().value(), transactionId);

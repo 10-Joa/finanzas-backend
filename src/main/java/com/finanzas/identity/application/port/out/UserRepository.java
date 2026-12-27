@@ -22,6 +22,8 @@ public interface UserRepository {
 
     Mono<User> save(User user);
 
+    Mono<Void> updateName(UserId id, String name);
+
     Mono<Void> updatePasswordHash(UserId id, String passwordHash);
 
     /** Si ya estaba confirmado, conserva la fecha que tenía. */
