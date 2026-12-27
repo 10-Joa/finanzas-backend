@@ -1,10 +1,19 @@
 package com.finanzas.shared.web;
 
+import java.util.List;
+import java.util.Map;
 import java.util.function.Supplier;
+import org.springframework.core.ResolvableType;
+import org.springframework.core.codec.StringDecoder;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.MediaType;
 import org.springframework.http.codec.multipart.FilePart;
+import org.springframework.http.codec.multipart.Part;
+import org.springframework.util.MultiValueMap;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /** Lectura de un archivo subido, con tope de tamaño. */
@@ -26,6 +35,19 @@ public final class Uploads {
             DataBufferUtils.release(buffer);
             return bytes;
         }).onErrorMap(Uploads::exceedsLimit, error -> tooLarge.get());
+    }
+
+    /** El formulario entero, para cuando el archivo llega con otros campos. */
+    public static Mono<MultiValueMap<String, Part>> form(ServerWebExchange exchange, Supplier<? extends RuntimeException> tooLarge) {
+        return exchange.getMultipartData().onErrorMap(Uploads::exceedsLimit, error -> tooLarge.get());
+    }
+
+    /** El archivo línea a línea, sin tenerlo entero en memoria; si una pasa de {@code maxLineBytes}, falla con {@code tooLong}. */
+    public static Flux<String> lines(FilePart file, int maxLineBytes, Supplier<? extends RuntimeException> tooLong) {
+        StringDecoder decoder = StringDecoder.textPlainOnly(List.of("\n"), true);
+        decoder.setMaxInMemorySize(maxLineBytes);
+        return decoder.decode(file.content(), ResolvableType.forClass(String.class), MediaType.TEXT_PLAIN, Map.of())
+                .onErrorMap(Uploads::exceedsLimit, error -> tooLong.get());
     }
 
     /** El límite lo puede cortar el lector del formulario ({@code spring.webflux.multipart}) o la lectura del archivo. */

@@ -11,6 +11,7 @@ import com.finanzas.identity.support.PassThroughTransactionRunner;
 import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.installments.application.port.in.CreatePlanCommand;
+import com.finanzas.installments.application.port.in.MarkInstallmentCommand;
 import com.finanzas.installments.application.port.in.PayInstallmentCommand;
 import com.finanzas.installments.domain.Installment;
 import com.finanzas.installments.domain.InstallmentPlan;
@@ -51,6 +52,7 @@ class InstallmentServicesTest {
     private final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
     private final InstallmentPlansService service = new InstallmentPlansService(plans, ledger, today, tx, clock, changes);
     private final PayInstallmentService payments = new PayInstallmentService(plans, ledger, today, tx, changes);
+    private final MarkInstallmentService marks = new MarkInstallmentService(plans, ledger, today, tx, changes);
     private final InstallmentsLedgerHooks hooks = new InstallmentsLedgerHooks(plans, ledger);
     private final UUID card = ledger.account("PEN", true, false);
     private final UUID bank = ledger.account("PEN", false, false);
@@ -265,5 +267,104 @@ class InstallmentServicesTest {
         Expect.thrown(NotFoundException.class, () -> service.get(other, plan.id()).block());
         Expect.thrown(NotFoundException.class, () -> service.delete(other, plan.id()).block());
         Expect.thrown(NotFoundException.class, () -> payments.pay(other, plan.id(), 1, c).block());
+    }
+
+    private Installment mark(InstallmentPlan plan, int number, String amount, UUID payment) {
+        return marks.mark(as(WorkspaceRole.EDITOR), plan.id(), number,
+                new MarkInstallmentCommand(true, amount == null ? null : new BigDecimal(amount), payment)).block();
+    }
+
+    private Installment unmark(InstallmentPlan plan, int number) {
+        return marks.mark(as(WorkspaceRole.EDITOR), plan.id(), number, new MarkInstallmentCommand(false, null, null)).block();
+    }
+
+    private UUID cardPayment(UUID to, String type, String status) {
+        return ledger.registerTransaction(as(WorkspaceRole.EDITOR), new NewTransaction(type, TODAY.minusDays(2), new BigDecimal("900"), bank, to,
+                null, null, null, null, null, null, status), null).block().id();
+    }
+
+    @Test
+    void marcar_una_cuota_no_mueve_dinero() {
+        InstallmentPlan plan = create("300", 3, null);
+
+        Installment marked = mark(plan, 1, null, null);
+
+        assertThat(marked.status()).isEqualTo(InstallmentStatus.PAID);
+        assertThat(marked.actual().amount()).isEqualByComparingTo("100");
+        assertThat(marked.paidSeparately()).isFalse();
+        assertThat(ledger.movements).isEmpty();
+        assertThat(Expect.thrown(ConflictException.class, () -> mark(plan, 1, null, null)).code()).isEqualTo("INSTALLMENT_ALREADY_PAID");
+
+        assertThat(unmark(plan, 1).status()).isEqualTo(InstallmentStatus.PENDING);
+        int noted = changeEvents.published().size();
+        assertThat(unmark(plan, 1).actual()).isNull();   // repetirlo no es un error, ni otro cambio en el historial
+        assertThat(changeEvents.published()).hasSize(noted);
+        assertThat(ledger.movements).isEmpty();
+        service.delete(as(WorkspaceRole.EDITOR), plan.id()).block();   // sin cuotas pagadas ya se puede borrar
+    }
+
+    @Test
+    void el_interes_de_una_cuota_marcada_se_carga_a_la_tarjeta_y_se_quita_al_desmarcarla() {
+        InstallmentPlan plan = create("300", 3, null);
+
+        Installment marked = mark(plan, 1, "112.50", null);
+
+        assertThat(ledger.movements).hasSize(1);
+        assertThat(movement(0).type()).isEqualTo("EXPENSE");
+        assertThat(movement(0).accountId()).isEqualTo(card);
+        assertThat(movement(0).amount()).isEqualByComparingTo("12.50");
+        assertThat(movement(0).categoryId()).isEqualTo(ledger.interestCategory);
+        assertThat(movement(0).date()).isEqualTo(TODAY);
+        assertThat(hooks.owns(ws, marked.interestTransactionId(), ledger.keys.get(0)).block()).isTrue();
+
+        unmark(plan, 1);
+        assertThat(ledger.deletedIds).containsExactly(marked.interestTransactionId());
+    }
+
+    @Test
+    void borrar_el_pago_de_la_tarjeta_reabre_todas_sus_cuotas_y_quita_sus_intereses() {
+        InstallmentPlan phone = create("300", 3, null);
+        InstallmentPlan oven = create("200", 2, null);
+        UUID payment = cardPayment(card, "TRANSFER", null);
+        Installment withInterest = mark(phone, 1, "110", payment);
+        mark(oven, 1, null, payment);
+        mark(oven, 2, null, null);
+        assertThat(movement(1).date()).isEqualTo(TODAY.minusDays(2));   // el interés, el día del pago
+
+        hooks.onTransactionDeleted(as(WorkspaceRole.EDITOR), payment).block();
+
+        assertThat(service.get(as(WorkspaceRole.VIEWER), phone.id()).block().installments()).allMatch(Installment::isPending);
+        assertThat(service.get(as(WorkspaceRole.VIEWER), oven.id()).block().installments()).extracting(Installment::isPaid).containsExactly(false, true);
+        assertThat(ledger.deletedIds).containsExactly(withInterest.interestTransactionId());
+    }
+
+    @Test
+    void solo_se_une_a_un_pago_ya_hecho_de_su_tarjeta() {
+        InstallmentPlan plan = create("300", 3, null);
+        UUID otherCard = ledger.account("PEN", true, false);
+        for (UUID wrong : new UUID[]{UUID.randomUUID(), cardPayment(otherCard, "TRANSFER", null), cardPayment(card, "TRANSFER", "PLANNED"),
+                cardPayment(null, "EXPENSE", null)}) {
+            assertThat(Expect.thrown(ValidationException.class, () -> mark(plan, 1, null, wrong)).field()).isEqualTo("paymentTransactionId");
+        }
+        assertThat(Expect.thrown(BusinessRuleException.class, () -> mark(plan, 1, "0", null)).code()).isEqualTo("AMOUNT_MUST_BE_POSITIVE");
+        assertThat(service.get(as(WorkspaceRole.VIEWER), plan.id()).block().installments()).allMatch(Installment::isPending);
+    }
+
+    @Test
+    void una_cuota_con_su_propio_pago_se_deshace_borrando_ese_pago() {
+        InstallmentPlan plan = create("300", 3, null);
+        assertThat(pay(plan, 1, bank, "100", null).paidSeparately()).isTrue();
+        assertThat(Expect.thrown(ConflictException.class, () -> unmark(plan, 1)).code()).isEqualTo("INSTALLMENT_PAID_SEPARATELY");
+    }
+
+    @Test
+    void marcar_exige_editor_y_que_la_cuota_exista() {
+        InstallmentPlan plan = create("300", 3, null);
+        MarkInstallmentCommand paid = new MarkInstallmentCommand(true, null, null);
+        Expect.thrown(ForbiddenException.class, () -> marks.mark(as(WorkspaceRole.VIEWER), plan.id(), 1, paid).block());
+        Expect.thrown(NotFoundException.class, () -> mark(plan, 9, null, null));
+        Expect.thrown(NotFoundException.class, () -> unmark(plan, 9));
+        Expect.thrown(NotFoundException.class, () -> marks.mark(new WorkspaceAccess(new WorkspaceId(UUID.randomUUID()), new UserId(UUID.randomUUID()),
+                WorkspaceRole.OWNER), plan.id(), 1, paid).block());
     }
 }

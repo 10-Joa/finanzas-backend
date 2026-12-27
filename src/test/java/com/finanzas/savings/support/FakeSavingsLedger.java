@@ -82,4 +82,14 @@ public class FakeSavingsLedger implements LedgerFacade {
     private static UnsupportedOperationException unused() {
         return new UnsupportedOperationException("El módulo de ahorro no lo usa");
     }
+
+    @Override
+    public Mono<Void> deleteTransaction(WorkspaceAccess access, UUID transactionId) {
+        throw new UnsupportedOperationException("Este módulo no lo usa");
+    }
+
+    @Override
+    public Mono<RegisteredTransaction> findTransaction(WorkspaceAccess access, UUID transactionId) {
+        throw new UnsupportedOperationException("Este módulo no lo usa");
+    }
 }

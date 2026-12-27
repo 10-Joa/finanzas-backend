@@ -38,7 +38,7 @@ El contrato describe los 126 endpoints, todos implementados. El despliegue se pr
 
 ## Estructura
 
-`src/main/java/com/finanzas/<módulo>/{api, domain, application/{port/in, port/out, service}, adapter/{in, out}}`. Módulos: `identity`, `ledger`, `recurring`, `installments`, `projects`, `savings`, `reports`, `imports`, `budgets`, `audit`, más `shared` y `bootstrap`. Cada paquete tiene un `package-info.java` que explica qué va ahí. Las reglas de arquitectura se verifican en `ArchitectureTest`.
+`src/main/java/com/finanzas/<módulo>/{api, domain, application/{port/in, port/out, service}, adapter/{in, out}}`. Módulos: `identity`, `ledger`, `recurring`, `installments`, `projects`, `savings`, `reports`, `imports`, `budgets`, `audit`, `backups`, más `shared` y `bootstrap`. Cada paquete tiene un `package-info.java` que explica qué va ahí. Las reglas de arquitectura se verifican en `ArchitectureTest`.
 
 ## Documentación
 

@@ -50,9 +50,8 @@ public record InstallmentPlan(UUID id, WorkspaceId workspaceId, UUID cardAccount
         List<Installment> installments = new ArrayList<>();
         for (ScheduleGenerator.Share share : ScheduleGenerator.generate(d.principal(), d.installmentsCount(), d.annualRate())) {
             int number = installments.size() + 1;
-            installments.add(new Installment(number, d.firstDueDate().plusMonths(number - 1L),
-                    d.estimatedInstallment() == null ? share.total() : d.estimatedInstallment(), share.principal(),
-                    null, InstallmentStatus.PENDING, null));
+            installments.add(Installment.pending(number, d.firstDueDate().plusMonths(number - 1L),
+                    d.estimatedInstallment() == null ? share.total() : d.estimatedInstallment(), share.principal()));
         }
         return new InstallmentPlan(UUID.randomUUID(), workspaceId, d.cardAccountId(), description, null, d.principal(),
                 d.interestType(), d.annualRate(), d.firstDueDate(), installments);
@@ -76,8 +75,7 @@ public record InstallmentPlan(UUID id, WorkspaceId workspaceId, UUID cardAccount
 
     /** La cuota con ese número si se puede pagar; si no existe, 404; si ya está pagada, 409. */
     public Installment payable(int number) {
-        Installment installment = installments.stream().filter(i -> i.number() == number).findFirst()
-                .orElseThrow(() -> new NotFoundException("La cuota"));
+        Installment installment = installment(number);
         if (installment.isPaid()) {
             throw new ConflictException("INSTALLMENT_ALREADY_PAID", "La cuota ya está pagada");
         }
@@ -85,10 +83,31 @@ public record InstallmentPlan(UUID id, WorkspaceId workspaceId, UUID cardAccount
     }
 
     public InstallmentPlan pay(int number, Money actual, UUID transactionId) {
-        payable(number);
+        return with(payable(number).paid(actual, transactionId));
+    }
+
+    /** Pagada dentro del pago de la tarjeta, o solo marcada: no tiene un movimiento propio. */
+    public InstallmentPlan mark(int number, Money actual, UUID cardPaymentId, UUID interestId) {
+        return with(payable(number).marked(actual, cardPaymentId, interestId));
+    }
+
+    public InstallmentPlan reopen(int number) {
+        Installment installment = installment(number);
+        if (installment.paidSeparately()) {
+            throw new ConflictException("INSTALLMENT_PAID_SEPARATELY",
+                    "Esta cuota tiene su propio pago. Para deshacerla, borra ese movimiento");
+        }
+        return with(installment.reopened());
+    }
+
+    public Installment installment(int number) {
+        return installments.stream().filter(i -> i.number() == number).findFirst()
+                .orElseThrow(() -> new NotFoundException("La cuota"));
+    }
+
+    private InstallmentPlan with(Installment changed) {
         return new InstallmentPlan(id, workspaceId, cardAccountId, description, purchaseTransactionId, principal, interestType,
-                annualRate, firstDueDate,
-                installments.stream().map(i -> i.number() == number ? i.paid(actual, transactionId) : i).toList());
+                annualRate, firstDueDate, installments.stream().map(i -> i.number() == changed.number() ? changed : i).toList());
     }
 
     public void requireDeletable() {

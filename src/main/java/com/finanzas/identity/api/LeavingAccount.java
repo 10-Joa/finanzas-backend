@@ -15,7 +15,7 @@ public final class LeavingAccount {
     /** Lo único que puede pedir. Lo demás responde 403 {@code ACCOUNT_LEAVING}. */
     public static final ServerWebExchangeMatcher ALLOWED = ServerWebExchangeMatchers.matchers(
             ServerWebExchangeMatchers.pathMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/workspaces",
-                    "/api/v1/workspaces/{workspaceId}/members", "/api/v1/reports/export.csv"),
+                    "/api/v1/workspaces/{workspaceId}/members", "/api/v1/reports/export.csv", "/api/v1/backups"),
             ServerWebExchangeMatchers.pathMatchers(HttpMethod.POST, "/api/v1/me/deletion", "/api/v1/auth/logout"),
             ServerWebExchangeMatchers.pathMatchers(HttpMethod.DELETE, "/api/v1/me/deletion"));
 

@@ -8,6 +8,7 @@ import com.finanzas.installments.application.port.in.PayInstallmentUseCase;
 import com.finanzas.installments.application.port.out.InstallmentPlanRepository;
 import com.finanzas.installments.domain.Installment;
 import com.finanzas.installments.domain.InstallmentPlan;
+import com.finanzas.installments.domain.PaymentKeys;
 import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
@@ -36,8 +37,6 @@ import reactor.core.publisher.Mono;
 @Service
 class PayInstallmentService implements PayInstallmentUseCase {
 
-    /** Con ella empiezan las claves de los dos movimientos de un pago: así se reconocen si alguien intenta restaurarlos. */
-    static final String KEY_PREFIX = "installment-";
     static final String INTEREST_CATEGORY = "Intereses y comisiones";
     private static final Logger log = LoggerFactory.getLogger(PayInstallmentService.class);
 
@@ -57,7 +56,7 @@ class PayInstallmentService implements PayInstallmentUseCase {
 
     /** El egreso del interés se encuentra después por el movimiento del pago: si ese se borra, este también. */
     static String interestKey(UUID paymentTransactionId) {
-        return KEY_PREFIX + "interest:" + paymentTransactionId;
+        return PaymentKeys.INTEREST + paymentTransactionId;
     }
 
     @Override
@@ -92,7 +91,7 @@ class PayInstallmentService implements PayInstallmentUseCase {
             Money interest = leaving.minus(transferred);
             return ledger.registerTransfer(access, date, transferred.amount(), from.id(), plan.cardAccountId(),
                             sameCurrency ? null : toCard.amount(), noteOr(command.note(), label), null,
-                            KEY_PREFIX + "payment:" + UUID.randomUUID())
+                            PaymentKeys.PAYMENT + UUID.randomUUID())
                     .flatMap(payment -> registerInterest(access, date, interest, from.id(), "Intereses · " + label, payment)
                             .then(Mono.defer(() -> {
                                 InstallmentPlan updated = plan.pay(number, actual, payment.id());

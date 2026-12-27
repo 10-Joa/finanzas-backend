@@ -178,6 +178,30 @@ errors = {"name": "05 · Errores, roles y aislamiento", "item": [
     bad(19, "Tasa y cuota aproximada a la vez (400)", field("estimatedInstallment"), plan(interestType="RATE", annualRate=0.24, estimatedInstallment=603)),
 ]}
 
+def mark(n, label, number, body, tests, who="owner", plan_var="markPlanId"):
+    return req("%s. %s" % (n, label), "PUT", "installment-plans/{{%s}}/installments/%s/paid" % (plan_var, number), who, tests, body=body)
+marks = {"name": "06 · Cuotas dentro del pago de la tarjeta", "item": [
+    account("1", "Tarjeta", "markCardId", "CREDIT_CARD"),
+    req("2. Tablet: 300 en 3 cuotas", "POST", "installment-plans", "owner", status(201) + "\n" + setvar("markPlanId", "pm.response.json().id"),
+        body=plan("markCardId", 300, 3, description="Tablet")),
+    mark(3, "Marcar la cuota 1 sin pago", 1, {"paid": True}, status(200) + check("Pagada, sin movimiento", "b.status === 'PAID' && b.paidSeparately === false && !b.paymentTransactionId")),
+    req("4. La tarjeta no se movió", "GET", "transactions?accountId={{markCardId}}", "owner", status(200) + check("Sin movimientos", "b.items.length === 0")),
+    mark(5, "Otra vez (409)", 1, {"paid": True}, problem(409, "INSTALLMENT_ALREADY_PAID")),
+    mark(6, "Vuelve a pendiente", 1, {"paid": False}, status(200) + check("Pendiente", "b.status === 'PENDING'")),
+    req("7. Pagar la tarjeta: 210", "POST", "transactions", "owner", status(201) + "\n" + setvar("markPaymentId", "pm.response.json().id"),
+        body=tx("TRANSFER", "2026-01-10", 210, "bankId", toAccountId=V("markCardId"))),
+    mark(8, "Cuota 1 en ese pago, con 10 de interés", 1, {"paid": True, "actualAmount": 110, "paymentTransactionId": V("markPaymentId")}, status(200)),
+    mark(9, "Cuota 2 en el mismo pago", 2, {"paid": True, "paymentTransactionId": V("markPaymentId")}, status(200)),
+    balances("10", "A la tarjeta entran 210 y le cargan 10", {"Tarjeta": 200}),
+    req("11. Borrar el pago (204)", "DELETE", "transactions/{{markPaymentId}}", "owner", status(204)),
+    req("12. Las dos cuotas vuelven a pendientes", "GET", "installment-plans/{{markPlanId}}", "owner", status(200) + check("Ninguna pagada", "b.installments.every(i => i.status === 'PENDING')")),
+    balances("13", "Y el interés se quitó", {"Tarjeta": 0}),
+    mark(14, "Un pago que no es de esta tarjeta (400)", 1, {"paid": True, "paymentTransactionId": V("usdPaymentId")}, field("paymentTransactionId")),
+    mark(15, "La que tiene su propio pago (409)", 1, {"paid": False}, problem(409, "INSTALLMENT_PAID_SEPARATELY"), plan_var="usdPlanId"),
+    mark(16, "VIEWER no marca (403)", 1, {"paid": True}, problem(403, "ROLE_INSUFFICIENT"), who="viewer"),
+    mark(17, "Sin decir si está pagada (400)", 1, {}, field("paid")),
+]}
+
 GUARD = r'''
 // Defensa de la colección: las carpetas dependen de lo que guarda la carpeta 00 y el token dura ~15 min.
 (function () {
@@ -197,13 +221,13 @@ GUARD = r'''
 })();
 '''
 names = ["runId", "ownerEmail", "ownerToken", "viewerEmail", "viewerToken", "wsId", "viewerPersonalWsId", "inviteToken", "shopId", "interestId",
-         "bankId", "visaId", "masterId", "usdCardId", "planId", "purchaseId", "freshPurchaseId", "paymentId", "ratePlanId", "ratePurchaseId", "fee1", "fee2", "fee3", "approxPlanId", "usdPlanId", "usdPaymentId", "freshPlanId"]
+         "bankId", "visaId", "masterId", "usdCardId", "planId", "purchaseId", "freshPurchaseId", "paymentId", "ratePlanId", "ratePurchaseId", "fee1", "fee2", "fee3", "approxPlanId", "usdPlanId", "usdPaymentId", "freshPlanId", "markCardId", "markPlanId", "markPaymentId"]
 coll = {
   "info": {"name": "Finanzas API · Paso 7: Compras en cuotas",
            "description": "Crea planes con y sin interés, paga cuotas, deshace un pago y comprueba los saldos al céntimo. Ejecútala EN ORDEN, con el Collection Runner o enviando las peticiones una a una.\n\nRequisitos: PostgreSQL con las tablas creadas y el API corriendo.",
            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
   "variable": [{"key": k, "value": ""} for k in names] + [{"key": "baseUrl", "value": "http://localhost:8080/api/v1"}],
-  "item": [prep, create, payments, rate, usage, errors],
+  "item": [prep, create, payments, rate, usage, errors, marks],
   "event": [ev("prerequest", GUARD)],
 }
 json.dump(coll, open("finanzas-paso7.postman_collection.json", "w", encoding="utf-8"), indent=2, ensure_ascii=False)

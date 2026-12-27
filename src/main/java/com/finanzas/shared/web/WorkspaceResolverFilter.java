@@ -27,7 +27,7 @@ import reactor.util.context.Context;
  * <p>
  * Corre DESPUÉS de Spring Security (necesita al usuario; el filtro de seguridad tiene orden -100) y antes de los
  * controladores. Como un WebFilter queda fuera del {@code @RestControllerAdvice}, escribe él mismo el problem+json.
- * No se aplica a /workspaces/**, /me/**, /invitations/** ni /auth/** (el espacio va en la ruta o no hace falta).
+ * No se aplica a /workspaces/**, /me/**, /invitations/**, /auth/** ni /backups/restore (el espacio va en la ruta o no hace falta).
  */
 @Component
 @Order(WorkspaceResolverFilter.ORDER)
@@ -39,7 +39,7 @@ class WorkspaceResolverFilter implements WebFilter {
 
     private static final String API = "/api/v1/";
     private static final List<String> WITHOUT_ACTIVE_WORKSPACE = List.of(
-            "/api/v1/workspaces", "/api/v1/me", "/api/v1/invitations", "/api/v1/auth");
+            "/api/v1/workspaces", "/api/v1/me", "/api/v1/invitations", "/api/v1/auth", "/api/v1/backups/restore");
 
     private final WorkspaceAccessResolver resolver;
 

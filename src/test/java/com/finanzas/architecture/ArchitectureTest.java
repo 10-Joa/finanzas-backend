@@ -17,7 +17,7 @@ class ArchitectureTest {
 
     private static final String[] MODULES = {
         "identity", "ledger", "recurring", "installments", "projects", "savings",
-        "reports", "imports", "budgets", "audit"
+        "reports", "imports", "budgets", "audit", "backups"
     };
 
     /** El dominio es Java puro: sin Spring, sin Reactor, sin capas externas. */
@@ -47,7 +47,7 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage(
                     "com.finanzas.recurring..", "com.finanzas.installments..", "com.finanzas.projects..",
                     "com.finanzas.savings..", "com.finanzas.reports..", "com.finanzas.imports..",
-                    "com.finanzas.budgets..", "com.finanzas.audit..");
+                    "com.finanzas.budgets..", "com.finanzas.audit..", "com.finanzas.backups..");
 
     /** reports es de solo lectura: lee con SQL y de los demás módulos de negocio no usa nada, salvo identity.api. */
     @ArchTest

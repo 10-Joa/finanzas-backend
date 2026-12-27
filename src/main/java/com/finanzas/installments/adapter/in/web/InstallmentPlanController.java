@@ -4,10 +4,13 @@ import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.installments.adapter.in.web.dto.InstallmentPlanRequest;
 import com.finanzas.installments.adapter.in.web.dto.InstallmentPlanResponse;
 import com.finanzas.installments.adapter.in.web.dto.InstallmentResponse;
+import com.finanzas.installments.adapter.in.web.dto.MarkInstallmentRequest;
 import com.finanzas.installments.adapter.in.web.dto.PayInstallmentRequest;
 import com.finanzas.installments.application.port.in.CreatePlanCommand;
 import com.finanzas.installments.application.port.in.InstallmentPlansQuery;
 import com.finanzas.installments.application.port.in.ManageInstallmentPlansUseCase;
+import com.finanzas.installments.application.port.in.MarkInstallmentCommand;
+import com.finanzas.installments.application.port.in.MarkInstallmentUseCase;
 import com.finanzas.installments.application.port.in.PayInstallmentCommand;
 import com.finanzas.installments.application.port.in.PayInstallmentUseCase;
 import com.finanzas.shared.web.CurrentWorkspace;
@@ -18,6 +21,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -33,11 +37,14 @@ class InstallmentPlanController {
     private final ManageInstallmentPlansUseCase manage;
     private final InstallmentPlansQuery query;
     private final PayInstallmentUseCase pay;
+    private final MarkInstallmentUseCase mark;
 
-    InstallmentPlanController(ManageInstallmentPlansUseCase manage, InstallmentPlansQuery query, PayInstallmentUseCase pay) {
+    InstallmentPlanController(ManageInstallmentPlansUseCase manage, InstallmentPlansQuery query, PayInstallmentUseCase pay,
+                              MarkInstallmentUseCase mark) {
         this.manage = manage;
         this.query = query;
         this.pay = pay;
+        this.mark = mark;
     }
 
     @GetMapping
@@ -70,5 +77,12 @@ class InstallmentPlanController {
                                   @Valid @RequestBody PayInstallmentRequest b) {
         return pay.pay(access, planId, number, new PayInstallmentCommand(b.fromAccountId(), b.actualAmount(), b.date(), b.note(),
                 b.exchangeRate())).map(InstallmentResponse::of);
+    }
+
+    @PutMapping("/{planId}/installments/{number}/paid")
+    Mono<InstallmentResponse> mark(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID planId, @PathVariable int number,
+                                   @Valid @RequestBody MarkInstallmentRequest b) {
+        return mark.mark(access, planId, number, new MarkInstallmentCommand(b.paid(), b.actualAmount(), b.paymentTransactionId()))
+                .map(InstallmentResponse::of);
     }
 }
