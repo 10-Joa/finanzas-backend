@@ -1,5 +1,6 @@
 package com.finanzas.identity.adapter.out.security;
 
+import com.finanzas.identity.api.LeavingAccount;
 import com.finanzas.identity.application.IdentityProperties;
 import com.finanzas.identity.application.port.in.ValidateSessionQuery;
 import com.nimbusds.jose.jwk.JWKSet;
@@ -11,6 +12,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
@@ -49,9 +51,13 @@ class JwtConfig {
             if (sessionId == null) {
                 return Mono.error(new BadJwtException("El token no pertenece a una sesión"));
             }
-            return sessions.isActive(sessionId).flatMap(active -> active
-                    ? Mono.just(jwt)
-                    : Mono.error(new BadJwtException("La sesión fue cerrada o renovada")));
+            return sessions.status(sessionId).flatMap(status -> switch (status) {
+                case CLOSED -> Mono.error(new BadJwtException("La sesión fue cerrada o renovada"));
+                case OPEN -> Mono.just(jwt);
+                // No viene firmado: se mira en cada petición, así que al recuperar la cuenta el mismo token vuelve a servir para todo
+                case LEAVING -> Mono.just(Jwt.withTokenValue(jwt.getTokenValue()).headers(h -> h.putAll(jwt.getHeaders()))
+                        .claims(c -> c.putAll(jwt.getClaims())).claim(LeavingAccount.CLAIM, true).build());
+            });
         });
     }
 

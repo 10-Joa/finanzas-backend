@@ -18,7 +18,7 @@ import reactor.core.publisher.Mono;
 @Repository
 class R2dbcMembershipRepository implements MembershipRepository {
 
-    private static final String MEMBER_SELECT = "SELECT u.id, u.name, u.email, m.role FROM memberships m "
+    private static final String MEMBER_SELECT = "SELECT u.id, u.name, u.email, m.role, u.deletion_at IS NOT NULL AS leaving FROM memberships m "
             + "JOIN users u ON u.id = m.user_id WHERE m.workspace_id = :workspace";
 
     private final DatabaseClient db;
@@ -100,6 +100,7 @@ class R2dbcMembershipRepository implements MembershipRepository {
                 new UserId(row.get("id", UUID.class)),
                 row.get("name", String.class),
                 new EmailAddress(row.get("email", String.class)),
-                Role.valueOf(row.get("role", String.class)));
+                Role.valueOf(row.get("role", String.class)),
+                Boolean.TRUE.equals(row.get("leaving", Boolean.class)));
     }
 }

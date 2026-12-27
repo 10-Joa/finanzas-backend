@@ -31,8 +31,13 @@ class AuditServiceTest {
     private final AuditService service = new AuditService(new AuditRepository() {
         @Override
         public Mono<Void> append(EntityChangedEvent e) {
-            return Mono.fromRunnable(() -> stored.addFirst(new AuditEntry(stored.size() + 1L, e.userId(), e.entity(), e.entityId(), e.action(),
+            return Mono.fromRunnable(() -> stored.addFirst(new AuditEntry(stored.size() + 1L, e.userId(), "Ana", e.entity(), e.entityId(), e.action(),
                     e.changes(), e.occurredAt(), e.requestId())));
+        }
+
+        @Override
+        public Mono<Void> renameMember(UserId userId, String newName) {
+            return Mono.empty();
         }
 
         @Override

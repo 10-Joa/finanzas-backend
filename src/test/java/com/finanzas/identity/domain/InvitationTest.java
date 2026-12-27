@@ -30,8 +30,15 @@ class InvitationTest {
     }
 
     @Test
-    void no_se_puede_invitar_como_dueno() {
-        Expect.thrown(IllegalArgumentException.class, () -> issue(Role.OWNER));
+    void solo_la_de_dueno_da_el_espacio_y_vale_hasta_el_dia_que_se_diga() {
+        assertThat(issue(Role.OWNER).givesOwnership()).isTrue();
+        assertThat(issue(Role.EDITOR).givesOwnership()).isFalse();
+        Instant until = NOW.plus(Duration.ofDays(14));
+        Invitation heir = Invitation.forHeir(UUID.randomUUID(), new WorkspaceId(UUID.randomUUID()), new EmailAddress("a@b.com"), "hash",
+                new UserId(UUID.randomUUID()), NOW, until);
+        assertThat(heir.givesOwnership()).isTrue();
+        assertThat(heir.isPending(until.minusSeconds(1))).isTrue();
+        assertThat(heir.isPending(until)).isFalse();
     }
 
     @Test

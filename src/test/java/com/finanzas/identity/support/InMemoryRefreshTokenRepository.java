@@ -3,6 +3,7 @@ package com.finanzas.identity.support;
 import com.finanzas.identity.application.port.out.RefreshTokenRepository;
 import com.finanzas.identity.domain.ActiveSession;
 import com.finanzas.identity.domain.RefreshToken;
+import com.finanzas.identity.domain.SessionStatus;
 import com.finanzas.shared.domain.UserId;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -43,9 +44,9 @@ public class InMemoryRefreshTokenRepository implements RefreshTokenRepository {
     }
 
     @Override
-    public Mono<Boolean> isActive(UUID id) {
+    public Mono<SessionStatus> status(UUID id) {
         RefreshToken t = byId.get(id);
-        return Mono.just(t != null && !t.isRevoked());
+        return Mono.just(t != null && !t.isRevoked() ? SessionStatus.OPEN : SessionStatus.CLOSED);
     }
 
     @Override

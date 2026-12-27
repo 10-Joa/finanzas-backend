@@ -10,13 +10,17 @@ public interface InviteMemberUseCase {
     Mono<InvitationView> invite(UserId actor, WorkspaceId workspaceId, InviteMemberCommand command);
 
     /**
-     * role llega como texto: solo EDITOR o VIEWER. Con sendEmail en false no se envía el correo y solo se devuelve el
+     * role llega como texto. OWNER pasa el espacio a quien acepte y exige la contraseña. Con sendEmail en false no se envía el correo y solo se devuelve el
      * enlace (para compartirlo por WhatsApp o copiarlo).
      */
-    record InviteMemberCommand(String email, String role, boolean sendEmail) {
+    record InviteMemberCommand(String email, String role, boolean sendEmail, String password) {
 
         public InviteMemberCommand(String email, String role) {
-            this(email, role, true);
+            this(email, role, true, null);
+        }
+
+        public InviteMemberCommand(String email, String role, boolean sendEmail) {
+            this(email, role, sendEmail, null);
         }
     }
 }

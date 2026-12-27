@@ -11,12 +11,12 @@ import java.util.UUID;
 public record AuditPageResponse(List<Entry> items, String nextCursor) {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Entry(long id, UUID userId, String entity, UUID entityId, String action, Map<String, Object> changes, Instant at,
+    public record Entry(long id, UUID userId, String userName, String entity, UUID entityId, String action, Map<String, Object> changes, Instant at,
                         UUID requestId) {
     }
 
     public static AuditPageResponse of(AuditPage page) {
         return new AuditPageResponse(page.items().stream().map(e -> new Entry(e.id(), e.userId() == null ? null : e.userId().value(),
-                e.entity(), e.entityId(), e.action(), e.changes(), e.at(), e.requestId())).toList(), page.nextCursor());
+                e.userName(), e.entity(), e.entityId(), e.action(), e.changes(), e.at(), e.requestId())).toList(), page.nextCursor());
     }
 }

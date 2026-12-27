@@ -73,6 +73,12 @@ public class InMemoryInvitationRepository implements InvitationRepository {
         return transition(id, at, false);
     }
 
+    @Override
+    public Mono<Void> revokeAll(WorkspaceId workspaceId, Instant at) {
+        return Mono.fromRunnable(() -> saved.replaceAll(i -> i.workspaceId().equals(workspaceId) && i.acceptedAt() == null
+                && i.revokedAt() == null ? i.revoked(at) : i));
+    }
+
     private Mono<Boolean> transition(UUID id, Instant at, boolean accept) {
         for (int i = 0; i < saved.size(); i++) {
             Invitation current = saved.get(i);

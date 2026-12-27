@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.finanzas.identity.adapter.out.security.InMemoryLoginAttemptTracker;
 import com.finanzas.identity.application.port.in.AuthSession;
 import com.finanzas.identity.domain.EmailAddress;
+import com.finanzas.identity.domain.SessionStatus;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.support.FakePasswordHasher;
 import com.finanzas.identity.support.FakeTokenIssuer;
@@ -42,7 +43,7 @@ class ValidateSessionServiceTest {
     }
 
     private boolean active(AuthSession session) {
-        return Boolean.TRUE.equals(validate.isActive(FakeTokenIssuer.sessionOf(session.accessToken())).block());
+        return SessionStatus.OPEN.equals(validate.status(FakeTokenIssuer.sessionOf(session.accessToken())).block());
     }
 
     @Test
@@ -98,6 +99,6 @@ class ValidateSessionServiceTest {
 
     @Test
     void una_sesion_desconocida_no_es_valida() {
-        assertThat(Boolean.TRUE.equals(validate.isActive(UUID.randomUUID()).block())).isFalse();
+        assertThat(SessionStatus.OPEN.equals(validate.status(UUID.randomUUID()).block())).isFalse();
     }
 }

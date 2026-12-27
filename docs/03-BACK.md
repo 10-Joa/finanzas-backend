@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (83 rutas, 120 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 52 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (87 rutas, 126 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 53 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -668,7 +668,7 @@ Más allá de `java/`:
 src/main/resources/
 ├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
 ├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
-└── db/migration/                   migraciones Flyway V1..V13 (se aplican al arrancar)
+└── db/migration/                   migraciones Flyway V1..V15 (se aplican al arrancar)
 src/test/java/com/finanzas/
 ├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
 ├── shared/domain/                  pruebas de Money y del kernel
@@ -1120,7 +1120,7 @@ Cada paso es **una rama, varios commits pequeños y un merge a `main`** cuando e
 | Contraseñas | `DelegatingPasswordEncoder` (hoy bcrypt; el hash guarda su prefijo y se puede migrar a otro algoritmo). De 8 caracteres a 72 bytes. El cálculo corre en `boundedElastic` para no frenar el hilo reactivo |
 | Inicio de sesión | Respuesta idéntica si el correo no existe o la contraseña es incorrecta, y se compara contra un hash de relleno para que tarde lo mismo. Tras 5 fallos seguidos (por correo) bloquea 15 minutos (429). El contador es **en memoria**: sirve para una instancia |
 | Recuperación | `forgot-password` responde siempre 202. El enlace (`{frontend}/reset-password#token=…`) vale 15 minutos y se usa una vez; el token va en el cuerpo de `reset-password`. Al restablecer o cambiar la contraseña se anulan todos los refresh tokens |
-| Registro | En una sola transacción: usuario, espacio propio «Mis finanzas» (moneda y zona del body, o `PEN` y `America/Lima` por defecto) y membresía `OWNER`; abre sesión |
+| Registro | En una sola transacción: usuario, espacio propio «Mis finanzas» (moneda y zona del body, o `PEN` y `America/Lima` por defecto) y membresía `OWNER`; abre sesión. Con `createWorkspace: false`, sin espacio (ADR 0036) |
 | Correo | Puerto `SendEmailPort`. Con `app.mail.enabled=false` (por defecto) `LoggingEmailAdapter` escribe el correo en el log (`[CORREO SIMULADO]`, con el enlace); con `true`, `SmtpEmailAdapter` envía por SMTP. **Nunca dejar `false` en producción** |
 | Seguridad global | `SecurityConfig`: todo exige JWT salvo 7 rutas públicas POST (`register`, `login`, `refresh`, `forgot-password`, `reset-password`, `invitations/preview`, `invitations/decline`) y las de salud y Swagger. Sin estado (sin sesión ni CSRF). Los 401 y 403 salen como `problem+json` con `requestId` |
 | Transacciones | Puerto `TransactionRunner` (en `shared.application`) con adaptador `R2dbcTransactionRunner` en `bootstrap` |
@@ -1788,6 +1788,30 @@ Tras 5 contraseñas falladas el inicio de sesión se bloquea 15 minutos. Cambiar
 | `ChangeLog.updated()` | Lo usa para todas las entidades; `ConfirmTransactionService` también |
 | `PayInstallmentService` | El pago de una cuota lleva la descripción de la compra |
 
+## G38. Paso 27 implementado: eliminar mi cuenta o un espacio
+
+**Estado:** hecho. Decisiones en `docs/adr/0034` a `0037`. **Base de datos:** V14, V15 y V16. **Contrato:** `POST` y `DELETE` en `/me/deletion` y en `/workspaces/{id}/deletion`; `POST /workspaces/{id}/transfer` y `/leave`; `deletionAt` en `User` y `Workspace`, `deletionReason` en `Workspace`, `userName` en `AuditEntry`, `createWorkspace` en `RegisterRequest`, `leaving` en `Member`; códigos `ACCOUNT_LEAVING`, `SPACE_DECISION_REQUIRED`, `NEW_OWNER_LEAVING`, `DELETION_SCHEDULED`, `INVITATION_NOT_SENT` y `LAST_WORKSPACE`; `INVITE` y `email` en `SpaceChoice`, rol `OWNER` y `password` al invitar, `handoverAt` y `otherWorkspaces` al ver una invitación.
+
+| Pieza | Qué hace |
+|---|---|
+| `DeleteAccountService.request()` | Exige la contraseña (10 intentos en 15 minutos) y una decisión por cada espacio propio con más miembros. Programa la fecha, cierra sus sesiones y avisa por correo |
+| `LeavingAccount` | Lo único que puede pedir quien está eliminando su cuenta. `JwtConfig` marca su token al leerlo y `SecurityConfig` le niega lo demás |
+| `DeleteAccountService.eraseDue()` | Elimina las cuentas cuyo plazo pasó, cada una en su transacción. Vuelve a leer a la persona ya reservada, por si se arrepintió |
+| `DeleteWorkspaceService` | Eliminar un espacio, conservarlo, pasarlo a otro miembro y salir de él. `eraseDue()` borra los que cumplieron su plazo |
+| `PasswordConfirmation` | Pide la contraseña antes de lo irreversible, con un límite de intentos común |
+| `SpaceHandover` | Cambia el dueño de un espacio y lo anota en el historial |
+| `HeirInvitations`, `InvitationMail` | Invitar a alguien de fuera a quedarse con un espacio, y los límites de envío que comparte con las demás invitaciones |
+| `LostHeirs` | Si la persona elegida se va, asegura al dueño 3 días para elegir a otra |
+| `DeletionNotices` | Los correos: a quien elimina su cuenta, a la persona elegida y al dueño si esa persona ya no puede recibir el espacio |
+| `AccountErasureJob` | Los ejecuta cada hora (`ACCOUNT_DELETION_JOB_INTERVAL`) |
+| `User.erased()` | Los datos con los que se queda la fila: «Usuario eliminado» y un número que sale de su id |
+| `AccountErasureParticipant` | Lo implementa un módulo que guarde el nombre de una persona. Hoy, el historial (`MemberNameEraser`) |
+
+- Una tabla nueva con datos de un espacio cita `workspaces` con `ON DELETE CASCADE`. `AccountDeletionTest` mira el esquema y falla si queda alguna fila, o si no se le añaden datos.
+- Un dato personal nuevo se borra en `R2dbcAccountDeletionRepository.erase()` o con un `AccountErasureParticipant`.
+- Las invitaciones y las bajas reservan la fila del dueño (`findByIdForUpdate`): nadie entra mientras se decide.
+- Una persona puede no tener ningún espacio: ningún caso de uso puede dar por hecho que exista uno.
+
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
@@ -2289,7 +2313,7 @@ Java 21 (records para DTOs y value objects, `sealed` donde modele estados); sin 
 | Tarjetas en el balance | Configurable por espacio; por defecto "al pagar" |
 | Zona horaria y semana | Configurables por espacio; zona detectada al crear, sin cambio automático |
 | Monedas | Moneda base y moneda por cuenta; tipo de cambio editable por movimiento con equivalente guardado; símbolo según la moneda |
-| Espacios y roles | Cada persona con su espacio propio; Dueño, Editor, Visualizador; sin administrador global con acceso a finanzas |
+| Espacios y roles | Cada persona con los espacios que cree o a los que la inviten; Dueño, Editor, Visualizador; sin administrador global con acceso a finanzas |
 | Invitaciones | Por correo, enlace de un solo uso; si no hay cuenta se crea al aceptar |
 | Contraseñas | Recuperación por correo con respuesta genérica; cambio dentro de Ajustes |
 | Correo | Puerto con adaptador (SMTP o proveedor); Mailpit en desarrollo; Gmail para probar; Resend con dominio propio al publicar (ADR 0021) |

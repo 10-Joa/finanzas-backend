@@ -80,6 +80,6 @@ public class InMemoryMembershipRepository implements MembershipRepository {
 
     private Optional<Member> toMember(Membership membership) {
         return users.all().stream().filter(u -> u.id().equals(membership.userId())).findFirst()
-                .map((User u) -> new Member(u.id(), u.name(), u.email(), membership.role()));
+                .map((User u) -> new Member(u.id(), u.name(), u.email(), membership.role(), u.deletionAt() != null));
     }
 }

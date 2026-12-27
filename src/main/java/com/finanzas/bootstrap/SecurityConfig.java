@@ -1,5 +1,6 @@
 package com.finanzas.bootstrap;
 
+import com.finanzas.identity.api.LeavingAccount;
 import com.finanzas.identity.application.IdentityProperties;
 import com.finanzas.shared.web.ProblemJsonWriter;
 import java.time.Duration;
@@ -11,9 +12,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
 import org.springframework.security.web.server.authorization.ServerAccessDeniedHandler;
@@ -70,8 +73,14 @@ class SecurityConfig {
         }
         ServerAuthenticationEntryPoint unauthorized = (exchange, e) -> ProblemJsonWriter.write(exchange,
                 HttpStatus.UNAUTHORIZED, "No autenticado", "El token falta, venció o no es válido", "AUTH_TOKEN_INVALID");
-        ServerAccessDeniedHandler forbidden = (exchange, e) -> ProblemJsonWriter.write(exchange,
-                HttpStatus.FORBIDDEN, "Sin permiso", "No tienes permiso para esta acción", "ROLE_INSUFFICIENT");
+        ServerAccessDeniedHandler forbidden = (exchange, e) -> exchange.getPrincipal()
+                .map(who -> who instanceof Authentication authentication && LeavingAccount.is(authentication))
+                .defaultIfEmpty(false)
+                .flatMap(leaving -> leaving
+                        ? ProblemJsonWriter.write(exchange, HttpStatus.FORBIDDEN, "Cuenta por eliminarse",
+                                "Pediste eliminar tu cuenta. Recupérala para seguir usándola", "ACCOUNT_LEAVING")
+                        : ProblemJsonWriter.write(exchange, HttpStatus.FORBIDDEN, "Sin permiso", "No tienes permiso para esta acción",
+                                "ROLE_INSUFFICIENT"));
         return http
                 .cors(Customizer.withDefaults())
                 // Spring ya envía nosniff, X-Frame-Options: DENY y no-store. HSTS solo sale por HTTPS.
@@ -88,7 +97,9 @@ class SecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .pathMatchers(HttpMethod.POST, PUBLIC_POST).permitAll()
                         .pathMatchers(HttpMethod.GET, publicGet.toArray(String[]::new)).permitAll()
-                        .anyExchange().authenticated())
+                        .matchers(LeavingAccount.ALLOWED).authenticated()
+                        .anyExchange().access((authentication, context) -> authentication
+                                .map(who -> new AuthorizationDecision(who.isAuthenticated() && !LeavingAccount.is(who)))))
                 .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler(forbidden))

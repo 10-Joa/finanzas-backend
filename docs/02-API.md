@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **83 rutas, 120 operaciones, 97 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **87 rutas, 126 operaciones, 99 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -25,7 +25,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (120 operaciones)
+## 3. Endpoints (126 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -35,7 +35,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 
 | Tag | Operaciones | Módulo (carpeta) | Controlador(es) |
 |---|---|---|---|
-| Auth | 13 | `identity` | AuthController, SessionController |
+| Auth | 15 | `identity` | AuthController, SessionController |
 | Workspaces | 14 | `identity` | WorkspaceController, InvitationController |
 | Accounts | 8 | `ledger` | AccountController |
 | Categories | 4 | `ledger` | CategoryController |
@@ -51,11 +51,11 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | Audit | 1 | `audit` | AuditController |
 
 
-### Auth: **Registro, sesión y contraseñas.** Pantallas: Crear cuenta, Login, Recuperar contraseña, Nueva contraseña, Cambiar contraseña. Casi todo es público. Registrarse crea también tu espacio propio. Los tokens (recuperación de contraseña) viajan siempre en el cuerpo. *(módulo: identity)*
+### Auth: **Registro, sesión y contraseñas.** Pantallas: Crear cuenta, Login, Recuperar contraseña, Nueva contraseña, Cambiar contraseña. Casi todo es público. Registrarse crea también tu espacio propio, salvo con `createWorkspace: false`. Los tokens (recuperación de contraseña) viajan siempre en el cuerpo. *(módulo: identity)*
 
 | Método | Ruta | Qué hace | Rol mínimo |
 |---|---|---|---|
-| POST | `/auth/register` | Crear cuenta (crea también tu espacio propio) | público |
+| POST | `/auth/register` | Crear cuenta (y, si quieres, tu espacio propio) | público |
 | POST | `/auth/login` | Iniciar sesión | público |
 | POST | `/auth/refresh` | Renovar el token de acceso (rota el refresh token) | público |
 | POST | `/auth/logout` | Cerrar sesión (revoca el refresh token) | sesión |
@@ -66,6 +66,8 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | POST | `/auth/change-password` | Cambiar contraseña (pide la actual) | sesión |
 | GET | `/me` | Usuario actual | sesión |
 | PUT | `/me` | Cambiar mi nombre | sesión |
+| POST | `/me/deletion` | Eliminar mi cuenta (dentro de unos días) | sesión |
+| DELETE | `/me/deletion` | Conservar mi cuenta | sesión |
 | GET | `/me/sessions` | Mis sesiones abiertas (hasta 5) | sesión |
 | DELETE | `/me/sessions` | Cerrar las demás sesiones | sesión |
 | DELETE | `/me/sessions/{sessionId}` | Cerrar una sesión | sesión |
@@ -78,11 +80,15 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | POST | `/workspaces` | Crear espacio nuevo (quedas como dueño) | sesión |
 | GET | `/workspaces/{workspaceId}` | Detalle del espacio | VIEWER |
 | PUT | `/workspaces/{workspaceId}/settings` | Moneda base, zona horaria, semana, criterio de tarjetas y módulos | OWNER |
+| POST | `/workspaces/{workspaceId}/deletion` | Eliminar un espacio (dentro de unos días) | OWNER |
+| DELETE | `/workspaces/{workspaceId}/deletion` | Conservar un espacio | OWNER |
+| POST | `/workspaces/{workspaceId}/transfer` | Pasar un espacio a otro miembro, en el momento | OWNER |
+| POST | `/workspaces/{workspaceId}/leave` | Salir de un espacio (pide la contraseña) | VIEWER |
 | GET | `/workspaces/{workspaceId}/members` | Miembros y roles | VIEWER |
 | PUT | `/workspaces/{workspaceId}/members/{userId}/role` | Cambiar rol de un miembro | OWNER |
 | DELETE | `/workspaces/{workspaceId}/members/{userId}` | Quitar a un miembro; cualquiera puede quitarse a sí mismo | OWNER |
 | GET | `/workspaces/{workspaceId}/invitations` | Invitaciones pendientes | OWNER |
-| POST | `/workspaces/{workspaceId}/invitations` | Invitar a alguien (devuelve el enlace para correo, WhatsApp o copiar; con `sendEmail: false` no envía correo) | OWNER |
+| POST | `/workspaces/{workspaceId}/invitations` | Invitar a alguien (devuelve el enlace para correo, WhatsApp o copiar; con `sendEmail: false` no envía correo). Con el rol `OWNER` y la contraseña, quien acepte se queda con el espacio | OWNER |
 | DELETE | `/workspaces/{workspaceId}/invitations/{invitationId}` | Revocar una invitación | OWNER |
 | GET | `/me/invitations` | Invitaciones pendientes para mi correo (informativo: se aceptan con el enlace) | sesión |
 | POST | `/invitations/preview` | Ver una invitación con su token (para mostrarla antes de iniciar sesión) | público |
@@ -373,6 +379,7 @@ Cada error de negocio responde `application/problem+json` con un `code` estable;
 | `AUTH_REFRESH_INVALID` | 401 | Refresh token inválido, vencido o ya usado (salvo repetir la última renovación en 60 s, ADR 0025). |
 | `AUTH_ACCOUNT_DISABLED` | 403 | La cuenta de usuario está deshabilitada. |
 | `NOT_A_MEMBER` | 403 | No perteneces al espacio indicado. |
+| `ACCOUNT_LEAVING` | 403 | Pediste eliminar tu cuenta: solo puedes recuperarla, elegir quién se queda con tus espacios o descargar. |
 | `ROLE_INSUFFICIENT` | 403 | Tu rol no permite esta acción. |
 | `INVITATION_EMAIL_MISMATCH` | 403 | El correo de tu cuenta no es el de la invitación. |
 | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar el correo de la cuenta. |
@@ -382,6 +389,9 @@ Cada error de negocio responde `application/problem+json` con un `code` estable;
 | `AUTH_EMAIL_TAKEN` | 409 | Ya existe una cuenta con ese correo. |
 | `ALREADY_MEMBER` | 409 | Esa persona ya es miembro del espacio. |
 | `INVITATION_PENDING` | 409 | Ya hay una invitación pendiente para ese correo. |
+| `DELETION_SCHEDULED` | 409 | No se puede invitar a un espacio que se va a eliminar o a cambiar de dueño. |
+| `LAST_WORKSPACE` | 422 | Es tu único espacio: no se puede eliminar ni pasar. |
+| `INVITATION_NOT_SENT` | 422 | No se pudo enviar la invitación a quedarse con un espacio. |
 | `ACCOUNT_IN_USE` | 409 | La cuenta se usa en recurrentes, cuotas o metas activos. |
 | `TRANSACTION_IN_USE` | 409 | El movimiento es la compra de un plan de cuotas. |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | La `Idempotency-Key` ya se usó con un cuerpo distinto. |
@@ -395,6 +405,8 @@ Cada error de negocio responde `application/problem+json` con un `code` estable;
 | `TRANSACTION_NOT_RESTORABLE` | 409 | El movimiento pertenece a una cuota, un aporte o una importación deshecha. |
 | `IMPORT_INVALID_STATE` | 409 | El lote no está en el estado que exige la operación. |
 | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña actual no coincide. |
+| `SPACE_DECISION_REQUIRED` | 422 | Falta elegir qué hacer con un espacio que tiene más miembros. |
+| `NEW_OWNER_LEAVING` | 422 | La persona elegida también va a eliminar su cuenta. |
 | `CANNOT_CHANGE_OWNER` | 422 | No se puede cambiar el rol del dueño. |
 | `CANNOT_REMOVE_OWNER` | 422 | No se puede quitar al dueño. |
 | `ACCOUNT_NAME_TAKEN` | 422 | Ya existe una cuenta con ese nombre. |

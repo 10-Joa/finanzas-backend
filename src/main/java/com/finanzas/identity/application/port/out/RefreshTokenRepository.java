@@ -2,6 +2,7 @@ package com.finanzas.identity.application.port.out;
 
 import com.finanzas.identity.domain.ActiveSession;
 import com.finanzas.identity.domain.RefreshToken;
+import com.finanzas.identity.domain.SessionStatus;
 import com.finanzas.shared.domain.UserId;
 import java.time.Instant;
 import java.util.UUID;
@@ -20,8 +21,8 @@ public interface RefreshTokenRepository {
     /** Cambia por cuál se reemplazó un token ya renovado. No toca cuándo se anuló, para que el margen no se alargue. */
     Mono<Void> replaceSuccessor(UUID id, UUID replacedBy);
 
-    /** Si la sesión (refresh token) existe, no fue anulada y no venció. Se consulta en cada petición autenticada. */
-    Mono<Boolean> isActive(UUID id);
+    /** Abierta si la sesión (refresh token) existe, no fue anulada y no venció. Se consulta en cada petición autenticada. */
+    Mono<SessionStatus> status(UUID id);
 
     /** Las sesiones abiertas de la persona, la usada más recientemente primero. */
     Flux<ActiveSession> findActive(UserId userId);

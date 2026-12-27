@@ -70,6 +70,9 @@ app:
   cleanup:
     job-enabled: ${CLEANUP_JOB_ENABLED:true}
     job-interval: 24h                     # sesiones y enlaces vencidos, importaciones sin confirmar
+  account-deletion:
+    job-enabled: ${ACCOUNT_DELETION_JOB_ENABLED:true}
+    job-interval: ${ACCOUNT_DELETION_JOB_INTERVAL:1h}   # cada cuánto se eliminan las cuentas cuyo plazo ya pasó
   rate-limit:                             # por dirección IP y ruta (crear cuenta, entrar, recuperar contraseña, invitaciones)
     max-requests: ${RATE_LIMIT_MAX_REQUESTS:30}
     window: 10m
@@ -96,4 +99,5 @@ app:
     lock-duration: 15m                    # cuánto dura el bloqueo
     max-sessions: 5                       # al abrir una más se cierra la que lleva más tiempo sin usarse
     daily-emails: ${DAILY_EMAILS:70}      # confirmaciones e invitaciones al día, entre todos. Menos que el tope del proveedor (Resend gratis: 100; Gmail: 500)
+    deletion-grace: ${ACCOUNT_DELETION_GRACE:14d}   # días para arrepentirse antes de que una cuenta se elimine de verdad
     frontend-url: ${app.frontend-url}

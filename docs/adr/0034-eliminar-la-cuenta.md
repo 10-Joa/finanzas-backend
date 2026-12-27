@@ -1,0 +1,24 @@
+# ADR 0034: Eliminar la cuenta
+
+- Estado: aceptada (paso 27).
+- Contexto: no había forma de darse de baja. La persona decidió que haya unos días para arrepentirse, que el espacio se elimine para todos o pase a otro miembro, y que el historial conserve los cambios con un nombre como «usuario eliminado 13325466».
+- Decisión 1: se programa para dentro de 14 días. Es la única acción que no se puede deshacer, y quien usara una sesión ajena no la completaría sin que su dueño lo viera: le llega un correo.
+- Decisión 1a: al pedirla se cierran todas sus sesiones. Quien elimina su cuenta espera quedar fuera. Puede volver a entrar con su contraseña, pero esa sesión solo sirve para recuperar la cuenta, cambiar lo elegido, descargar sus movimientos y salir: lo demás responde 403 `ACCOUNT_LEAVING`. Lo hace cumplir el servidor en un solo sitio (`SecurityConfig`), así que una ruta nueva nace cerrada para estas cuentas.
+- Decisión 1b: el estado se mira en cada petición y no viaja firmado en el token. Al recuperar la cuenta, la misma sesión vuelve a servir para todo.
+- Decisión 1c: para los demás miembros nada cambia hasta ese día: siguen usando los espacios compartidos.
+- Decisión 2: exige la contraseña, con 10 intentos en 15 minutos.
+- Decisión 3: por cada espacio propio con más miembros hay que decidir: pasarlo a uno de ellos, editor o visualizador, o borrarlo para todos. Sin decidirlo no se acepta la petición.
+- Decisión 4: si la persona elegida sale del espacio, o pide eliminar su propia cuenta, antes de ese día, cuenta como que se fue desde ese momento. El dueño lo sabe (`deletionReason: NEW_OWNER_LEFT`) y puede elegir a otra. Si no elige, el espacio se borra: no pasa solo a nadie más. Los demás miembros ven la fecha desde entonces. Si la persona elegida conserva su cuenta, lo elegido vuelve a valer.
+- Decisión 4.1: si en ese momento faltan menos de 3 días, la eliminación se mueve a 3 días desde entonces, para la cuenta y todo lo que depende de ella. Con un día, el dueño puede no ver el correo, y los demás perderían el espacio casi sin aviso. Vale cada vez que se va una persona elegida; con más de 3 días la fecha no se toca. Si `ACCOUNT_DELETION_GRACE` es menor, el margen es ese plazo.
+- Decisión 4a: nadie acepta ser dueño, pero lo sabe: le llega un correo con el día, y puede salir del espacio si no lo quiere. Si deja de poder recibirlo, el correo va al dueño. Solo a direcciones confirmadas, y dentro del cupo diario.
+- Decisión 4b: al pedir la baja, las invitaciones pendientes de sus espacios se anulan en la misma transacción y no se puede invitar (`DELETION_SCHEDULED`). El dueño ya decidió: nadie entra a un espacio cuya suerte está echada. Si se arrepiente, hay que volver a invitar.
+- Decisión 4c: volver a pedirlo cambia lo elegido, sin mover la fecha ni cerrar sesiones. Recuperar la cuenta y pedirlo otra vez, en cambio, empieza un plazo nuevo de 14 días.
+- Decisión 4d: a quien está eliminando su cuenta no se le puede pasar un espacio (`NEW_OWNER_LEAVING`); `leaving` en los miembros lo dice antes de elegir. Si aun así las dos cosas coinciden en el mismo instante, nadie le preguntó por ese espacio: pasa a un miembro, antes a un editor. Es de otros y no se borra sin que nadie lo decida.
+- Decisión 4e: si el dueño recupera su cuenta, o elige otra cosa para un espacio, quien contaba con él recibe un correo: ya no será suyo. Vale también para quien fue invitado de fuera y aún no respondió, porque su enlace deja de servir. Es un solo correo por persona, con todos sus espacios. No se escribe a quien ya salió del espacio o rechazó la invitación, ni a quien sigue siendo la persona elegida.
+- Decisión 4f: cada cosa que se elige es un solo correo por persona, aunque sean varios espacios. Si a la misma persona se la invita a uno y ya es miembro de otro, todo va en la invitación. Igual con el dueño: si se va quien iba a recibir varios, un solo correo los nombra todos. Ahorra envíos del cupo diario.
+- Decisión 5: los demás miembros ven la fecha en el espacio que se va a borrar. Si va a pasar a otra persona no se anuncia: no pierden nada.
+- Decisión 6: el espacio se borra de verdad y no con `deleted_at`: la persona pidió eliminar sus datos.
+- Decisión 7: la fila de la persona se queda, sin nada suyo. Sus movimientos en espacios de otros la citan, y así el historial sigue diciendo que varios cambios los hizo la misma persona. El número sale de su id.
+- Decisión 8: el historial manda `userName`, porque quien ya no es miembro no está en la lista de miembros. Vale también para quien solo salió del espacio.
+- Decisión 9: el correo solo se envía si está confirmado; si no, podría ser de otra persona.
+- Consecuencia: en el historial de otros espacios puede quedar su correo enmascarado (`a***@correo.com`), en la entrada de la invitación que recibió. En las copias de seguridad del servidor, sus datos duran lo que dure cada copia.

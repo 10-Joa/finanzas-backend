@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 26 (cambiar mi nombre e historial) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 27 (eliminar mi cuenta) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -35,6 +35,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 24 | El presupuesto del proyecto es el total que puso la persona | Hecho (G35, ADR 0031) |
 | 25 | El monto de una meta es el que puso la persona | Hecho (G36, ADR 0032) |
 | 26 | Cambiar mi nombre, y un historial que dice de cuál se trata | Hecho (G37, ADR 0033) |
+| 27 | Eliminar mi cuenta o un espacio, con 14 días para arrepentirse, y cuentas sin espacio por defecto | Hecho (G38, ADR 0034 a 0037) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
@@ -115,7 +116,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 ## 6. Deuda conocida y decisiones abiertas
 
-1. **Base de datos:** los cambios van en una migración nueva (`V13__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
+1. **Base de datos:** los cambios van en una migración nueva (`V15__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
 2. **Reactivar cuentas/categorías archivadas**: resuelto en el paso 20 (ADR 0026).
 3. **`GET /me/invitations` es informativo** (no trae token ni id); la invitación se acepta solo con el enlace. Ver ADR 0008.
 4. **Tipo de cambio escrito en un movimiento**: resuelto en el paso 22 (ADR 0028). El servidor no lo guarda solo; lo hace la web con `PUT /exchange-rates`.
@@ -150,7 +151,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | Archivo | Uso |
 |---|---|
 | `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14`; la 16 va sola) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
-| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14,16}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
+| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14,16,17}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.
 
@@ -177,6 +178,7 @@ for p, ops in d['paths'].items():
 - No usar APIs de AssertJ o Java más nuevos que los del arnés sin comprobar (por ejemplo `singleElement()` no existe en AssertJ 3.14).
 - La moneda de «hoy» depende de la zona del espacio: usar `clock.instant().atZone(zona).toLocalDate()` (no `LocalDate.now(clock)`).
 - En Postman: los tokens caducan (~15 min), las variables de colección quedan vacías al importar de nuevo, y hay que ejecutar la colección **entera y en orden**.
+- Una prueba que registra más de 10 cuentas necesita `app.rate-limit.max-registrations`: con el `.env` de desarrollo pasa sin él, y en la CI no.
 - Documentación duplicada por retomar a medias: antes de escribir un ADR o una sección `G`, comprobar que no exista ya (`ls docs/adr`, `grep -n '^## G' docs/03-BACK.md`).
 - Enviar a medias la carpeta 00 de una colección daba 400 sin explicación: `BAD_REQUEST` si falta un id (se envía `{{variable}}` tal cual) o `VALIDATION_ERROR` si es de otro espacio. Desde `gen_paso10.py` la colección renueva el token sola, borra los ids viejos y dice qué petición falta. Esos scripts van en **cada petición**: el script general de la colección no llenó las fechas en el Postman de la persona, aunque en newman sí. **Cada título termina con la respuesta esperada**, por ejemplo «(201)».
 - En los scripts de Postman no existe `Intl` (newman): calcular las fechas de Lima restando 5 horas a UTC.

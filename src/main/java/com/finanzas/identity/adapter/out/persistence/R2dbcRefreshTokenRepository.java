@@ -3,6 +3,7 @@ package com.finanzas.identity.adapter.out.persistence;
 import com.finanzas.identity.application.port.out.RefreshTokenRepository;
 import com.finanzas.identity.domain.ActiveSession;
 import com.finanzas.identity.domain.RefreshToken;
+import com.finanzas.identity.domain.SessionStatus;
 import com.finanzas.shared.domain.UserId;
 import io.r2dbc.spi.Row;
 import java.time.Instant;
@@ -47,13 +48,13 @@ class R2dbcRefreshTokenRepository implements RefreshTokenRepository {
     }
 
     @Override
-    public Mono<Boolean> isActive(UUID id) {
-        return db.sql("SELECT 1 AS one FROM refresh_tokens t JOIN users u ON u.id = t.user_id "
+    public Mono<SessionStatus> status(UUID id) {
+        return db.sql("SELECT u.deletion_at IS NOT NULL AS leaving FROM refresh_tokens t JOIN users u ON u.id = t.user_id "
                         + "WHERE t.id = :id AND t.revoked_at IS NULL AND t.expires_at > now() AND u.disabled_at IS NULL")
                 .bind("id", id)
-                .map((row, metadata) -> 1)
+                .map((row, metadata) -> Boolean.TRUE.equals(row.get("leaving", Boolean.class)) ? SessionStatus.LEAVING : SessionStatus.OPEN)
                 .first()
-                .hasElement();
+                .defaultIfEmpty(SessionStatus.CLOSED);
     }
 
     @Override

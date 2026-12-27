@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.finanzas.identity.domain.EmailVerificationToken;
 import com.finanzas.identity.domain.PasswordResetToken;
+import com.finanzas.identity.domain.SessionStatus;
 import com.finanzas.identity.domain.User;
 import java.time.temporal.ChronoUnit;
 import org.springframework.dao.DuplicateKeyException;
@@ -157,9 +158,9 @@ class R2dbcSessionsAndInvitationsTest {
     @Test
     void una_cuenta_deshabilitada_pierde_sus_sesiones() {
         RefreshToken token = open();
-        assertThat(tokens.isActive(token.id()).block()).isTrue();
+        assertThat(tokens.status(token.id()).block()).isEqualTo(SessionStatus.OPEN);
         sql("UPDATE users SET disabled_at = now() WHERE id = '" + user.value() + "'");
-        assertThat(tokens.isActive(token.id()).block()).isFalse();
+        assertThat(tokens.status(token.id()).block()).isEqualTo(SessionStatus.CLOSED);
     }
 
     @Test

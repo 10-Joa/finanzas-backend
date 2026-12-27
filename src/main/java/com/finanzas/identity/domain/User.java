@@ -8,14 +8,14 @@ import java.util.UUID;
 
 /** Persona con cuenta en el sistema. La contraseña se guarda solo como hash. */
 public record User(UserId id, EmailAddress email, String passwordHash, String name, String locale, Instant disabledAt,
-                   Instant emailVerifiedAt) {
+                   Instant emailVerifiedAt, Instant deletionAt) {
 
     public static User register(EmailAddress email, String passwordHash, String name) {
-        return new User(new UserId(UUID.randomUUID()), email, passwordHash, cleanName(name), "es-PE", null, null);
+        return new User(new UserId(UUID.randomUUID()), email, passwordHash, cleanName(name), "es-PE", null, null, null);
     }
 
     public User renamed(String newName) {
-        return new User(id, email, passwordHash, cleanName(newName), locale, disabledAt, emailVerifiedAt);
+        return new User(id, email, passwordHash, cleanName(newName), locale, disabledAt, emailVerifiedAt, deletionAt);
     }
 
     private static String cleanName(String name) {
@@ -30,7 +30,23 @@ public record User(UserId id, EmailAddress email, String passwordHash, String na
     }
 
     public User withEmailVerified(Instant at) {
-        return new User(id, email, passwordHash, name, locale, disabledAt, at);
+        return new User(id, email, passwordHash, name, locale, disabledAt, at, deletionAt);
+    }
+
+    /** {@code at}: cuándo se elimina la cuenta. null: la persona se arrepintió. */
+    public User withDeletion(Instant at) {
+        return new User(id, email, passwordHash, name, locale, disabledAt, emailVerifiedAt, at);
+    }
+
+    /** Ya no se puede entrar ni saber de quién era. El id se conserva: lo que hizo en espacios de otros sigue siendo de alguien. */
+    public User erased(Instant at) {
+        String number = "%08d".formatted(Math.floorMod(id.value().hashCode(), 100_000_000));
+        return new User(id, new EmailAddress("eliminado-" + id.value() + "@usuario.invalid"), "{bcrypt}eliminado",
+                "Usuario eliminado " + number, locale, at, null, null);
+    }
+
+    public boolean isDeletionDue(Instant now) {
+        return deletionAt != null && isEnabled() && !deletionAt.isAfter(now);
     }
 
     public boolean isEmailVerified() {
