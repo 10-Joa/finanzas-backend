@@ -228,7 +228,7 @@ info:
     `PUT /account-types/{typeId}`, `DELETE /account-types/{typeId}` |
 
     | Cuotas | `GET /installment-plans`, `GET /installment-plans/{planId}`, `DELETE /installment-plans/{planId}`,
-    `POST /installment-plans/{planId}/installments/{number}/pay` |
+    `PUT /installment-plans/{planId}/installments/{number}/paid`, `POST /installment-plans/{planId}/installments/{number}/pay` |
 
     | Editar ficha | `PUT /savings/goals/{goalId}/profile`, `POST /savings/goals/{goalId}/cover`, `POST /savings/goals/{goalId}/places`,
     `DELETE /savings/goals/{goalId}/places/{placeId}`, `POST /savings/goals/{goalId}/items`, `PUT /savings/goals/{goalId}/items/{itemId}`,
@@ -464,6 +464,9 @@ info:
   - code: FILE_TOO_LARGE
     status: 422
     when: El archivo supera el tamaño máximo.
+  - code: BACKUP_INVALID
+    status: 422
+    when: El archivo no es una copia de seguridad, está incompleto o tiene datos que no son válidos.
   - code: AUTH_TOO_MANY_ATTEMPTS
     status: 429
     when: Demasiados intentos; espera un momento.
@@ -532,6 +535,10 @@ tags:
   description: '**Importación CSV (fase 7).** Subir, previsualizar, confirmar y deshacer una importación de movimientos.
     *(módulo: imports)*'
   x-module: imports
+- name: Backups
+  description: '**Copia de seguridad.** Descargar un espacio entero en un archivo y volver a cargarlo como un espacio nuevo. Pantallas:
+    Ajustes. *(módulo: backups)*'
+  x-module: backups
 - name: Audit
   description: '**Historial de cambios.** Historial del espacio; cada entrada guarda el `requestId` de la petición
     que hizo el cambio. *(módulo: audit)*'
@@ -2453,7 +2460,7 @@ paths:
         - Tu nombre, tu correo, tu contraseña y tus sesiones se borran, y el correo queda libre para otra cuenta
 
         - Mientras tanto tu sesión solo sirve para `GET /me`, `POST` y `DELETE /me/deletion`, `GET /workspaces`, sus miembros,
-        `GET /reports/export.csv` y cerrar sesión. Lo demás responde 403 `ACCOUNT_LEAVING`
+        `GET /reports/export.csv`, `GET /backups` y cerrar sesión. Lo demás responde 403 `ACCOUNT_LEAVING`
 
         - Los demás miembros siguen usando los espacios compartidos con normalidad
 
@@ -5644,6 +5651,119 @@ paths:
       - Cuotas
       x-error-codes:
       - PLAN_HAS_PAYMENTS
+  /installment-plans/{planId}/installments/{number}/paid:
+    put:
+      tags:
+      - Installments
+      operationId: markInstallment
+      summary: Marcar una cuota como pagada o pendiente, sin registrar un pago
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: 39fba1e0-7874-5189-b964-0072854bf2bc
+        description: Id del plan de cuotas (de `GET /installment-plans`).
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+          example: 1
+        description: Número de la cuota dentro del plan (1 a n).
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkInstallmentRequest'
+        description: Si está pagada y, si se sabe, con qué pago de la tarjeta.
+      responses:
+        '200':
+          description: La cuota, como quedó.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Installment'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Dice que una cuota ya está pagada, o que aún no. No mueve dinero: eso lo hace el pago de la tarjeta.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Cuotas
+
+
+        **Reglas de negocio:**
+
+        - El banco cobra la tarjeta entera, con las cuotas dentro: el dinero se registra una vez, como transferencia hacia la
+        tarjeta (`POST /transactions`)
+
+        - Con `paymentTransactionId` la cuota queda unida a ese pago. Un pago puede cubrir varias. Si se borra, todas vuelven a
+        PENDING
+
+        - Lo que `actualAmount` supere al capital de la cuota es interés: se carga a la tarjeta como egreso en «Intereses y
+        comisiones». Al volver la cuota a PENDING, ese cargo se borra
+
+        - Con `paid: false` la cuota vuelve a PENDING; si ya lo estaba, no pasa nada
+
+        - Una cuota pagada con `POST …/pay` tiene su propio movimiento (`paidSeparately`): se deshace borrándolo
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `INSTALLMENT_ALREADY_PAID` | 409 | La cuota ya está pagada |
+
+        | `INSTALLMENT_PAID_SEPARATELY` | 409 | Tiene su propio pago: se deshace borrando ese movimiento |
+
+        | `AMOUNT_MUST_BE_POSITIVE` | 422 | Monto cero o negativo |
+
+        | `EXCHANGE_RATE_REQUIRED` | 422 | Hay interés, la tarjeta está en otra moneda y no hay tipo de cambio |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Marca la cuota 1 con `paid: true`
+
+        2. Verifica en `GET /transactions` que no aparece ningún pago
+
+        3. Envía `paid: false`: vuelve a PENDING'
+      x-screens:
+      - Cuotas
+      x-error-codes:
+      - INSTALLMENT_ALREADY_PAID
+      - INSTALLMENT_PAID_SEPARATELY
+      - AMOUNT_MUST_BE_POSITIVE
+      - EXCHANGE_RATE_REQUIRED
   /installment-plans/{planId}/installments/{number}/pay:
     post:
       tags:
@@ -9507,6 +9627,193 @@ paths:
       - Reportes
       x-error-codes:
       - IMPORT_INVALID_STATE
+  /backups:
+    get:
+      tags:
+      - Backups
+      operationId: downloadBackup
+      summary: Descargar la copia de seguridad del espacio
+      description: 'Descarga el espacio activo entero en un archivo que después se puede cargar con `POST /backups/restore`.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio (`GET /workspaces`). Rol mínimo: **OWNER**.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Lleva los ajustes del espacio y sus cuentas, tarjetas, categorías, movimientos, tipos de cambio, fijos, cuotas, metas con sus fotos, proyectos y presupuestos, también lo borrado
+
+        - No lleva los miembros, las invitaciones, las importaciones ni el historial
+
+        - Es texto: una línea JSON por cada cosa. La primera dice de qué espacio es, cuándo se hizo y cuánto tiene (`counts`, sin contar lo borrado); la última, cuántas líneas hay, para saber si está cortado
+
+        - El archivo no va cifrado: quien lo tenga puede leerlo
+
+        - Hasta 100 MB, el mismo tope que al cargarla. Máximo 10 copias en 10 minutos, entre descargar y cargar
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `ROLE_INSUFFICIENT` | 403 | No eres el dueño del espacio |
+
+        | `FILE_TOO_LARGE` | 422 | La copia pasa de 100 MB |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Demasiadas copias seguidas o a la vez |
+
+
+        **Siempre posibles:** `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` (403).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Con Try it out pulsa **Download file**'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: El archivo de la copia. Su nombre va en `Content-Disposition`.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-required-role: OWNER
+      x-screens:
+      - Ajustes
+  /backups/restore:
+    post:
+      tags:
+      - Backups
+      operationId: restoreBackup
+      summary: Cargar una copia de seguridad
+      description: 'Crea un espacio nuevo con lo que trae una copia de `GET /backups`. Quien la carga es su dueño y su único miembro.
+
+
+        **Acceso:** requiere sesión (token). No lleva `X-Workspace-Id`: puede cargarla quien no tiene ningún espacio.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Siempre crea un espacio, con ids nuevos: nada de lo que ya existe cambia, y la misma copia se puede cargar varias veces
+
+        - O se carga entera o no se guarda nada
+
+        - `name` le pone otro nombre; sin él, conserva el de la copia
+
+        - Con `replaceWorkspaceId`, el espacio nuevo sustituye a ese: queda por eliminarse para todos sus miembros, igual que con `POST /workspaces/{workspaceId}/deletion`, y durante 14 días se puede recuperar. Hay que ser su dueño y enviar `password`
+
+        - Los movimientos quedan a nombre de quien la carga
+
+        - Los fijos siguen desde la fecha que tenían: si la copia es antigua, se registran los meses que faltan
+
+        - Hasta 100 MB. Máximo 10 copias en 10 minutos, entre descargar y cargar
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `BACKUP_INVALID` | 422 | No es una copia, está incompleta, es de una versión más nueva o tiene datos que no son válidos |
+
+        | `FILE_TOO_LARGE` | 422 | Pasa de 100 MB |
+
+        | `CURRENT_PASSWORD_INCORRECT` | 422 | La contraseña no coincide |
+
+        | `NOT_A_MEMBER` | 403 | No perteneces al espacio que quieres sustituir |
+
+        | `ROLE_INSUFFICIENT` | 403 | No eres el dueño del espacio que quieres sustituir |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Demasiadas copias seguidas o a la vez, o demasiados intentos de contraseña |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Descarga una copia con `GET /backups`
+
+        2. Elígela en `file` y ejecuta
+
+        3. Ejecuta `GET /workspaces`: hay un espacio más'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        description: El archivo de la copia y, si hace falta, cómo cargarla.
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                name:
+                  type: string
+                  maxLength: 120
+                  description: Nombre del espacio nuevo. Sin él, el de la copia.
+                  example: Casa (copia)
+                replaceWorkspaceId:
+                  type: string
+                  format: uuid
+                  description: Espacio tuyo al que sustituye. Sin él, no sustituye a ninguno.
+                  example: bd9d5732-74f6-5c96-9789-51d088fa0444
+                password:
+                  type: string
+                  format: password
+                  description: Tu contraseña. Obligatoria con `replaceWorkspaceId`.
+                  example: MiClave2026
+      responses:
+        '201':
+          description: El espacio nuevo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RestoredWorkspace'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+      x-screens:
+      - Ajustes
   /audit-log:
     get:
       tags:
@@ -11502,8 +11809,14 @@ components:
         paymentTransactionId:
           type: string
           format: uuid
-          description: Movimiento que registró el pago.
+          description: Movimiento con el que se pagó. Puede ser el pago de la tarjeta entera, el mismo en varias cuotas.
+            Falta si la cuota solo se marcó como pagada.
           example: 2e0dd6b0-4cee-5273-a357-f2a5583f6769
+        paidSeparately:
+          type: boolean
+          description: Solo en una cuota pagada. `true` si tiene su propio pago (`POST …/pay`), que se deshace borrando
+            ese movimiento.
+          example: false
       required:
       - number
       - dueDate
@@ -11666,6 +11979,25 @@ components:
       required:
       - dueDate
       description: Lo que de verdad pasó con la próxima vez de una regla recurrente.
+    MarkInstallmentRequest:
+      type: object
+      properties:
+        paid:
+          type: boolean
+          description: '`true`: pagada. `false`: vuelve a pendiente.'
+          example: true
+        actualAmount:
+          type: number
+          description: Lo que cobró el banco por esta cuota, en la moneda de la tarjeta. Si se omite, el monto estimado.
+          example: 570.1
+        paymentTransactionId:
+          type: string
+          format: uuid
+          description: Pago de la tarjeta, ya hecho, que incluye esta cuota. Si se omite, la cuota solo se marca.
+          example: 2e0dd6b0-4cee-5273-a357-f2a5583f6769
+      required:
+      - paid
+      description: Marcar una cuota como pagada o pendiente.
     PayInstallmentRequest:
       type: object
       properties:
@@ -12944,6 +13276,22 @@ components:
       - lastUsedAt
       - current
       description: Una sesión abierta de tu cuenta.
+    RestoredWorkspace:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Id del espacio nuevo.
+          example: bd9d5732-74f6-5c96-9789-51d088fa0444
+        name:
+          type: string
+          description: Cómo se llama.
+          example: Casa (copia)
+      description: El espacio que se creó al cargar una copia.
     AuditEntry:
       type: object
       properties:
@@ -12972,7 +13320,7 @@ components:
           example: 15653d09-ab97-5d5b-adc4-29cc1ecf7e3e
         action:
           type: string
-          description: 'Qué ocurrió: CREATE, UPDATE, DELETE, CONFIRM, RESTORE, PAY o UNDO.'
+          description: 'Qué ocurrió: CREATE, UPDATE, DELETE, CONFIRM, RESTORE, PAY, REOPEN o UNDO.'
           example: UPDATE
         changes:
           type: object

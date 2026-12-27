@@ -30,7 +30,7 @@ spring:
       mail.smtp.writetimeout: 10000
   webflux:
     multipart:
-      max-disk-usage-per-part: 10MB       # tope de cada archivo subido (importaciones; las fotos, 5 MB)
+      max-disk-usage-per-part: 100MB      # el de las copias de seguridad; importaciones (10 MB) y fotos (5 MB) ponen el suyo
       max-parts: 5
   reactor:
     context-propagation: auto             # propaga el X-Request-Id (MDC) entre hilos de WebFlux

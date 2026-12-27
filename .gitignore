@@ -45,7 +45,8 @@ application-local.yml
 application-local.properties
 *.log
 logs/
-backups/
+/backups/
+*.finanzas
 .DS_Store
 Thumbs.db
 
