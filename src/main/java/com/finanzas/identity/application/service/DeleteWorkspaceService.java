@@ -64,13 +64,19 @@ class DeleteWorkspaceService implements DeleteWorkspaceUseCase {
     public Mono<WorkspaceView> request(UserId owner, WorkspaceId workspaceId, String password) {
         return access.require(owner, workspaceId, Role.OWNER)
                 .then(Mono.defer(() -> passwords.confirm(owner, password)))
-                .then(Mono.defer(() -> tx.inTransaction(reserve(owner, workspaceId).flatMap(space -> space.isBeingDeleted()
-                        ? Mono.empty()   // la fecha no se mueve
-                        : handover.requireAnother(owner, workspaceId)
-                                .then(Mono.defer(() -> invitations.revokeAll(workspaceId, clock.instant())))
-                                .then(Mono.defer(() -> deletions.scheduleWorkspace(workspaceId, clock.instant().plus(properties.deletionGrace()))))))))
+                .then(Mono.defer(() -> tx.inTransaction(schedule(owner, workspaceId))))
                 .then(Mono.defer(() -> view(workspaceId)))
                 .doOnSuccess(done -> log.info("Eliminación de espacio programada user={} workspace={}", owner.value(), workspaceId.value()));
+    }
+
+    /** Dentro de una transacción, con la contraseña ya comprobada. */
+    Mono<Void> schedule(UserId owner, WorkspaceId workspaceId) {
+        return reserve(owner, workspaceId).flatMap(space -> space.isBeingDeleted()
+                ? Mono.empty()   // la fecha no se mueve
+                : handover.requireAnother(owner, workspaceId)
+                        .then(Mono.defer(() -> invitations.revokeAll(workspaceId, clock.instant())))
+                        .then(Mono.defer(() -> deletions.scheduleWorkspace(workspaceId, clock.instant().plus(properties.deletionGrace())))))
+                .then();
     }
 
     @Override
