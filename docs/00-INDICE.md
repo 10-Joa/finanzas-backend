@@ -10,8 +10,8 @@ Aplicación web (PWA) para llevar finanzas personales, que reemplaza un Excel: i
 
 | Documento | Contiene | Adjúntalo cuando vayas a trabajar en |
 |---|---|---|
-| `01-BD.md` | Esquema real (V1 a V13), convenciones, reglas de integridad, modelo por módulo, cómo levantar Postgres | Migraciones, consultas, reportes SQL |
-| `02-API.md` | Contrato OpenAPI: convenciones, las 120 operaciones, flujos de invitación y contraseña, reportes | Controladores, DTOs, cliente del frontend |
+| `01-BD.md` | Esquema real (V1 a V15), convenciones, reglas de integridad, modelo por módulo, cómo levantar Postgres | Migraciones, consultas, reportes SQL |
+| `02-API.md` | Contrato OpenAPI: convenciones, las 126 operaciones, flujos de invitación y contraseña, reportes | Controladores, DTOs, cliente del frontend |
 | `03-BACK.md` | Estado del código, arquitectura hexagonal y modular, seguridad, reglas de dominio, buenas prácticas, pruebas, próximos pasos | Casos de uso, dominio, adaptadores |
 | `04-FRONT.md` | Pantallas, principios de experiencia, tokens de diseño, arquitectura Angular, responsive, integración con el API | Interfaz |
 | `05-PLAN.md` | Plan paso a paso para terminar el back y el front: estado, reglas de trabajo, cada paso con endpoints, reglas, piezas, trampas y pruebas, decisiones abiertas y cómo retomar en un chat nuevo | Al retomar el trabajo o planificar el siguiente paso |
@@ -23,8 +23,8 @@ Cada uno incluye las reglas de negocio, así que se entiende solo. Documento his
 | Pieza | Estado |
 |---|---|
 | Diseño visual (canvas, 41 pantallas) | Hecho: https://claude.ai/artifact/TMDvXHitrpQAwcAWptof5y |
-| Base de datos | Migraciones de Flyway V1 a V13 (`src/main/resources/db/migration`); se aplican solas al arrancar el API |
-| Contrato del API | Hecho: 83 rutas, 120 operaciones, validado; todas implementadas |
+| Base de datos | Migraciones de Flyway V1 a V15 (`src/main/resources/db/migration`); se aplican solas al arrancar el API |
+| Contrato del API | Hecho: 87 rutas, 126 operaciones, validado; todas implementadas |
 | Backend | Pasos 0 (fundación), 1 y 1b (autenticación con JWT RS256 y sesiones revocables) en el repositorio; paso 2 (espacios, miembros e invitaciones, filtro `X-Workspace-Id`) entregado y probado con Postman; paso 3 (cuentas, estados de tarjeta y categorías) probado con Postman; paso 4 (movimientos, tipos de cambio y saldos) probado con Postman; paso 5 (reportes del Resumen y la Semana) probado con Postman; paso 6 (gastos recurrentes y su job) probado con Postman; paso 7 (compras en cuotas) probado con Postman; paso 8 (proyectos) probado con Postman; paso 9A (metas de ahorro y aportes) probado con Postman; paso 9B (avance, simulador y foto de las metas) probado con Postman; paso 10 (reportes completos y exportación CSV) probado con Postman; pasos 11 a 13 (presupuestos, importación, historial, sesiones, límites, Flyway y despliegue) probados con Postman. **Backend terminado, salvo elegir cómo se envía el correo real** |
 | Frontend | Pasos F0 (fundación), F1 (acceso), F2 (espacios y ajustes), F3 (cuentas y categorías), F4A (registrar movimientos), F4B (Semana y Resumen), F5 (cuotas y fijos), F6 (proyectos), F7 (metas de ahorro), F8 (reportes) y F9 (presupuestos, importación e historial) hechos en `finanzas-web`. Estado y plan: `finanzas-web/docs/02-PLAN.md` |
 | Docker | `finanzas-deploy`: PostgreSQL 17 + Mailpit (+ API opcional) |
@@ -86,7 +86,7 @@ docker run -d --name finanzas-postgres -e POSTGRES_DB=finanzas -e POSTGRES_USER=
 | Tarjetas en el balance | Configurable por espacio; por defecto "al pagar" |
 | Zona horaria y semana | Configurables por espacio; zona detectada al crear, sin cambio automático |
 | Monedas | Moneda base y moneda por cuenta; tipo de cambio editable por movimiento con equivalente guardado; símbolo según la moneda |
-| Espacios y roles | Cada persona con su espacio propio; Dueño, Editor, Visualizador; sin administrador global con acceso a finanzas |
+| Espacios y roles | Cada persona con los espacios que cree o a los que la inviten; Dueño, Editor, Visualizador; sin administrador global con acceso a finanzas |
 | Invitaciones | Por correo, enlace de un solo uso; si no hay cuenta se crea al aceptar |
 | Contraseñas | Recuperación por correo con respuesta genérica; cambio dentro de Ajustes |
 | Correo | Puerto con adaptador (SMTP o proveedor); Mailpit en desarrollo; Gmail para probar; Resend con dominio propio al publicar (ADR 0021) |
