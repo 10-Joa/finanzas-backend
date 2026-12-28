@@ -2417,3 +2417,11 @@ El `workspace_id` y la estructura de roles existen desde la fase 1 aunque las in
 4. Reportes mínimos: Resumen mensual, Semana, saldos por cuenta.
 5. Para cada endpoint: caso de uso en `port.in`, puertos en `port.out`, dominio con pruebas, adaptador web contra el contrato y repositorio R2DBC (siempre con `WorkspaceId`); pruebas de adaptadores con Testcontainers (agregar la dependencia entonces).
 6. Primer build de Gradle: confirmar dependencias y corregir lo que haga falta.
+
+## G43. Paso 32 implementado: prueba piloto en Docker
+
+**Estado:** hecho. Decisiones en `docs/adr/0044`; cómo se usa, en `piloto/README.md`. No cambia el contrato, la base ni el código del API.
+
+- **`piloto/compose.yaml`:** `db` → `usuarios` (ejecuta `db/usuarios.sql` y termina) → `api` (perfil `prod`) → `web`. Cada uno espera a que el anterior esté listo.
+- **`piloto/piloto.sh`:** crea las contraseñas y las claves, toma el correo del `.env`, y levanta, actualiza, copia o detiene. Tras arrancar repite `usuarios`, para que el API no lea `flyway_schema_history`.
+- **La web:** la imagen la crea `finanzas-web/Dockerfile`. Es el único proxy delante del API (`TRUSTED_PROXIES=1`).

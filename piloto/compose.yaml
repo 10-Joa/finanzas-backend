@@ -1,0 +1,102 @@
+# El piloto: la app entera en tu equipo, como si estuviera publicada, con su propia base. Se maneja con piloto.sh (README.md)
+name: finanzas-piloto
+
+services:
+  db:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: finanzas
+      POSTGRES_USER: dueno
+      POSTGRES_PASSWORD: ${DB_MIGRATION_PASSWORD:?Usa piloto.sh}
+    volumes:
+      - datos:/var/lib/postgresql/data
+    ports:
+      - 127.0.0.1:${PUERTO_BASE:-5433}:5432 # para mirarla con DBeaver
+    healthcheck:
+      test: pg_isready -q -h 127.0.0.1 -U dueno -d finanzas
+      interval: 3s
+      timeout: 3s
+      retries: 30
+
+  # Crea el usuario del API, que solo lee y escribe datos, y termina. Se puede repetir
+  usuarios:
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: finanzas
+      PGUSER: dueno
+      PGPASSWORD: ${DB_MIGRATION_PASSWORD:?Usa piloto.sh}
+      DB_USER: api
+      DB_PASSWORD: ${DB_PASSWORD:?Usa piloto.sh}
+    volumes:
+      - ../db/usuarios.sql:/usuarios.sql:ro
+    entrypoint: [psql, -q, -f, /usuarios.sql]
+
+  api:
+    build: ..
+    restart: unless-stopped
+    depends_on:
+      usuarios:
+        condition: service_completed_successfully
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: db
+      DB_NAME: finanzas
+      DB_USER: api
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_MIGRATION_USER: dueno
+      DB_MIGRATION_PASSWORD: ${DB_MIGRATION_PASSWORD}
+      DB_SSL_MODE: disable # la misma red de Docker
+      FRONTEND_URL: http://localhost:${PUERTO_WEB:-8081}
+      TRUSTED_PROXIES: 1 # el nginx de la web
+      RECURRING_JOB_INTERVAL: 1m
+      JWT_PRIVATE_KEY_LOCATION: /etc/secrets/private.pem
+      JWT_PUBLIC_KEY_LOCATION: /etc/secrets/public.pem
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_AUTH: ${MAIL_AUTH:-true}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
+      MAIL_API_KEY: ${MAIL_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:?Usa piloto.sh}
+    volumes:
+      - ./secretos:/etc/secrets:ro
+    mem_limit: 512m # lo mismo que tendrá publicada
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:8080/actuator/health/readiness
+      interval: 5s
+      timeout: 5s
+      retries: 40
+
+  web:
+    build: ${CARPETA_WEB:-../../finanzas-web}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - 127.0.0.1:${PUERTO_WEB:-8081}:8080
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: wget -q -O /dev/null http://127.0.0.1:8080/
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Solo si no hay un correo real: guarda lo que la app enviaría, y se lee en el navegador
+  mailpit:
+    image: axllent/mailpit:latest@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    profiles: [mailpit]
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:${PUERTO_CORREO:-8026}:8025
+
+volumes:
+  datos: # aquí viven tus datos: no se borran al detener ni al actualizar

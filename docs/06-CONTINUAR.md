@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 31 (límites de uso y perfil de producción) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 32 (prueba piloto en Docker) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -40,6 +40,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 29 | Color de la app en la cuenta, y crear la base a mano (`db/README.md`) | Hecho (G40, ADR 0040 y 0041) |
 | 30 | Mensajes y correos en inglés, y el idioma en la cuenta | Hecho (G41, ADR 0042) |
 | 31 | Límites de uso, correcciones de la revisión y perfil de producción | Hecho (G42, ADR 0043) |
+| 32 | Prueba piloto en Docker: web, API y base, como publicadas | Hecho (G43, ADR 0044) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
@@ -135,7 +136,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 12. **`EMAIL_VERIFICATION=false` es solo para pruebas:** las cuentas nacen confirmadas. Las colecciones 1 a 14 lo necesitan, porque registran cuentas `@correo.com`, un dominio real. Al publicar debe quedar en `true`. **Pendiente para las pruebas de extremo a extremo con el front:** el flujo completo con correo real (registro, confirmar, invitar y aceptar). Con Gmail se comprobó que el correo de confirmación llega; el resto, con Mailpit.
 13. **El registro responde `AUTH_EMAIL_TAKEN`**, que revela si un correo tiene cuenta. Es cómodo y habitual; el límite por IP frena las consultas en masa. Aceptado.
 14. **Listas sin paginar** (tipos de cambio, planes de cuotas, proyectos; ARQ-04): paginarlas cambia el contrato. Con el uso de una familia no hace falta.
-15. **Publicar:** el perfil `prod` está hecho y probado en local (ADR 0043). Las variables, y lo que solo se puede comprobar al publicar, están en `07-DESPLIEGUE.md`.
+15. **Publicar:** el perfil `prod` está hecho y probado en local (ADR 0043). Las variables, y lo que solo se puede comprobar al publicar, están en `07-DESPLIEGUE.md`. El piloto local (`piloto/README.md`) ya usa ese perfil. Al publicar, Vercel y Render siguen la rama `produccion` (ADR 0044).
 
 ## 7. Cómo continuar (frontend)
 

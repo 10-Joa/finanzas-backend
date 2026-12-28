@@ -36,6 +36,10 @@ Las colecciones de Postman están en `postman/`. `bash postman/run-postman.sh 6`
 
 El contrato describe los 131 endpoints, todos implementados. Cómo configurarlo para publicarlo: `docs/07-DESPLIEGUE.md`.
 
+## Prueba piloto
+
+`bash piloto/piloto.sh` levanta la web, el API y la base como si estuvieran publicados, en http://localhost:8081 y con sus propios datos: `piloto/README.md`.
+
 ## Estructura
 
 `src/main/java/com/finanzas/<módulo>/{api, domain, application/{port/in, port/out, service}, adapter/{in, out}}`. Módulos: `identity`, `ledger`, `recurring`, `installments`, `projects`, `savings`, `reports`, `imports`, `budgets`, `audit`, `backups`, más `shared` y `bootstrap`. Cada paquete tiene un `package-info.java` que explica qué va ahí. Las reglas de arquitectura se verifican en `ArchitectureTest`.
