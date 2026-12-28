@@ -9,3 +9,4 @@ build
 backups
 keys
 **/*.pem
+piloto

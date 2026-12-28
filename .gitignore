@@ -60,3 +60,6 @@ keys/
 
 ### Informes de revisión: pueden describir fallos sin corregir (solo locales) ###
 docs/revision-*.md
+
+### Piloto: sus contraseñas y claves ###
+piloto/secretos/
