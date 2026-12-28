@@ -6,7 +6,10 @@ import com.finanzas.shared.application.RequestIdContext;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.ValidationException;
 import io.r2dbc.spi.R2dbcNonTransientResourceException;
+import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ProblemDetail;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -58,5 +61,16 @@ class GlobalExceptionHandlerTest {
         assertThat(p.getStatus()).isEqualTo(500);
         assertThat(p.getDetail()).doesNotContain("clave-secreta-interna").contains(ID);
         assertThat(p.getProperties()).containsEntry("code", "INTERNAL_ERROR").containsEntry("requestId", ID);
+    }
+
+    @Test
+    void responde_en_el_idioma_de_la_peticion() {
+        ServerWebExchange english = MockServerWebExchange.from(MockServerHttpRequest.get("/x").header("Accept-Language", "en-US,en;q=0.9,es;q=0.8").build());
+        ProblemDetail p = handler.domainValidation(new ValidationException("name", "El nombre es obligatorio"), english);
+        assertThat(p.getTitle()).isEqualTo("Invalid request");
+        assertThat(p.getDetail()).isEqualTo("Enter a name");
+        assertThat(p.getProperties()).containsEntry("code", "VALIDATION_ERROR")
+                .containsEntry("errors", List.of(Map.of("field", "name", "message", "Enter a name")));
+        assertThat(handler.domainValidation(new ValidationException("name", "El nombre es obligatorio"), exchange()).getDetail()).isEqualTo("El nombre es obligatorio");
     }
 }

@@ -38,6 +38,7 @@ class AccountTypeServicesTest {
         assertThat(taken("CAJA")).isEqualTo("ACCOUNT_TYPE_NAME_TAKEN");
         assertThat(taken("efectivo")).isEqualTo("ACCOUNT_TYPE_NAME_TAKEN");
         assertThat(taken("Tarjeta de crédito")).isEqualTo("ACCOUNT_TYPE_NAME_TAKEN");
+        assertThat(taken("savings account")).isEqualTo("ACCOUNT_TYPE_NAME_TAKEN");
         assertThat(Expect.thrown(ValidationException.class, () -> type("x".repeat(41))).field()).isEqualTo("name");
         assertThat(s.manageTypes.rename(s.editor(), box.id(), "caja").block().name()).isEqualTo("caja");
         type("Inversión");
@@ -91,6 +92,9 @@ class AccountTypeServicesTest {
                 () -> s.manageAccounts.create(s.editor(), account("interbank", "CUSTOM", box.id(), "PEN")).block()).code()).isEqualTo("ACCOUNT_NAME_TAKEN");
         assertThat(s.catalog.accounts(s.viewer()).map(AccountName::label).collectList().block()).containsExactly(
                 "Interbank (Tarjeta de crédito PEN)", "Interbank (Cuenta de ahorro PEN)", "INTERBANK (Cuenta de ahorro USD)",
+                "Interbank (Caja PEN)", "Billetera");
+        assertThat(s.catalog.accounts(s.viewer()).map(AccountName::englishLabel).collectList().block()).containsExactly(
+                "Interbank (Credit card PEN)", "Interbank (Savings account PEN)", "INTERBANK (Savings account USD)",
                 "Interbank (Caja PEN)", "Billetera");
     }
 }

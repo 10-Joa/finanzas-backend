@@ -48,8 +48,8 @@ public class FakeProjectLedger implements LedgerFacade, ProjectPaymentsQueryPort
     }
 
     @Override
-    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String name) {
-        return name.equals("Proyectos") ? Mono.just(projectsCategory) : Mono.empty();
+    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String spanish, String english) {
+        return spanish.equals("Proyectos") ? Mono.just(projectsCategory) : Mono.empty();
     }
 
     @Override

@@ -8,6 +8,7 @@ import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import com.finanzas.ledger.application.port.in.AccountCommand;
 import com.finanzas.ledger.domain.Account;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.domain.ConflictException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -32,9 +33,16 @@ class LedgerFacadeForInstallmentsTest {
 
     @Test
     void la_categoria_de_intereses_se_crea_una_vez_y_se_reutiliza() {
-        UUID created = s.facade.expenseCategoryNamed(s.editor(), "Seguro").block();
-        assertThat(s.facade.expenseCategoryNamed(s.editor(), "SEGURO").block()).isEqualTo(created);
-        assertThat(s.facade.expenseCategoryNamed(s.editor(), "Comida").block()).isEqualTo(f.food.id());
+        UUID created = s.facade.expenseCategoryNamed(s.editor(), "Seguro", "Insurance").block();
+        assertThat(s.facade.expenseCategoryNamed(s.editor(), "SEGURO", "INSURANCE").block()).isEqualTo(created);
+        assertThat(s.facade.expenseCategoryNamed(s.editor(), "Comida", "Food").block()).isEqualTo(f.food.id());
+    }
+
+    @Test
+    void la_categoria_se_crea_en_el_idioma_de_quien_paga_y_no_se_repite_en_el_otro() {
+        UUID created = s.facade.expenseCategoryNamed(s.editor(), "Seguro", "Insurance").contextWrite(c -> RequestLanguage.write(c, "en")).block();
+        assertThat(s.categories.findById(s.editor().workspaceId(), created).block().name()).isEqualTo("Insurance");
+        assertThat(s.facade.expenseCategoryNamed(s.editor(), "Seguro", "Insurance").block()).isEqualTo(created);
     }
 
     @Test

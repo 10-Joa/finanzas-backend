@@ -17,7 +17,7 @@ public final class RowValues {
     private static final Map<String, String> TYPES = Map.of("ingreso", "INCOME", "income", "INCOME", "egreso", "EXPENSE",
             "gasto", "EXPENSE", "expense", "EXPENSE", "transferencia", "TRANSFER", "transfer", "TRANSFER");
     private static final Map<String, String> STATUSES = Map.of("registrado", "POSTED", "posted", "POSTED",
-            "pendiente", "PLANNED", "planned", "PLANNED");
+            "pendiente", "PLANNED", "pending", "PLANNED", "planned", "PLANNED");
 
     private final Map<String, String> data;
 

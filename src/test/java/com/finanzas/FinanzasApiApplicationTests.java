@@ -113,4 +113,30 @@ class FinanzasApiApplicationTests {
         return client().post().uri(API + "/invitations/decline").header("Origin", "https://finanzas.ejemplo.pe")
                 .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"token\":\"no-existe\"}").exchange();
     }
+
+    private static final String UNKNOWN_TOKEN = "{\"refreshToken\":\"no-existe\"}";
+
+    /** Los tres caminos de un error: la seguridad, un campo con un valor imposible y una regla del dominio. */
+    @Test
+    void los_errores_salen_en_el_idioma_que_pide_la_peticion() {
+        String tooLong = "{\"refreshToken\":\"" + "x".repeat(300) + "\"}";
+        for (String spanish : new String[] {"es-PE", "fr", "%%%"}) {
+            me(spanish).jsonPath("$.detail").isEqualTo("El token falta, venció o no es válido");
+            refresh(spanish, tooLong, 400).jsonPath("$.errors[0].message").isEqualTo("El largo debe estar entre 0 y 200");
+            refresh(spanish, UNKNOWN_TOKEN, 401).jsonPath("$.detail").isEqualTo("El refresh token es inválido, venció o ya se usó");
+        }
+        me("en-US,en;q=0.9,es;q=0.8").jsonPath("$.detail").isEqualTo("The token is missing, expired or not valid");
+        refresh("en", tooLong, 400).jsonPath("$.errors[0].message").isEqualTo("Must be between 0 and 200 characters long");
+        refresh("en", UNKNOWN_TOKEN, 401).jsonPath("$.detail").isEqualTo("The refresh token isn’t valid, expired or was already used")
+                .jsonPath("$.code").isEqualTo("AUTH_REFRESH_INVALID");
+    }
+
+    private WebTestClient.BodyContentSpec me(String language) {
+        return client().get().uri(API + "/me").header("Accept-Language", language).exchange().expectStatus().isUnauthorized().expectBody();
+    }
+
+    private WebTestClient.BodyContentSpec refresh(String language, String body, int status) {
+        return client().post().uri(API + "/auth/refresh").header("Accept-Language", language).contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(body).exchange().expectStatus().isEqualTo(status).expectBody();
+    }
 }

@@ -67,7 +67,7 @@ class GlobalExceptionHandler {
     ProblemDetail domainValidation(ValidationException e, ServerWebExchange exchange) {
         logWith(exchange, () -> log.info("Validación fallida en {}: {}", e.field(), e.getMessage()));
         ProblemDetail p = problem(HttpStatus.BAD_REQUEST, "Solicitud inválida", e.getMessage(), e.code(), exchange);
-        p.setProperty("errors", List.of(Map.of("field", e.field(), "message", e.getMessage())));
+        p.setProperty("errors", List.of(Map.of("field", e.field(), "message", Translations.to(exchange, e.getMessage()))));
         return p;
     }
 
@@ -82,7 +82,7 @@ class GlobalExceptionHandler {
     ProblemDetail validation(WebExchangeBindException e, ServerWebExchange exchange) {
         ProblemDetail p = problem(HttpStatus.BAD_REQUEST, "Solicitud inválida", "Hay campos inválidos", "VALIDATION_ERROR", exchange);
         List<Map<String, String>> errors = e.getFieldErrors().stream()
-                .map(f -> Map.of("field", f.getField(), "message", String.valueOf(f.getDefaultMessage())))
+                .map(f -> Map.of("field", f.getField(), "message", Translations.to(exchange, String.valueOf(f.getDefaultMessage()))))
                 .toList();
         p.setProperty("errors", errors);
         logWith(exchange, () -> log.info("Validación fallida: {} campo(s)", errors.size()));
@@ -136,8 +136,8 @@ class GlobalExceptionHandler {
     }
 
     private static ProblemDetail problem(HttpStatus status, String title, String detail, String code, ServerWebExchange exchange) {
-        ProblemDetail p = ProblemDetail.forStatusAndDetail(status, detail);
-        p.setTitle(title);
+        ProblemDetail p = ProblemDetail.forStatusAndDetail(status, Translations.to(exchange, detail));
+        p.setTitle(Translations.to(exchange, title));
         p.setProperty("code", code);
         addRequestId(p, exchange);
         return p;

@@ -3,6 +3,7 @@ package com.finanzas.identity.application.port.out;
 import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.UserId;
 import java.time.Instant;
 import reactor.core.publisher.Mono;
@@ -26,6 +27,8 @@ public interface UserRepository {
     Mono<Void> updateName(UserId id, String name);
 
     Mono<Void> updateAccentColor(UserId id, AccentColor color);
+
+    Mono<Void> updateLanguage(UserId id, Language language);
 
     Mono<Void> updatePasswordHash(UserId id, String passwordHash);
 

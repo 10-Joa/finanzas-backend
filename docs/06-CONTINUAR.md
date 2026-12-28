@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 29 (color de la app y base a mano) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 30 (español e inglés) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -38,6 +38,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 27 | Eliminar mi cuenta o un espacio, con 14 días para arrepentirse, y cuentas sin espacio por defecto | Hecho (G38, ADR 0034 a 0037) |
 | 28 | Copia de seguridad, y marcar cuotas dentro del pago de la tarjeta | Hecho (G39, ADR 0038 y 0039) |
 | 29 | Color de la app en la cuenta, y crear la base a mano (`db/README.md`) | Hecho (G40, ADR 0040 y 0041) |
+| 30 | Mensajes y correos en inglés, y el idioma en la cuenta | Hecho (G41, ADR 0042) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
@@ -55,7 +56,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 ## 2. Cómo trabajamos (acuerdos con la persona dueña del proyecto)
 
-- **Idioma:** todo en español (código de dominio, mensajes de error, comentarios, documentación, commits).
+- **Idioma:** todo en español (código de dominio, mensajes de error, comentarios, documentación, commits). Cada mensaje nuevo lleva su inglés en `resources/i18n/en.txt`; `TranslationsTest` avisa si falta.
 - **Cada paso se entrega como:** los cambios hechos directamente en el repositorio, **sin commit ni push**; un `PASO-N-LEEME.md` en la raíz (qué trae, cómo probarlo, qué se verificó y qué no, decisiones, pendientes), que es **solo para la persona y está en `.gitignore`**; y en él **los comandos de git**: rama `feat/paso-N-…` y commits por capas (`domain+api` → `application+adapter/out` → `adapter/in+shared+bootstrap` → `src/test postman` → `openapi.yaml docs`), con un `git add` que nombre **cada archivo con su ruta completa** (nunca carpetas), incluidos todos los de `docs/`; antes de entregar se comprueba que no quede ninguno fuera. La persona hace los commits y los sube ella misma.
 - **Documentación de cada paso:** una sección `Gxx` en `03-BACK.md`, un ADR nuevo si hubo decisiones, estado en `05-PLAN.md` (conteo de endpoints), `00-INDICE.md`, notas en `04-FRONT.md`, y este documento.
 - **Tras añadir una migración**, ejecuta `python db/generar.py`: la base también debe poder crearse a mano, sin el backend. `ManualDatabaseTest` lo comprueba.

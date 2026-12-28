@@ -4,6 +4,7 @@ import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.UserId;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -55,6 +56,12 @@ public class InMemoryUserRepository implements UserRepository {
     @Override
     public Mono<Void> updateAccentColor(UserId id, AccentColor color) {
         byId.computeIfPresent(id, (key, user) -> user.withAccentColor(color));
+        return Mono.empty();
+    }
+
+    @Override
+    public Mono<Void> updateLanguage(UserId id, Language language) {
+        byId.computeIfPresent(id, (key, user) -> user.withLanguage(language));
         return Mono.empty();
     }
 

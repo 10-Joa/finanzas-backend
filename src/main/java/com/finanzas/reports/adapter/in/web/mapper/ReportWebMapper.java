@@ -12,6 +12,8 @@ import com.finanzas.reports.application.readmodel.MonthlyReport;
 import com.finanzas.reports.application.readmodel.NetSavingsReport;
 import com.finanzas.reports.application.readmodel.ReportTransaction;
 import com.finanzas.reports.application.readmodel.WeeklyReport;
+import com.finanzas.shared.domain.Language;
+import com.finanzas.shared.web.Translations;
 import java.time.YearMonth;
 
 /** Convierte los modelos de lectura en las respuestas del contrato. */
@@ -37,9 +39,11 @@ public final class ReportWebMapper {
                 report.averageIncome(), report.averageExpense());
     }
 
-    public static CategoryReportResponse toResponse(CategoryReport report) {
+    /** La fila del pago de tarjetas la nombra el servidor; las demás, la persona. */
+    public static CategoryReportResponse toResponse(CategoryReport report, Language language) {
         return new CategoryReportResponse(report.rows().stream()
-                .map(r -> new CategoryReportResponse.Row(r.categoryId(), r.name(), r.amount(), r.average(), r.variationPct())).toList());
+                .map(r -> new CategoryReportResponse.Row(r.categoryId(), r.categoryId() == null ? Translations.to(language, r.name()) : r.name(),
+                        r.amount(), r.average(), r.variationPct())).toList());
     }
 
     public static NetSavingsReportResponse toResponse(NetSavingsReport report) {

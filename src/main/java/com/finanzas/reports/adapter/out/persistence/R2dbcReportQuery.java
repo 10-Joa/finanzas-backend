@@ -8,6 +8,7 @@ import com.finanzas.reports.application.readmodel.ExportedTransaction;
 import com.finanzas.reports.application.readmodel.PeriodTotals;
 import com.finanzas.reports.application.readmodel.ReportTransaction;
 import com.finanzas.shared.domain.DateRange;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.WorkspaceId;
 import io.r2dbc.spi.Readable;
 import java.math.BigDecimal;
@@ -191,9 +192,9 @@ class R2dbcReportQuery implements ReportQueryPort {
     }
 
     @Override
-    public Flux<ExportedTransaction> export(WorkspaceId workspaceId, DateRange range) {
-        String sql = "SELECT t.date, t.type, t.status, " + accountLabel("a") + " AS account, c.name AS category, t.amount, a.currency, t.exchange_rate, "
-                + BASE + " AS amount_base, t.note, pr.name AS project, " + accountLabel("ta") + " AS to_account " + TABLES + CATEGORY
+    public Flux<ExportedTransaction> export(WorkspaceId workspaceId, DateRange range, Language language) {
+        String sql = "SELECT t.date, t.type, t.status, " + accountLabel("a", language) + " AS account, c.name AS category, t.amount, a.currency, t.exchange_rate, "
+                + BASE + " AS amount_base, t.note, pr.name AS project, " + accountLabel("ta", language) + " AS to_account " + TABLES + CATEGORY
                 + "LEFT JOIN projects pr ON pr.id = t.project_id AND pr.workspace_id = t.workspace_id "
                 + IN_RANGE + "ORDER BY t.date, t.created_at, t.id";
         return bindRange(db.sql(sql), workspaceId, range)
@@ -204,17 +205,18 @@ class R2dbcReportQuery implements ReportQueryPort {
 
     /**
      * El nombre de la cuenta o, si otra se llama igual, con su tipo y moneda: «Interbank (Cuenta de ahorro PEN)». Es el mismo
-     * texto que reconoce la importación ({@code AccountName.label}); una prueba comprueba que coinciden.
+     * texto que reconoce la importación ({@code AccountName}); una prueba comprueba que coinciden.
      */
-    private static String accountLabel(String a) {
+    private static String accountLabel(String a, Language language) {
         return """
                 CASE WHEN EXISTS (SELECT 1 FROM accounts o WHERE o.workspace_id = %1$s.workspace_id AND o.deleted_at IS NULL
                                   AND lower(o.name) = lower(%1$s.name) AND o.id <> %1$s.id)
-                THEN %1$s.name || ' (' || CASE %1$s.type WHEN 'CASH' THEN 'Efectivo' WHEN 'SAVINGS' THEN 'Cuenta de ahorro'
-                     WHEN 'CREDIT_CARD' THEN 'Tarjeta de crédito'
+                THEN %1$s.name || ' (' || CASE %1$s.type WHEN 'CASH' THEN '%2$s' WHEN 'SAVINGS' THEN '%3$s'
+                     WHEN 'CREDIT_CARD' THEN '%4$s'
                      ELSE (SELECT ct.name FROM account_types ct WHERE ct.id = %1$s.custom_type_id) END
                      || ' ' || %1$s.currency || ')'
-                ELSE %1$s.name END""".formatted(a);
+                ELSE %1$s.name END""".formatted(a, language.pick("Efectivo", "Cash"), language.pick("Cuenta de ahorro", "Savings account"),
+                language.pick("Tarjeta de crédito", "Credit card"));
     }
 
     private static ExportedTransaction toExported(Readable row) {

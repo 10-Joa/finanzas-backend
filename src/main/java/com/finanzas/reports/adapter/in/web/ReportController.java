@@ -14,6 +14,7 @@ import com.finanzas.reports.application.port.in.GetCommitmentsQuery;
 import com.finanzas.reports.application.port.in.GetMonthlyReportQuery;
 import com.finanzas.reports.application.port.in.GetNetSavingsQuery;
 import com.finanzas.reports.application.port.in.GetWeeklyReportQuery;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.web.CurrentWorkspace;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -73,14 +74,14 @@ class ReportController {
                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                             @RequestParam(required = false) String compare) {
-        return categories.byCategory(access, from, to, compare).map(ReportWebMapper::toResponse);
+        return categories.byCategory(access, from, to, compare).zipWith(RequestLanguage.current(), ReportWebMapper::toResponse);
     }
 
     @GetMapping("/card-purchases-by-category")
     Mono<CategoryReportResponse> cardPurchases(@CurrentWorkspace WorkspaceAccess access,
                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return categories.cardPurchases(access, from, to).map(ReportWebMapper::toResponse);
+        return categories.cardPurchases(access, from, to).zipWith(RequestLanguage.current(), ReportWebMapper::toResponse);
     }
 
     @GetMapping("/net-savings")
@@ -100,9 +101,10 @@ class ReportController {
                                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return export.export(access, from, to).map(file -> ResponseEntity.ok()
                 .contentType(CSV)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"movimientos_" + file.range().from() + "_"
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.language().pick("movimientos", "transactions") + "_"
+                        + file.range().from() + "_"
                         + file.range().to() + ".csv\"")
-                .body(file.rows().map(TransactionCsv::line).buffer(ROWS_PER_PART).map(lines -> String.join("", lines))
-                        .startWith(TransactionCsv.HEADER)));
+                .body(file.rows().map(row -> TransactionCsv.line(row, file.language())).buffer(ROWS_PER_PART).map(lines -> String.join("", lines))
+                        .startWith(TransactionCsv.header(file.language()))));
     }
 }

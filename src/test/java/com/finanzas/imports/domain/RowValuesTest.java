@@ -72,6 +72,7 @@ class RowValuesTest {
     void lee_tipo_estado_y_textos_protegidos() {
         assertThat(row("type", " TRANSFERENCIA ").type()).isEqualTo("TRANSFER");
         assertThat(row("status", "Pendiente").status()).isEqualTo("PLANNED");
+        assertThat(row("status", "Pending").status()).isEqualTo("PLANNED");
         assertThat(row().status()).isEqualTo("POSTED");
         Expect.thrown(ValidationException.class, () -> row("type", "Otro").type());
         Expect.thrown(ValidationException.class, () -> row("status", "Otro").status());

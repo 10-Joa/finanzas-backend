@@ -71,8 +71,8 @@ public class FakeInstallmentLedger implements LedgerFacade {
     }
 
     @Override
-    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String name) {
-        return name.equals("Intereses y comisiones") ? Mono.just(interestCategory) : Mono.empty();
+    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String spanish, String english) {
+        return spanish.equals("Intereses y comisiones") ? Mono.just(interestCategory) : Mono.empty();
     }
 
     @Override

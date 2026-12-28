@@ -65,7 +65,7 @@ class Scenario {
     }
 
     HeirInvitations heirs(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {
-        return new HeirInvitations(memberships, invitations, workspaces, tokens, mail(emailPort), TestProperties.defaults(), changes, clock);
+        return new HeirInvitations(memberships, invitations, workspaces, users, tokens, mail(emailPort), TestProperties.defaults(), changes, clock);
     }
 
     /** Con el correo ya confirmado. */

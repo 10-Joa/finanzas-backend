@@ -7,6 +7,7 @@ import com.finanzas.reports.application.readmodel.ExportedTransaction;
 import com.finanzas.reports.application.readmodel.PeriodTotals;
 import com.finanzas.reports.application.readmodel.ReportTransaction;
 import com.finanzas.shared.domain.DateRange;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -43,6 +44,6 @@ public interface ReportQueryPort {
     /** Unidades de {@code base} por 1 de cada moneda, con el último tipo de cambio guardado hasta {@code on}. */
     Mono<Map<String, BigDecimal>> ratesTo(WorkspaceId workspaceId, Currency base, LocalDate on);
 
-    /** Lo mismo que {@link #transactions}, con nombres en lugar de ids. Se lee por partes: sirve para rangos largos. */
-    Flux<ExportedTransaction> export(WorkspaceId workspaceId, DateRange range);
+    /** Lo mismo que {@link #transactions}, con nombres en lugar de ids. Se lee por partes: sirve para rangos largos. El idioma es el del tipo de una cuenta repetida. */
+    Flux<ExportedTransaction> export(WorkspaceId workspaceId, DateRange range, Language language);
 }

@@ -1,5 +1,6 @@
 package com.finanzas.ledger.domain;
 
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.util.Objects;
@@ -31,8 +32,9 @@ public record CustomAccountType(UUID id, WorkspaceId workspaceId, String name) {
         return new CustomAccountType(id, workspaceId, newName);
     }
 
-    /** Un segundo «Efectivo» no se distinguiría del que ya trae la app. */
+    /** Un segundo «Efectivo» o «Cash» no se distinguiría del que ya trae la app. */
     public boolean isNamedLikeABuiltIn() {
-        return Stream.of(AccountType.values()).anyMatch(type -> name.equalsIgnoreCase(type.label()));
+        return Stream.of(AccountType.values()).flatMap(type -> Stream.of(Language.values()).map(type::label))
+                .anyMatch(name::equalsIgnoreCase);
     }
 }

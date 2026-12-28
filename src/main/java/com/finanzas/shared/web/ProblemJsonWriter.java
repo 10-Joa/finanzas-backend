@@ -23,8 +23,8 @@ public final class ProblemJsonWriter {
         response.setStatusCode(status);
         response.getHeaders().setContentType(MediaType.APPLICATION_PROBLEM_JSON);
         String requestId = RequestIdContext.from(exchange);
-        String json = "{\"type\":\"about:blank\",\"title\":\"" + escape(title) + "\",\"status\":" + status.value()
-                + ",\"detail\":\"" + escape(detail) + "\",\"code\":\"" + escape(code) + "\""
+        String json = "{\"type\":\"about:blank\",\"title\":\"" + escape(Translations.to(exchange, title)) + "\",\"status\":" + status.value()
+                + ",\"detail\":\"" + escape(Translations.to(exchange, detail)) + "\",\"code\":\"" + escape(code) + "\""
                 + (requestId != null ? ",\"requestId\":\"" + escape(requestId) + "\"" : "") + "}";
         DataBuffer buffer = response.bufferFactory().wrap(json.getBytes(StandardCharsets.UTF_8));
         return response.writeWith(Mono.just(buffer));

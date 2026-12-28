@@ -1,5 +1,6 @@
 package com.finanzas.ledger.domain;
 
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.ValidationException;
 import java.util.Locale;
 
@@ -8,17 +9,19 @@ import java.util.Locale;
  * se tiene y su tipo es una etiqueta. {@code CUSTOM}: uno creado en el espacio, ver {@link CustomAccountType}.
  */
 public enum AccountType {
-    CASH("Efectivo"), SAVINGS("Cuenta de ahorro"), CREDIT_CARD("Tarjeta de crédito"), CUSTOM(null);
+    CASH("Efectivo", "Cash"), SAVINGS("Cuenta de ahorro", "Savings account"), CREDIT_CARD("Tarjeta de crédito", "Credit card"), CUSTOM(null, null);
 
-    private final String label;
+    private final String spanish;
+    private final String english;
 
-    AccountType(String label) {
-        this.label = label;
+    AccountType(String spanish, String english) {
+        this.spanish = spanish;
+        this.english = english;
     }
 
     /** Cómo se llama para las personas; null en {@code CUSTOM}, que lleva el nombre de su tipo propio. */
-    public String label() {
-        return label;
+    public String label(Language language) {
+        return language.pick(spanish, english);
     }
 
     public boolean isCreditCard() {

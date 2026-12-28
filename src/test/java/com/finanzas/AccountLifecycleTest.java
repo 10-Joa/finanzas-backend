@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.finanzas.support.PostgresDatabase;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +14,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.MultipartBodyBuilder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -37,8 +40,12 @@ class AccountLifecycleTest {
         PostgresDatabase.configure(registry);
     }
 
+    private WebTestClient client() {
+        return WebTestClient.bindToServer().baseUrl("http://localhost:" + port + "/api/v1").build();
+    }
+
     private WebTestClient.ResponseSpec call(HttpMethod method, String path, Object body) {
-        var request = WebTestClient.bindToServer().baseUrl("http://localhost:" + port + "/api/v1").build()
+        var request = client()
                 .method(method).uri(path).contentType(MediaType.APPLICATION_JSON);
         if (token != null) {
             request.header("Authorization", "Bearer " + token);
@@ -120,14 +127,32 @@ class AccountLifecycleTest {
 
         transfer(savings, card, 50);
         transfer(box, savings, 20);
-        String csv = new String(call(HttpMethod.GET, "/reports/export.csv?from=2026-01-01&to=2026-01-31", null).expectStatus().isOk()
-                .expectBody().returnResult().getResponseBody(), java.nio.charset.StandardCharsets.UTF_8);
-        assertThat(csv).contains("Interbank (Cuenta de ahorro PEN)", "Interbank (Tarjeta de crédito PEN)", "Interbank (Caja PEN)");
+        assertThat(csv("es")).contains("Interbank (Cuenta de ahorro PEN)", "Interbank (Tarjeta de crédito PEN)", "Interbank (Caja PEN)");
+
+        // En inglés, y la importación lo entiende entero
+        String english = csv("en-US");
+        assertThat(english).contains("date,type,status,account", "Transfer,Posted,Interbank (Savings account PEN)", "Interbank (Credit card PEN)",
+                "Interbank (Caja PEN)").doesNotContain("Transferencia", "Cuenta de ahorro");
+        assertThat(upload(english)).containsEntry("totalRows", 2).containsEntry("errorRows", 0);
 
         call(HttpMethod.DELETE, "/accounts/" + box + "?withTransactions=true", null).expectStatus().isNoContent();
         call(HttpMethod.DELETE, "/account-types/" + type, null).expectStatus().isNoContent();
         assertThat(list("/account-types")).isEmpty();
         send(HttpMethod.POST, "/account-types", Map.of("name", "Caja"));
+    }
+
+    private String csv(String language) {
+        return new String(client().get().uri("/reports/export.csv?from=2026-01-01&to=2026-01-31").headers(h -> h.setBearerAuth(token))
+                .header("X-Workspace-Id", workspace).header("Accept-Language", language).exchange().expectStatus().isOk()
+                .expectBody().returnResult().getResponseBody(), StandardCharsets.UTF_8);
+    }
+
+    private Map<String, Object> upload(String csv) {
+        MultipartBodyBuilder form = new MultipartBodyBuilder();
+        form.part("file", new ByteArrayResource(csv.getBytes(StandardCharsets.UTF_8))).filename("transactions.csv");
+        return client().post().uri("/imports").headers(h -> h.setBearerAuth(token)).header("X-Workspace-Id", workspace)
+                .bodyValue(form.build()).exchange().expectStatus().isCreated()
+                .expectBody(new ParameterizedTypeReference<Map<String, Object>>() { }).returnResult().getResponseBody();
     }
 
     /** Al borrar los pagos se reabre el plan de cuotas de la propia tarjeta: se rechaza y todo queda como estaba. */

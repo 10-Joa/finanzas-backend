@@ -14,8 +14,10 @@ import com.finanzas.identity.domain.Role;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.domain.Workspace;
 import com.finanzas.shared.application.DomainEventPublisher;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.ConflictException;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.Masks;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Clock;
@@ -32,7 +34,6 @@ import reactor.core.publisher.Mono;
 class RegisterUserService implements RegisterUserUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(RegisterUserService.class);
-    private static final String DEFAULT_WORKSPACE_NAME = "Mis finanzas";
 
     private final UserRepository users;
     private final WorkspaceRepository workspaces;
@@ -72,7 +73,8 @@ class RegisterUserService implements RegisterUserUseCase {
                     return Mono.<AuthSession>error(emailTaken());
                 }
                 return hasher.hash(command.password())
-                        .flatMap(hash -> tx.inTransaction(create(command, email, hash, currency, zone)))
+                        .zipWith(RequestLanguage.current())
+                        .flatMap(ready -> tx.inTransaction(create(command, email, ready.getT1(), ready.getT2(), currency, zone)))
                         // El evento sale después de confirmar la transacción: quien lo escucha ya encuentra el espacio en la base.
                         .doOnNext(created -> {
                             if (created.workspace() != null) {
@@ -89,10 +91,10 @@ class RegisterUserService implements RegisterUserUseCase {
     private record Created(AuthSession session, Workspace workspace, User user) {
     }
 
-    private Mono<Created> create(RegisterUserCommand command, EmailAddress email, String hash, Currency currency, ZoneId zone) {
-        User registered = User.register(email, hash, command.name());
+    private Mono<Created> create(RegisterUserCommand command, EmailAddress email, String hash, Language language, Currency currency, ZoneId zone) {
+        User registered = User.register(email, hash, command.name()).withLanguage(language);
         User user = properties.emailVerification() ? registered : registered.withEmailVerified(clock.instant());
-        Workspace workspace = command.createWorkspace() ? Workspace.createPersonal(DEFAULT_WORKSPACE_NAME, currency, zone) : null;
+        Workspace workspace = command.createWorkspace() ? Workspace.createPersonal(language.pick("Mis finanzas", "My finances"), currency, zone) : null;
         Mono<Void> ownSpace = workspace == null ? Mono.empty() : workspaces.save(workspace)
                 .then(memberships.save(new Membership(user.id(), workspace.id(), Role.OWNER))).then();
         return users.save(user)

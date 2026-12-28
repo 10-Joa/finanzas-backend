@@ -5,6 +5,7 @@ import com.finanzas.identity.application.port.out.SendEmailPort;
 import com.finanzas.identity.application.port.out.SendEmailPort.EmailMessage;
 import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.application.port.out.WorkspaceRepository;
+import com.finanzas.identity.application.service.EmailTexts.HeirLoss;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.PromisedSpace;
 import com.finanzas.identity.domain.SpaceDecision;
@@ -18,7 +19,7 @@ import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,9 +34,6 @@ import reactor.core.publisher.Mono;
 @Component
 class DeletionNotices {
 
-    static final String LEFT = "salió del espacio";
-    static final String DECLINED = "rechazó la invitación";
-    static final String ALSO_LEAVING = "también va a eliminar su cuenta";
 
     private static final String RECOVER = "/recover-account";
     private static final Logger log = LoggerFactory.getLogger(DeletionNotices.class);
@@ -56,7 +54,7 @@ class DeletionNotices {
 
     /** Si alguien más lo pidió desde su sesión, el correo la avisa a tiempo. */
     Mono<Void> requested(User user, Instant at) {
-        return inBackground(send(user, to -> EmailTemplates.accountDeletion(to, day(at), page(RECOVER))));
+        return inBackground(send(user, (texts, to) -> texts.accountDeletion(to, day(at), page(RECOVER))));
     }
 
     /** Un correo por persona, con todos los suyos. A quien además se invita a otro ya se lo dice la invitación. */
@@ -65,7 +63,7 @@ class DeletionNotices {
                 SpaceDecision::newOwner, LinkedHashMap::new, Collectors.mapping(SpaceDecision::workspaceId, Collectors.toList())));
         return inBackground(Flux.fromIterable(byHeir.entrySet())
                 .concatMap(heir -> Mono.zip(users.findById(heir.getKey()), names(heir.getValue()))
-                        .flatMap(found -> send(found.getT1(), to -> EmailTemplates.newOwner(to, owner.name(), found.getT2(), day(at), page("/settings")))))
+                        .flatMap(found -> send(found.getT1(), (texts, to) -> texts.newOwner(to, owner.name(), found.getT2(), day(at), page("/settings")))))
                 .then());
     }
 
@@ -78,7 +76,8 @@ class DeletionNotices {
         return inBackground(Flux.fromIterable(spaces.entrySet())
                 .concatMap(heir -> names(heir.getValue())
                         .filter(names -> quota.tryUse())
-                        .flatMap(names -> email.send(EmailTemplates.released(heir.getKey().value(), owner.name(), recovered, names, page("/"))))
+                        .zipWith(EmailTexts.forAddress(users, heir.getKey(), owner))
+                        .flatMap(found -> email.send(found.getT2().released(heir.getKey().value(), owner.name(), recovered, found.getT1(), page("/"))))
                         .then()
                         .onErrorResume(error -> {
                             log.error("No se pudo avisar a quien ya no recibirá un espacio user={}", owner.id().value(), error);
@@ -88,33 +87,33 @@ class DeletionNotices {
     }
 
     /** Quien iba a recibirlos ya no puede: cada dueño aún está a tiempo de elegir a otra persona. */
-    Mono<Void> heirLeft(UserId heir, String why, List<PromisedSpace> spaces) {
+    Mono<Void> heirLeft(UserId heir, HeirLoss why, List<PromisedSpace> spaces) {
         return inBackground(users.findById(heir).flatMap(gone -> lost(gone.name(), why, spaces)));
     }
 
     /** No hace falta que tenga cuenta: se le nombra por el correo que escribió el dueño. */
     Mono<Void> declined(EmailAddress invited, List<PromisedSpace> spaces) {
-        return inBackground(lost(invited.value(), DECLINED, spaces));
+        return inBackground(lost(invited.value(), HeirLoss.DECLINED, spaces));
     }
 
     /** Un correo por dueño: sus espacios comparten la fecha. */
-    private Mono<Void> lost(String name, String why, List<PromisedSpace> spaces) {
+    private Mono<Void> lost(String name, HeirLoss why, List<PromisedSpace> spaces) {
         Map<UserId, List<PromisedSpace>> byOwner = spaces.stream().collect(Collectors.groupingBy(PromisedSpace::owner, LinkedHashMap::new, Collectors.toList()));
         return Flux.fromIterable(byOwner.values())
-                .concatMap(lost -> users.findById(lost.getFirst().owner()).flatMap(owner -> send(owner, to -> EmailTemplates.heirLeft(to, name, why,
+                .concatMap(lost -> users.findById(lost.getFirst().owner()).flatMap(owner -> send(owner, (texts, to) -> texts.heirLeft(to, name, why,
                         lost.stream().map(PromisedSpace::name).toList(), day(lost.getFirst().at()), lost.getFirst().postponed(), page(RECOVER)))))
                 .then();
     }
 
     /** {@code owner}: con la fecha en que se va, si está eliminando su cuenta; si no, el espacio ya no es suyo. */
     Mono<Void> ownerFound(User owner, String heir, List<String> spaces) {
-        return inBackground(send(owner, to -> EmailTemplates.ownerFound(to, heir, spaces,
+        return inBackground(send(owner, (texts, to) -> texts.ownerFound(to, heir, spaces,
                 owner.deletionAt() == null ? null : day(owner.deletionAt()), page("/"))));
     }
 
-    private Mono<Void> send(User user, Function<String, EmailMessage> message) {
+    private Mono<Void> send(User user, BiFunction<EmailTexts, String, EmailMessage> message) {
         return Mono.defer(() -> user.isEmailVerified() && user.isEnabled() && quota.tryUse()
-                        ? email.send(message.apply(user.email().value())).then() : Mono.empty())
+                        ? email.send(message.apply(EmailTexts.in(user.language()), user.email().value())).then() : Mono.empty())
                 .onErrorResume(error -> {
                     log.error("No se pudo avisar por correo de una eliminación user={}", user.id().value(), error);
                     return Mono.empty();

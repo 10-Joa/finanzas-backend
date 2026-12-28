@@ -36,6 +36,10 @@ info:
     - **Roles:** `OWNER` (todo, incluido ajustes, miembros, invitaciones y auditoría), `EDITOR` (registra y edita),
     `VIEWER` (consulta). Cada operación indica su rol mínimo (`x-required-role`).
 
+    - **Idioma:** los mensajes de error y el CSV exportado salen en español o en inglés según `Accept-Language` (`es` o `en`; sin la
+    cabecera, en español). El `code` es siempre el mismo. Al registrarse, ese idioma queda guardado en la cuenta y los
+    correos van en él; se cambia con `PUT /me/language`.
+
     - **Trazabilidad:** toda petición lleva `X-Request-Id` (UUID; si no lo envías, el servidor genera uno). Vuelve
     en la cabecera de la respuesta, en el campo `requestId` de los errores y en todos los logs; con él se reconstruye
     qué pasó.
@@ -2437,6 +2441,62 @@ paths:
         1. Autorízate y envía `{"accentColor": "BLUE"}`
 
         2. Ejecuta `GET /me`: debe mostrar el color nuevo'
+      x-screens:
+      - Ajustes
+  /me/language:
+    put:
+      tags:
+      - Auth
+      operationId: updateLanguage
+      summary: Cambiar el idioma
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LanguageRequest'
+        description: El idioma elegido.
+      responses:
+        '200':
+          description: Tus datos, ya cambiados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Guarda en tu cuenta el idioma de la app, para verla igual en todos tus equipos, y el de los correos que recibes.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - `es` (español) o `en` (inglés). `User.locale` pasa a `es-PE` o `en-US`
+
+        - Solo cambia lo que ves tú. Lo que escribe la gente (cuentas, notas, categorías) no se traduce
+
+        - No cambia el idioma de los errores: ese lo decide `Accept-Language` en cada petición
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Autorízate y envía `{"language": "en"}`
+
+        2. Ejecuta `GET /me`: `locale` debe ser `en-US`'
       x-screens:
       - Ajustes
   /me/deletion:
@@ -9346,6 +9406,9 @@ paths:
         - Columnas: fecha, tipo, estado, cuenta, categoría, monto, moneda, tipo de cambio, monto en moneda base,
         nota, proyecto, cuenta destino (en las transferencias)
 
+        - En español o en inglés según `Accept-Language`: cabecera, tipo, estado y tipo de cuenta. Lo que escribió la
+        persona no se traduce. `POST /imports` entiende los dos
+
         - UTF-8 con cabecera (y marca BOM, para que Excel muestre bien las tildes)
 
         - Incluye los pendientes, con su estado
@@ -9426,7 +9489,7 @@ paths:
 
         - CSV (separado por coma, punto y coma, tabulador o barra; UTF-8 o Windows-1252) o la primera hoja de un Excel `.xlsx`; hasta 5000 filas
 
-        - La primera fila tiene los nombres de las columnas, en cualquier orden. Obligatorias: `fecha`, `monto` y `cuenta`. Opcionales: `tipo` (Ingreso, Egreso, Transferencia), `estado` (Registrado, Pendiente), `moneda`, `categoría`, `nota`, `cuenta destino`, `monto destino` y `tipo de cambio`. También se aceptan en inglés; las demás se ignoran
+        - La primera fila tiene los nombres de las columnas, en cualquier orden. Obligatorias: `fecha`, `monto` y `cuenta`. Opcionales: `tipo` (Ingreso, Egreso, Transferencia), `estado` (Registrado, Pendiente), `moneda`, `categoría`, `nota`, `cuenta destino`, `monto destino` y `tipo de cambio`. También se aceptan en inglés (`Pending` es Pendiente); las demás se ignoran
 
         - Sin `tipo`, un monto negativo es un egreso y uno positivo un ingreso
 
@@ -10604,7 +10667,7 @@ components:
           example: Ana Torres
         locale:
           type: string
-          description: Idioma y región de la interfaz (BCP 47).
+          description: 'Idioma de la app y de los correos (BCP 47): `es-PE` o `en-US`. Se cambia con `PUT /me/language`.'
           example: es-PE
         emailVerified:
           type: boolean
@@ -10665,6 +10728,19 @@ components:
           $ref: '#/components/schemas/AccentColor'
       required:
       - accentColor
+    LanguageRequest:
+      type: object
+      properties:
+        language:
+          type: string
+          enum:
+          - es
+          - en
+          description: Español o inglés.
+          example: en
+      required:
+      - language
+      description: El idioma de la app y de los correos.
     ProfileRequest:
       type: object
       properties:

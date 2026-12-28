@@ -4,6 +4,7 @@ import com.finanzas.identity.application.IdentityProperties;
 import com.finanzas.identity.application.port.out.InvitationRepository;
 import com.finanzas.identity.application.port.out.MembershipRepository;
 import com.finanzas.identity.application.port.out.OpaqueTokens;
+import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.application.port.out.WorkspaceRepository;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.Invitation;
@@ -32,17 +33,19 @@ class HeirInvitations {
     private final MembershipRepository memberships;
     private final InvitationRepository invitations;
     private final WorkspaceRepository workspaces;
+    private final UserRepository users;
     private final OpaqueTokens tokens;
     private final InvitationMail mail;
     private final IdentityProperties properties;
     private final ChangeLog changes;
     private final Clock clock;
 
-    HeirInvitations(MembershipRepository memberships, InvitationRepository invitations, WorkspaceRepository workspaces, OpaqueTokens tokens,
+    HeirInvitations(MembershipRepository memberships, InvitationRepository invitations, WorkspaceRepository workspaces, UserRepository users, OpaqueTokens tokens,
                     InvitationMail mail, IdentityProperties properties, ChangeLog changes, Clock clock) {
         this.memberships = memberships;
         this.invitations = invitations;
         this.workspaces = workspaces;
+        this.users = users;
         this.tokens = tokens;
         this.mail = mail;
         this.properties = properties;
@@ -72,8 +75,8 @@ class HeirInvitations {
                 .concatMap(space -> save(owner, address, space.getT2(), space.getT1() == 0 ? token : tokens.generate(), until))
                 .collectList()
                 .flatMap(names -> mail.allowed(owner.id(), address)
-                        ? mail.send(EmailTemplates.ownerInvitation(address.value(), owner.name(), names, already, day,
-                                properties.frontendUrl() + "/invitations#token=" + token)).onErrorMap(error -> notSent(address))
+                        ? EmailTexts.forAddress(users, address, owner).flatMap(texts -> mail.send(texts.ownerInvitation(address.value(), owner.name(), names, already,
+                                day, properties.frontendUrl() + "/invitations#token=" + token))).onErrorMap(error -> notSent(address))
                         : Mono.error(notSent(address)))
                 .then();
     }

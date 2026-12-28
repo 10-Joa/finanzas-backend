@@ -38,7 +38,7 @@ public class FakeLedger implements LedgerFacade {
     }
 
     @Override
-    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String name) {
+    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String spanish, String english) {
         throw unused();
     }
 

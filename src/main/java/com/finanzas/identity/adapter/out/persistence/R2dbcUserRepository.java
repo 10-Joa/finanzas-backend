@@ -4,6 +4,7 @@ import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.UserId;
 import io.r2dbc.spi.Row;
 import java.time.Instant;
@@ -86,6 +87,15 @@ class R2dbcUserRepository implements UserRepository {
     public Mono<Void> updateAccentColor(UserId id, AccentColor color) {
         return db.sql("UPDATE users SET accent_color = :color, version = version + 1 WHERE id = :id")
                 .bind("color", color.name())
+                .bind("id", id.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    @Override
+    public Mono<Void> updateLanguage(UserId id, Language language) {
+        return db.sql("UPDATE users SET locale = :locale, version = version + 1 WHERE id = :id")
+                .bind("locale", language.locale())
                 .bind("id", id.value())
                 .fetch().rowsUpdated()
                 .then();

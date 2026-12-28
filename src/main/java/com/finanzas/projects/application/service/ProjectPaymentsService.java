@@ -27,7 +27,6 @@ import reactor.core.publisher.Mono;
 @Service
 class ProjectPaymentsService implements ProjectPaymentsUseCase {
 
-    static final String CATEGORY = "Proyectos";
     static final int MAX_PAYMENTS = 60;
 
     private final ProjectRepository projects;
@@ -85,7 +84,7 @@ class ProjectPaymentsService implements ProjectPaymentsUseCase {
     }
 
     private Mono<UUID> category(WorkspaceAccess access) {
-        return ledger.expenseCategoryNamed(access, CATEGORY);
+        return ledger.expenseCategoryNamed(access, "Proyectos", "Projects");
     }
 
     /** Sin fecha es hoy; en un reintento, la del primer envío: si no, al día siguiente parecería otro pago con la misma clave. */

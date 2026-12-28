@@ -14,6 +14,7 @@ import com.finanzas.identity.domain.Workspace;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Duration;
@@ -335,5 +336,16 @@ class InvitationServicesTest {
         s.join(negocio, beto, Role.VIEWER);
         assertThat(s.myInvitations.list(beto.id()).collectList().block())
                 .extracting(InvitationPreviewView::workspaceName).containsExactly("Hogar");
+    }
+
+    @Test
+    void el_correo_va_en_el_idioma_de_quien_lo_recibe_y_si_no_tiene_cuenta_en_el_de_quien_invita() {
+        s.users.updateLanguage(beto.id(), Language.ENGLISH).block();
+        invite("beto@correo.com", "EDITOR");
+        invite("nueva@correo.com", "EDITOR");
+        s.users.updateLanguage(ana.id(), Language.ENGLISH).block();
+        invite("otra@correo.com", "VIEWER");
+        assertThat(s.emails.sent()).extracting(EmailMessage::subject).containsExactly("Ana Torres invited you to “Hogar”",
+                "Ana Torres te invitó a «Hogar»", "Ana Torres invited you to “Hogar”");
     }
 }

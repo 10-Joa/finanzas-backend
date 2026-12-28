@@ -25,7 +25,7 @@ final class RowInterpreter {
 
     RowInterpreter(List<AccountName> accounts, List<CategoryInfo> categories) {
         for (AccountName a : accounts) {
-            Stream.of(a.name(), a.label()).map(Texts::key).distinct()
+            Stream.of(a.name(), a.label(), a.englishLabel()).map(Texts::key).distinct()
                     .forEach(key -> this.accounts.computeIfAbsent(key, k -> new ArrayList<>()).add(a));
         }
         Map<UUID, String> names = categories.stream().collect(Collectors.toMap(CategoryInfo::id, CategoryInfo::name));
@@ -65,8 +65,9 @@ final class RowInterpreter {
         List<AccountName> found = accounts.getOrDefault(Texts.key(name), List.of());
         List<AccountName> sameCurrency = found.stream().filter(a -> a.currency().getCurrencyCode().equalsIgnoreCase(currency)).toList();
         List<AccountName> candidates = sameCurrency.isEmpty() ? found : sameCurrency;
-        String hint = candidates.isEmpty() ? "" : "escribe cuál es, por ejemplo «" + candidates.getFirst().label() + "»";
-        return single(candidates, AccountName::archived, AccountName::name, name, field, "La cuenta «" + name + "»", hint);
+        String example = candidates.isEmpty() ? "" : candidates.getFirst().label();
+        return single(candidates, AccountName::archived, AccountName::name, name, field, new Reasons("La cuenta «" + name + "» no existe",
+                "La cuenta «" + name + "» está archivada", "La cuenta «" + name + "» está repetida; escribe cuál es, por ejemplo «" + example + "»"));
     }
 
     /** Admite «Categoría > Subcategoría» para distinguir subcategorías con el mismo nombre. */
@@ -76,22 +77,27 @@ final class RowInterpreter {
         }
         String key = Stream.of(name.split(">")).map(Texts::key).collect(Collectors.joining(">"));
         return single(categories.getOrDefault(kind + "|" + key, List.of()), CategoryInfo::archived, CategoryInfo::name, name, "category",
-                "La categoría «" + name + "»", "si es una subcategoría, escribe «Categoría > Subcategoría»").id();
+                new Reasons("La categoría «" + name + "» no existe en ese tipo de movimiento", "La categoría «" + name + "» está archivada",
+                        "La categoría «" + name + "» está repetida; si es una subcategoría, escribe «Categoría > Subcategoría»")).id();
+    }
+
+    /** Por qué no sirve un nombre. Frases enteras: así se pueden traducir. */
+    private record Reasons(String missing, String archived, String repeated) {
     }
 
     /** Si varias se llaman igual salvo por las tildes, vale la que está escrita igual. */
-    private static <T> T single(List<T> found, Predicate<T> archived, Function<T, String> nameOf, String name, String field, String what,
-                                String hint) {
+    private static <T> T single(List<T> found, Predicate<T> archived, Function<T, String> nameOf, String name, String field,
+                                Reasons reasons) {
         if (found.isEmpty()) {
-            throw new ValidationException(field, what + " no existe" + (field.equals("category") ? " en ese tipo de movimiento" : ""));
+            throw new ValidationException(field, reasons.missing());
         }
         List<T> active = found.stream().filter(archived.negate()).toList();
         if (active.isEmpty()) {
-            throw new ValidationException(field, what + " está archivada");
+            throw new ValidationException(field, reasons.archived());
         }
         List<T> exact = active.size() == 1 ? active : active.stream().filter(t -> nameOf.apply(t).equalsIgnoreCase(name)).toList();
         if (exact.size() != 1) {
-            throw new ValidationException(field, what + " está repetida; " + hint);
+            throw new ValidationException(field, reasons.repeated());
         }
         return exact.getFirst();
     }

@@ -128,7 +128,7 @@ class DeleteAccountService implements DeleteAccountUseCase, EraseDueAccountsUseC
     private Mono<Void> firstTime(User user, Instant at) {
         return notices.requested(user, at)
                 .then(Mono.defer(() -> lostHeirs.giveTime(deletions.promisedTo(user.id()))))
-                .flatMap(spaces -> notices.heirLeft(user.id(), DeletionNotices.ALSO_LEAVING, spaces));
+                .flatMap(spaces -> notices.heirLeft(user.id(), EmailTexts.HeirLoss.ALSO_LEAVING, spaces));
     }
 
     /** Una decisión válida por espacio, y ninguno con más miembros sin decidir. */

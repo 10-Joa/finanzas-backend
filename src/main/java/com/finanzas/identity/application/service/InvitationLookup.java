@@ -8,6 +8,7 @@ import com.finanzas.identity.application.port.out.WorkspaceRepository;
 import com.finanzas.identity.domain.Invitation;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.domain.Workspace;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Clock;
@@ -21,8 +22,6 @@ import reactor.core.publisher.Mono;
 /** Encuentra una invitación pendiente a partir de su token y arma su resumen. Lo comparten preview, accept, decline y /me/invitations. */
 @Component
 class InvitationLookup {
-
-    private static final String UNKNOWN_INVITER = "Un miembro del espacio";
 
     private final InvitationRepository invitations;
     private final WorkspaceRepository workspaces;
@@ -75,8 +74,8 @@ class InvitationLookup {
     Mono<InvitationPreviewView> details(Invitation invitation) {
         return workspaces.findById(invitation.workspaceId()).flatMap(workspace ->
                 users.findById(invitation.invitedBy()).map(Optional::of).defaultIfEmpty(Optional.empty())
-                        .flatMap(inviter -> Mono.zip(users.existsByEmail(invitation.email()), otherSpaces(invitation)).map(found ->
-                                new InvitationPreviewView(workspace.name(), inviter.map(User::name).orElse(UNKNOWN_INVITER), invitation.role(),
+                        .flatMap(inviter -> Mono.zip(users.existsByEmail(invitation.email()), otherSpaces(invitation), RequestLanguage.current()).map(found ->
+                                new InvitationPreviewView(workspace.name(), inviter.map(User::name).orElse(found.getT3().pick("Un miembro del espacio", "A member of the space")), invitation.role(),
                                         invitation.email().value(), found.getT1(), invitation.expiresAt(),
                                         invitation.givesOwnership() ? inviter.map(User::deletionAt).orElse(null) : null, found.getT2()))));
     }
