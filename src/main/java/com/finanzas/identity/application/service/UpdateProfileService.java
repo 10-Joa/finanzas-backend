@@ -3,6 +3,7 @@ package com.finanzas.identity.application.service;
 import com.finanzas.identity.application.port.in.UpdateProfileUseCase;
 import com.finanzas.identity.application.port.in.UserView;
 import com.finanzas.identity.application.port.out.UserRepository;
+import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.User;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
@@ -32,5 +33,15 @@ class UpdateProfileService implements UpdateProfileUseCase {
                     return users.updateName(userId, renamed.name()).thenReturn(UserView.from(renamed));
                 })
                 .doOnSuccess(view -> log.info("Nombre cambiado user={}", userId.value()));
+    }
+
+    @Override
+    public Mono<UserView> updateAppearance(UserId userId, String accentColor) {
+        return Mono.defer(() -> {
+            AccentColor color = AccentColor.of(accentColor);
+            return users.findById(userId)
+                    .switchIfEmpty(Mono.error(() -> new NotFoundException("El usuario")))
+                    .flatMap(user -> users.updateAccentColor(userId, color).thenReturn(UserView.from(user.withAccentColor(color))));
+        });
     }
 }

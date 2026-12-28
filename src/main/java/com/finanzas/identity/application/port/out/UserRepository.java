@@ -1,5 +1,6 @@
 package com.finanzas.identity.application.port.out;
 
+import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
 import com.finanzas.shared.domain.UserId;
@@ -23,6 +24,8 @@ public interface UserRepository {
     Mono<User> save(User user);
 
     Mono<Void> updateName(UserId id, String name);
+
+    Mono<Void> updateAccentColor(UserId id, AccentColor color);
 
     Mono<Void> updatePasswordHash(UserId id, String passwordHash);
 

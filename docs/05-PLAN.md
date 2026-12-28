@@ -48,8 +48,9 @@ Plantilla de mensaje:
 | 26 | Cambiar mi nombre, y un historial que dice de cuál se trata | **Hecho**. Detalle en `03-BACK.md` G37 y `docs/adr/0033` |
 | 27 | Eliminar mi cuenta o un espacio, con 14 días para arrepentirse, y cuentas sin espacio por defecto | **Hecho**. Detalle en `03-BACK.md` G38 y `docs/adr/0034` a `0037` |
 | 28 | Copia de seguridad: descargar un espacio y volver a cargarlo | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G39 y `docs/adr/0038` y `0039` |
+| 29 | Color de la app en la cuenta, y crear la base a mano | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G40 y `docs/adr/0040` y `0041` |
 
-Endpoints del contrato: **129** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22, uno en el 23, uno en el 26, dos en el 27 y tres en el 28); **todos implementados**.
+Endpoints del contrato: **130** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22, uno en el 23, uno en el 26, dos en el 27, tres en el 28 y uno en el 29); **todos implementados**.
 
 **Qué se verificó y cómo.** Hasta el paso 4 los entregables se prepararon en un entorno sin acceso a Maven Central y Spring, R2DBC y seguridad se validaban al ejecutarlos tú. Desde el paso 5 se trabaja directamente en el repositorio: `./gradlew test`, los repositorios contra PostgreSQL real (Testcontainers) y las colecciones de Postman (`postman/run-postman.sh`) se ejecutan antes de entregar. Cada paso se entrega ya marcado «Hecho», para que el estado entre en su mismo commit; si al probarlo encuentras un fallo, se corrige antes de subirlo.
 
@@ -812,7 +813,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F9 hechos; siguiente, F10. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F9 y F10A a F10D hechos; siguiente, F10E. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 

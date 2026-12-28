@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (87 rutas, 126 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 53 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (91 rutas, 130 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 53 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -29,19 +29,7 @@ Los controladores, casos de uso y repositorios no existen todavía: se implement
 docker run -d --name finanzas-postgres -e POSTGRES_DB=finanzas -e POSTGRES_USER=finanzas -e POSTGRES_PASSWORD=finanzas -p 5432:5432 -v finanzas_pgdata:/var/lib/postgresql/data postgres:17
 ```
 
-**2. Crear todas las tablas** (en la carpeta donde descargaste el script):
-
-```bash
-docker cp finanzas-schema.sql finanzas-postgres:/tmp/finanzas-schema.sql
-docker exec finanzas-postgres psql -U finanzas -d finanzas -v ON_ERROR_STOP=1 -f /tmp/finanzas-schema.sql
-docker exec finanzas-postgres psql -U finanzas -d finanzas -c "\dt"
-```
-
-**Qué hace:** no crea otra base de datos ni otro esquema. Crea las 27 tablas (más una función) dentro de la base `finanzas` que ya tienes, en su esquema `public` (el esquema por defecto de PostgreSQL). Al final `\dt` debe listar 27 tablas.
-
-El script es todo-o-nada (corre dentro de una transacción). También puedes abrir el `.sql` en DBeaver o pgAdmin y ejecutarlo como script.
-
-**Qué hace `finanzas-reset.sql`:** solo se usa si quieres empezar de cero. **No borra la base `finanzas` ni el contenedor**: borra el esquema `public` completo (todas las tablas y todos sus datos) y lo vuelve a crear vacío. Después ejecutas otra vez `finanzas-schema.sql`. La primera vez no lo necesitas.
+**2. Crear todas las tablas:** las crea el API al arrancar. Para hacerlo a mano, sin el backend, sigue `db/README.md`.
 
 **3. Crear el proyecto en [start.spring.io](https://start.spring.io):**
 
@@ -668,7 +656,7 @@ Más allá de `java/`:
 src/main/resources/
 ├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
 ├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
-└── db/migration/                   migraciones Flyway V1..V15 (se aplican al arrancar)
+└── db/migration/                   migraciones Flyway V1..V18 (se aplican al arrancar)
 src/test/java/com/finanzas/
 ├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
 ├── shared/domain/                  pruebas de Money y del kernel
@@ -1842,6 +1830,19 @@ Decisiones en `docs/adr/0039`. **Base de datos:** V17 (`installments.interest_tr
 # PARTE II · Referencia
 
 (Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
+
+## G40. Paso 29 implementado: color de la app y base a mano
+
+**Estado:** hecho; probado con Postman (colección 19). Decisiones en `docs/adr/0040` y `0041`. **Base de datos:** V18 (`users.accent_color`). **Contrato:** `PUT /me/appearance` y el campo `accentColor` en `User`.
+
+| Pieza | Qué hace |
+|---|---|
+| `AccentColor` | Los ocho colores. Uno nuevo se añade aquí, en el contrato y en una migración |
+| `UpdateProfileService.updateAppearance()` | Lo cambia. No se anota en el historial |
+| `db/generar.py` | Escribe `db/finanzas-schema.sql` y `db/cambios/` a partir de las migraciones |
+| `ManualDatabaseTest` | Compara la base creada o actualizada a mano con la del backend |
+
+- **Tras añadir una migración**, ejecuta `python db/generar.py`: si no, `ManualDatabaseTest` falla.
 
 ## 3. Arquitectura
 

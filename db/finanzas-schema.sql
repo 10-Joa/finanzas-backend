@@ -1,17 +1,27 @@
 -- =====================================================================
--- finanzas-schema.sql : crea TODAS las tablas de Finanzas Personales (27 tablas)
--- Equivale a las migraciones V1 a V9 de finanzas-api, en un solo archivo.
--- Probado en PostgreSQL 16 (la imagen de desarrollo es postgres:17).
+-- finanzas-schema.sql : crea TODA la base de Finanzas Personales, de la V1 a la V18, sin arrancar el backend.
+-- Lo escribe db/generar.py a partir de las migraciones: no lo edites a mano.
 --
--- CÓMO EJECUTARLO (con el contenedor "finanzas-postgres" corriendo):
---   docker cp finanzas-schema.sql finanzas-postgres:/tmp/finanzas-schema.sql
---   docker exec finanzas-postgres psql -U finanzas -d finanzas -v ON_ERROR_STOP=1 -f /tmp/finanzas-schema.sql
--- O abre este archivo en DBeaver / pgAdmin conectado a la base "finanzas" y ejecútalo como script.
---
--- Es todo-o-nada: corre dentro de una transacción. Si algo falla, no queda nada a medias.
--- Para repetirlo desde cero, ejecuta antes finanzas-reset.sql (borra todos los datos).
+-- Necesita una base vacía. Cómo crearla y ejecutar esto, paso a paso: db/README.md
+-- Es todo o nada: si algo falla, no queda nada a medias.
 -- =====================================================================
 BEGIN;
+
+-- Qué versiones tiene esta base. El backend la lee al arrancar y así no repite lo que ya está
+CREATE TABLE flyway_schema_history (
+    installed_rank integer       NOT NULL,
+    version        varchar(50),
+    description    varchar(200)  NOT NULL,
+    type           varchar(20)   NOT NULL,
+    script         varchar(1000) NOT NULL,
+    checksum       integer,
+    installed_by   varchar(100)  NOT NULL,
+    installed_on   timestamp     NOT NULL DEFAULT now(),
+    execution_time integer       NOT NULL,
+    success        boolean       NOT NULL
+);
+ALTER TABLE flyway_schema_history ADD CONSTRAINT flyway_schema_history_pk PRIMARY KEY (installed_rank);
+CREATE INDEX flyway_schema_history_s_idx ON flyway_schema_history (success);
 
 
 -- ---------------------------------------------------------------------
@@ -98,6 +108,10 @@ CREATE TABLE password_reset_tokens (
 );
 CREATE UNIQUE INDEX ux_password_reset_hash ON password_reset_tokens (token_hash);
 
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '1', 'identity', 'SQL', 'V1__identity.sql', 578647892, current_user, 0, true FROM flyway_schema_history;
+
+
 -- ---------------------------------------------------------------------
 -- V2__ledger_accounts_categories.sql
 -- ---------------------------------------------------------------------
@@ -160,6 +174,10 @@ CREATE TABLE categories (
 );
 CREATE UNIQUE INDEX ux_categories_name ON categories (workspace_id, kind, lower(name), COALESCE(parent_id, '00000000-0000-0000-0000-000000000000'::uuid))
     WHERE deleted_at IS NULL;
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '2', 'ledger accounts categories', 'SQL', 'V2__ledger_accounts_categories.sql', -1830770914, current_user, 0, true FROM flyway_schema_history;
+
 
 -- ---------------------------------------------------------------------
 -- V3__projects.sql
@@ -224,6 +242,10 @@ CREATE TABLE project_items (
 );
 CREATE INDEX ix_project_items_project ON project_items (project_id);
 
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '3', 'projects', 'SQL', 'V3__projects.sql', 1707980749, current_user, 0, true FROM flyway_schema_history;
+
+
 -- ---------------------------------------------------------------------
 -- V4__transactions.sql
 -- ---------------------------------------------------------------------
@@ -285,6 +307,10 @@ CREATE TABLE exchange_rates (
     CONSTRAINT ck_rates_pair CHECK (from_currency <> to_currency),
     CONSTRAINT ux_rates UNIQUE (workspace_id, from_currency, to_currency, date, source)
 );
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '4', 'transactions', 'SQL', 'V4__transactions.sql', 1718213832, current_user, 0, true FROM flyway_schema_history;
+
 
 -- ---------------------------------------------------------------------
 -- V5__recurring_installments.sql
@@ -358,6 +384,10 @@ CREATE TABLE installments (
 );
 CREATE INDEX ix_inst_due ON installments (workspace_id, due_date) WHERE status = 'PENDING';
 
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '5', 'recurring installments', 'SQL', 'V5__recurring_installments.sql', -89146584, current_user, 0, true FROM flyway_schema_history;
+
+
 -- ---------------------------------------------------------------------
 -- V6__savings.sql
 -- ---------------------------------------------------------------------
@@ -380,7 +410,7 @@ CREATE TABLE savings_goals (
     name                 text          NOT NULL,
     status               text          NOT NULL DEFAULT 'IDEA'
                          CHECK (status IN ('IDEA', 'ACTIVE', 'PAUSED', 'ACHIEVED', 'CANCELLED')),
-    target_amount        numeric(14,2) CHECK (target_amount > 0),   -- sin monto, se calcula como la suma de los rubros
+    target_amount        numeric(14,2) CHECK (target_amount > 0),   -- si hay rubros se calcula como su suma
     currency             char(3)       NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
     target_date          date,
     date_precision       text          CHECK (date_precision IN ('MONTH', 'DAY')),
@@ -451,6 +481,10 @@ CREATE TABLE savings_contributions (
 );
 CREATE INDEX ix_contrib_goal_date ON savings_contributions (goal_id, date) WHERE deleted_at IS NULL;
 
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '6', 'savings', 'SQL', 'V6__savings.sql', 1327312158, current_user, 0, true FROM flyway_schema_history;
+
+
 -- ---------------------------------------------------------------------
 -- V7__budgets_imports_audit.sql
 -- ---------------------------------------------------------------------
@@ -508,6 +542,10 @@ CREATE INDEX ix_audit_ws_at ON audit_log (workspace_id, at DESC);
 CREATE INDEX ix_audit_entity ON audit_log (workspace_id, entity, entity_id);
 CREATE INDEX ix_audit_request ON audit_log (workspace_id, request_id) WHERE request_id IS NOT NULL;
 
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '7', 'budgets imports audit', 'SQL', 'V7__budgets_imports_audit.sql', -1651570869, current_user, 0, true FROM flyway_schema_history;
+
+
 -- ---------------------------------------------------------------------
 -- V8__updated_at_triggers.sql
 -- ---------------------------------------------------------------------
@@ -536,6 +574,10 @@ BEGIN
     END LOOP;
 END $$;
 
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '8', 'updated at triggers', 'SQL', 'V8__updated_at_triggers.sql', 1630030791, current_user, 0, true FROM flyway_schema_history;
+
+
 -- ---------------------------------------------------------------------
 -- V9__asset_contents.sql
 -- ---------------------------------------------------------------------
@@ -550,5 +592,188 @@ CREATE TABLE asset_contents (
 );
 
 ALTER TABLE assets ALTER COLUMN storage_key DROP NOT NULL;
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '9', 'asset contents', 'SQL', 'V9__asset_contents.sql', -483835481, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V10__imports_sessions_invitations.sql
+-- ---------------------------------------------------------------------
+-- V10: orden de las filas importadas, historial, datos de las sesiones y una sola invitación abierta por correo
+
+ALTER TABLE import_rows ADD COLUMN row_index integer NOT NULL;
+CREATE UNIQUE INDEX ux_import_rows_index ON import_rows (batch_id, row_index);
+DROP INDEX ix_import_rows_batch;
+
+-- El historial se lista por id, que es su orden de llegada
+CREATE INDEX ix_audit_ws_id ON audit_log (workspace_id, id DESC);
+DROP INDEX ix_audit_ws_at;
+
+-- Cada renovación crea un refresh token nuevo: la sesión conserva la fecha en que se inició
+ALTER TABLE refresh_tokens ADD COLUMN session_started_at timestamptz;
+ALTER TABLE refresh_tokens ADD COLUMN device text;
+UPDATE refresh_tokens SET session_started_at = created_at;
+ALTER TABLE refresh_tokens ALTER COLUMN session_started_at SET NOT NULL;
+ALTER TABLE refresh_tokens ALTER COLUMN session_started_at SET DEFAULT now();
+
+-- Dos invitaciones a la vez al mismo correo: la segunda choca con el índice. Antes se cierran las que lo impedirían:
+-- las vencidas y, si un correo tiene varias abiertas, todas menos la más reciente
+UPDATE invitations SET revoked_at = now()
+WHERE accepted_at IS NULL AND revoked_at IS NULL AND expires_at <= now();
+UPDATE invitations i SET revoked_at = now()
+WHERE i.accepted_at IS NULL AND i.revoked_at IS NULL
+  AND EXISTS (SELECT 1 FROM invitations n
+              WHERE n.workspace_id = i.workspace_id AND lower(n.email) = lower(i.email)
+                AND n.accepted_at IS NULL AND n.revoked_at IS NULL
+                AND (n.created_at, n.id) > (i.created_at, i.id));
+CREATE UNIQUE INDEX ux_invitations_open ON invitations (workspace_id, lower(email))
+    WHERE accepted_at IS NULL AND revoked_at IS NULL;
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '10', 'imports sessions invitations', 'SQL', 'V10__imports_sessions_invitations.sql', 1604257076, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V11__reference_indexes.sql
+-- ---------------------------------------------------------------------
+-- Columnas que se consultan al editar, borrar o restaurar un movimiento y al calcular el saldo de una cuenta de destino.
+CREATE INDEX ix_tx_to_account ON transactions (workspace_id, to_account_id, date) WHERE to_account_id IS NOT NULL AND deleted_at IS NULL;
+CREATE INDEX ix_inst_payment ON installments (payment_transaction_id) WHERE payment_transaction_id IS NOT NULL;
+CREATE INDEX ix_plans_purchase ON installment_plans (purchase_transaction_id) WHERE purchase_transaction_id IS NOT NULL;
+CREATE INDEX ix_contrib_transaction ON savings_contributions (transaction_id) WHERE transaction_id IS NOT NULL;
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '11', 'reference indexes', 'SQL', 'V11__reference_indexes.sql', -1489843365, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V12__email_verification.sql
+-- ---------------------------------------------------------------------
+-- Confirmar que el correo es de quien se registra. Las cuentas que ya existían quedan confirmadas.
+ALTER TABLE users ADD COLUMN email_verified_at timestamptz;
+UPDATE users SET email_verified_at = created_at;
+
+CREATE TABLE email_verification_tokens (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    uuid        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    token_hash text        NOT NULL,
+    expires_at timestamptz NOT NULL,
+    used_at    timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX ux_email_verification_hash ON email_verification_tokens (token_hash);
+CREATE INDEX ix_email_verification_user ON email_verification_tokens (user_id);
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '12', 'email verification', 'SQL', 'V12__email_verification.sql', -1942413, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V13__account_types.sql
+-- ---------------------------------------------------------------------
+-- V13: tipos de cuenta propios de cada espacio, y el mismo nombre en cuentas de distinto tipo o moneda
+
+CREATE TABLE account_types (
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    workspace_id uuid        NOT NULL REFERENCES workspaces (id) ON DELETE CASCADE,
+    name         text        NOT NULL,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    updated_at   timestamptz NOT NULL DEFAULT now(),
+    deleted_at   timestamptz,
+    CONSTRAINT ux_account_types_id_ws UNIQUE (id, workspace_id)
+);
+CREATE UNIQUE INDEX ux_account_types_name ON account_types (workspace_id, lower(name)) WHERE deleted_at IS NULL;
+CREATE TRIGGER trg_account_types_updated_at BEFORE UPDATE ON account_types
+    FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+ALTER TABLE accounts ADD COLUMN custom_type_id uuid;
+ALTER TABLE accounts ADD CONSTRAINT fk_accounts_custom_type
+    FOREIGN KEY (custom_type_id, workspace_id) REFERENCES account_types (id, workspace_id);
+CREATE INDEX ix_accounts_custom_type ON accounts (custom_type_id) WHERE custom_type_id IS NOT NULL;
+
+-- «Banco» decía de quién es la cuenta, no qué clase de cuenta es: pasa a cuenta de ahorro
+ALTER TABLE accounts DROP CONSTRAINT accounts_type_check;
+UPDATE accounts SET type = 'SAVINGS' WHERE type = 'BANK';
+ALTER TABLE accounts ADD CONSTRAINT ck_accounts_type CHECK (type IN ('CASH', 'SAVINGS', 'CREDIT_CARD', 'CUSTOM'));
+ALTER TABLE accounts ADD CONSTRAINT ck_accounts_custom_type CHECK ((type = 'CUSTOM') = (custom_type_id IS NOT NULL));
+
+DROP INDEX ux_accounts_name;
+CREATE UNIQUE INDEX ux_accounts_name ON accounts (workspace_id, lower(name), type, currency, custom_type_id)
+    NULLS NOT DISTINCT WHERE deleted_at IS NULL;
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '13', 'account types', 'SQL', 'V13__account_types.sql', -1971674782, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V14__account_deletion.sql
+-- ---------------------------------------------------------------------
+-- Eliminar la propia cuenta (ADR 0034). Solo añade: no cambia ningún dato.
+ALTER TABLE users ADD COLUMN deletion_at timestamptz;   -- cuándo se elimina; NULL: no lo ha pedido
+CREATE INDEX ix_users_deletion ON users (deletion_at) WHERE deletion_at IS NOT NULL;
+
+-- Qué decidió la persona para cada espacio suyo con más miembros. Sin new_owner_id se borra para todos.
+CREATE TABLE account_deletion_spaces (
+    workspace_id uuid PRIMARY KEY REFERENCES workspaces (id) ON DELETE CASCADE,
+    user_id      uuid NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    new_owner_id uuid REFERENCES users (id) ON DELETE CASCADE
+);
+CREATE INDEX ix_account_deletion_spaces_user ON account_deletion_spaces (user_id);
+CREATE INDEX ix_account_deletion_spaces_new_owner ON account_deletion_spaces (new_owner_id);
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '14', 'account deletion', 'SQL', 'V14__account_deletion.sql', -48314436, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V15__workspace_deletion.sql
+-- ---------------------------------------------------------------------
+-- Eliminar un espacio propio (ADR 0035). Solo añade: no cambia ningún dato.
+ALTER TABLE workspaces ADD COLUMN deletion_at timestamptz;   -- cuándo se borra; NULL: su dueño no lo ha pedido
+CREATE INDEX ix_workspaces_deletion ON workspaces (deletion_at) WHERE deletion_at IS NOT NULL;
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '15', 'workspace deletion', 'SQL', 'V15__workspace_deletion.sql', 38309866, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V16__owner_invitations.sql
+-- ---------------------------------------------------------------------
+-- Pasar un espacio a alguien de fuera (ADR 0037). Solo amplía: no cambia ningún dato.
+ALTER TABLE invitations DROP CONSTRAINT invitations_role_check;
+ALTER TABLE invitations ADD CONSTRAINT invitations_role_check CHECK (role IN ('OWNER', 'EDITOR', 'VIEWER'));
+
+-- La persona elegida aún no es miembro: se sabrá quién es cuando acepte. Entonces new_owner_id dice quién y esto queda vacío.
+ALTER TABLE account_deletion_spaces ADD COLUMN invitation_id uuid REFERENCES invitations (id) ON DELETE SET NULL;
+CREATE INDEX ix_account_deletion_spaces_invitation ON account_deletion_spaces (invitation_id);
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '16', 'owner invitations', 'SQL', 'V16__owner_invitations.sql', -1735180581, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V17__installment_interest.sql
+-- ---------------------------------------------------------------------
+-- Marcar una cuota como pagada sin un pago propio (ADR 0039). Solo amplía: no cambia ningún dato.
+-- El interés que el banco cargó a la tarjeta con esa cuota: si la cuota vuelve a pendiente, se borra.
+ALTER TABLE installments ADD COLUMN interest_transaction_id uuid;
+ALTER TABLE installments ADD CONSTRAINT fk_inst_interest FOREIGN KEY (interest_transaction_id, workspace_id)
+    REFERENCES transactions (id, workspace_id);
+CREATE INDEX ix_inst_interest ON installments (interest_transaction_id) WHERE interest_transaction_id IS NOT NULL;
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '17', 'installment interest', 'SQL', 'V17__installment_interest.sql', -255234329, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V18__accent_color.sql
+-- ---------------------------------------------------------------------
+-- El color de la app que eligió la persona (ADR 0040). Solo añade: quien ya tenía cuenta sigue en verde.
+ALTER TABLE users ADD COLUMN accent_color text NOT NULL DEFAULT 'GREEN'
+    CHECK (accent_color IN ('GREEN', 'TEAL', 'BLUE', 'INDIGO', 'PURPLE', 'PINK', 'TERRACOTTA', 'GRAPHITE'));
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '18', 'accent color', 'SQL', 'V18__accent_color.sql', -1724406173, current_user, 0, true FROM flyway_schema_history;
 
 COMMIT;

@@ -1,6 +1,7 @@
 package com.finanzas.identity.support;
 
 import com.finanzas.identity.application.port.out.UserRepository;
+import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
 import com.finanzas.shared.domain.UserId;
@@ -52,10 +53,16 @@ public class InMemoryUserRepository implements UserRepository {
     }
 
     @Override
+    public Mono<Void> updateAccentColor(UserId id, AccentColor color) {
+        byId.computeIfPresent(id, (key, user) -> user.withAccentColor(color));
+        return Mono.empty();
+    }
+
+    @Override
     public Mono<Void> updatePasswordHash(UserId id, String passwordHash) {
         User current = byId.get(id);
         byId.put(id, new User(current.id(), current.email(), passwordHash, current.name(), current.locale(), current.disabledAt(),
-                current.emailVerifiedAt(), current.deletionAt()));
+                current.emailVerifiedAt(), current.deletionAt(), current.accentColor()));
         return Mono.empty();
     }
 

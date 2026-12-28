@@ -2385,6 +2385,60 @@ paths:
         1. Revoca y prueba `POST /invitations/preview` con ese token: debe dar 404'
       x-screens:
       - Ajustes
+  /me/appearance:
+    put:
+      tags:
+      - Auth
+      operationId: updateAppearance
+      summary: Cambiar el color de la app
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppearanceRequest'
+        description: El color elegido.
+      responses:
+        '200':
+          description: Tus datos, ya cambiados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      description: 'Guarda el color de la app en tu cuenta, para verlo igual en todos tus equipos.
+
+
+        **Acceso:** requiere sesión (token). No necesita `X-Workspace-Id`.
+
+
+        **Pantalla(s):** Ajustes
+
+
+        **Reglas de negocio:**
+
+        - Solo lo ves tú: no cambia lo que ven los demás miembros de tus espacios
+
+        - Claro u oscuro no se guarda aquí: se elige en cada equipo
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Autorízate y envía `{"accentColor": "BLUE"}`
+
+        2. Ejecuta `GET /me`: debe mostrar el color nuevo'
+      x-screens:
+      - Ajustes
   /me/deletion:
     post:
       tags:
@@ -10561,12 +10615,15 @@ components:
           format: date-time
           description: Cuándo se elimina la cuenta. Solo aparece si lo pidió.
           example: '2026-12-21T15:30:00Z'
+        accentColor:
+          $ref: '#/components/schemas/AccentColor'
       required:
       - id
       - email
       - name
       - locale
       - emailVerified
+      - accentColor
       description: Datos básicos del usuario autenticado.
     VerifyEmailRequest:
       type: object
@@ -10588,6 +10645,26 @@ components:
       required:
       - emailSent
       description: Resultado de pedir un correo.
+    AccentColor:
+      type: string
+      enum:
+      - GREEN
+      - TEAL
+      - BLUE
+      - INDIGO
+      - PURPLE
+      - PINK
+      - TERRACOTTA
+      - GRAPHITE
+      description: Color de la app que eligió la persona. Una cuenta nueva empieza en `GREEN`. El tono exacto lo pone la interfaz.
+      example: BLUE
+    AppearanceRequest:
+      type: object
+      properties:
+        accentColor:
+          $ref: '#/components/schemas/AccentColor'
+      required:
+      - accentColor
     ProfileRequest:
       type: object
       properties:

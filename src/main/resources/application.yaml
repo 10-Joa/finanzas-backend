@@ -14,7 +14,7 @@ spring:
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finanzas}
     user: ${DB_USER:finanzas}
     password: ${DB_PASSWORD:finanzas}
-    baseline-on-migrate: true             # una base creada con db/finanzas-schema.sql ya tiene de la V1 a la V9
+    baseline-on-migrate: true             # una base antigua, sin flyway_schema_history, ya tiene de la V1 a la V9
     baseline-version: 9
   mail:
     host: ${MAIL_HOST:localhost}          # Mailpit en desarrollo (SMTP 1025)

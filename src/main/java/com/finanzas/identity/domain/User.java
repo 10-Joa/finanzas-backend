@@ -8,14 +8,19 @@ import java.util.UUID;
 
 /** Persona con cuenta en el sistema. La contraseña se guarda solo como hash. */
 public record User(UserId id, EmailAddress email, String passwordHash, String name, String locale, Instant disabledAt,
-                   Instant emailVerifiedAt, Instant deletionAt) {
+                   Instant emailVerifiedAt, Instant deletionAt, AccentColor accentColor) {
 
     public static User register(EmailAddress email, String passwordHash, String name) {
-        return new User(new UserId(UUID.randomUUID()), email, passwordHash, cleanName(name), "es-PE", null, null, null);
+        return new User(new UserId(UUID.randomUUID()), email, passwordHash, cleanName(name), "es-PE", null, null, null,
+                AccentColor.GREEN);
     }
 
     public User renamed(String newName) {
-        return new User(id, email, passwordHash, cleanName(newName), locale, disabledAt, emailVerifiedAt, deletionAt);
+        return new User(id, email, passwordHash, cleanName(newName), locale, disabledAt, emailVerifiedAt, deletionAt, accentColor);
+    }
+
+    public User withAccentColor(AccentColor color) {
+        return new User(id, email, passwordHash, name, locale, disabledAt, emailVerifiedAt, deletionAt, color);
     }
 
     private static String cleanName(String name) {
@@ -30,19 +35,19 @@ public record User(UserId id, EmailAddress email, String passwordHash, String na
     }
 
     public User withEmailVerified(Instant at) {
-        return new User(id, email, passwordHash, name, locale, disabledAt, at, deletionAt);
+        return new User(id, email, passwordHash, name, locale, disabledAt, at, deletionAt, accentColor);
     }
 
     /** {@code at}: cuándo se elimina la cuenta. null: la persona se arrepintió. */
     public User withDeletion(Instant at) {
-        return new User(id, email, passwordHash, name, locale, disabledAt, emailVerifiedAt, at);
+        return new User(id, email, passwordHash, name, locale, disabledAt, emailVerifiedAt, at, accentColor);
     }
 
     /** Ya no se puede entrar ni saber de quién era. El id se conserva: lo que hizo en espacios de otros sigue siendo de alguien. */
     public User erased(Instant at) {
         String number = "%08d".formatted(Math.floorMod(id.value().hashCode(), 100_000_000));
         return new User(id, new EmailAddress("eliminado-" + id.value() + "@usuario.invalid"), "{bcrypt}eliminado",
-                "Usuario eliminado " + number, locale, at, null, null);
+                "Usuario eliminado " + number, locale, at, null, null, accentColor);
     }
 
     public boolean isDeletionDue(Instant now) {
