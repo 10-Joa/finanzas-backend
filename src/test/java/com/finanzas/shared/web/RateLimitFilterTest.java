@@ -17,7 +17,7 @@ import reactor.core.publisher.Mono;
 class RateLimitFilterTest {
 
     private final TestClock clock = new TestClock();
-    private final RateLimitFilter filter = new RateLimitFilter(clock, 2, Duration.ofMinutes(10), 1);
+    private final RateLimitFilter filter = new RateLimitFilter(clock, 2, Duration.ofMinutes(10), 1, 0);
 
     private int status(URI uri, String ip) {
         return status(MockServerHttpRequest.method(HttpMethod.POST, uri), ip);
@@ -82,5 +82,27 @@ class RateLimitFilterTest {
         login("2001:db8:1:2::2");
         assertThat(login("2001:db8:1:2:ffff::9")).isEqualTo(429);
         assertThat(login("2001:db8:1:3::1")).isEqualTo(200);
+    }
+
+    @Test
+    void detras_de_un_proxy_cuenta_la_direccion_que_puso_el_proxy_y_no_la_que_escribe_el_cliente() {
+        RateLimitFilter behind = new RateLimitFilter(clock, 2, Duration.ofMinutes(10), 1, 1);
+        assertThat(List.of(through(behind, "9.9.9.1, 1.1.1.1"), through(behind, "9.9.9.2, 1.1.1.1"), through(behind, "9.9.9.3, 1.1.1.1")))
+                .containsExactly(200, 200, 429);
+        assertThat(through(behind, "9.9.9.3, 2.2.2.2")).isEqualTo(200);
+        assertThat(through(behind, "no-es-una-ip")).isEqualTo(200);
+        // Sin proxy delante, la cabecera no cuenta
+        assertThat(List.of(through(filter, "1.1.1.1"), through(filter, "1.1.1.2"), through(filter, "1.1.1.3"))).containsExactly(200, 200, 429);
+    }
+
+    private static int through(RateLimitFilter limit, String forwardedFor) {
+        MockServerWebExchange exchange = MockServerWebExchange.from(MockServerHttpRequest.post("/api/v1/auth/login")
+                .header("X-Forwarded-For", forwardedFor).header("Forwarded", "for=" + forwardedFor.hashCode())
+                .remoteAddress(new InetSocketAddress("10.0.0.9", 1234)));
+        limit.filter(exchange, e -> {
+            e.getResponse().setStatusCode(HttpStatus.OK);
+            return Mono.empty();
+        }).block();
+        return exchange.getResponse().getStatusCode().value();
     }
 }

@@ -44,7 +44,7 @@ class Scenario {
     final InMemoryAccountDeletionRepository deletions = new InMemoryAccountDeletionRepository();
     final LostHeirs lostHeirs = new LostHeirs(deletions, TestProperties.defaults(), clock);
     final DeletionNotices notices = new DeletionNotices(users, workspaces, emails, new EmailQuota(TestProperties.defaults(), clock),
-            TestProperties.defaults());
+            TestProperties.defaults(), clock);
     final ManageMembersService members = new ManageMembersService(access, memberships, tx, changes, deletions, lostHeirs, notices);
     final SpaceHandover handover = new SpaceHandover(memberships, workspaces, changes);
     final PasswordConfirmation passwords = new PasswordConfirmation(users, new com.finanzas.identity.support.FakePasswordHasher(), clock);

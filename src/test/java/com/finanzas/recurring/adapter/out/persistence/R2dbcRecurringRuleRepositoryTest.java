@@ -60,9 +60,8 @@ class R2dbcRecurringRuleRepositoryTest {
         return repository.save(RecurringRule.create(ws, draft(name, day, end, active), TODAY)).block();
     }
 
-    /** Solo las de este espacio: la base la comparten todas las pruebas. */
     private List<String> due(String limit) {
-        return repository.findDue(LocalDate.parse(limit)).filter(r -> r.workspaceId().equals(ws)).map(RecurringRule::name)
+        return repository.findDue(ws, LocalDate.parse(limit), 200).map(RecurringRule::name)
                 .collectList().block();
     }
 

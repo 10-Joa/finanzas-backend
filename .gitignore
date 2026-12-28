@@ -47,6 +47,7 @@ application-local.properties
 logs/
 /backups/
 *.finanzas
+*.dump
 .DS_Store
 Thumbs.db
 

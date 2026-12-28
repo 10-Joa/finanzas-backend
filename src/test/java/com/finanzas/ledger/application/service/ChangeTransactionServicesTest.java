@@ -10,6 +10,7 @@ import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.Transaction;
 import com.finanzas.ledger.domain.TransactionStatus;
 import com.finanzas.shared.domain.BusinessRuleException;
+import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
@@ -177,5 +178,15 @@ class ChangeTransactionServicesTest {
         assertThat(Expect.thrown(ForbiddenException.class, () -> s.confirm.confirm(s.viewer(), planned.id()).block()).code()).isEqualTo("ROLE_INSUFFICIENT");
         assertThat(Expect.thrown(NotFoundException.class, () -> s.confirm.confirm(s.access(s.ws2, WorkspaceRole.OWNER), planned.id()).block()).code()).isEqualTo("NOT_FOUND");
         assertThat(Expect.thrown(NotFoundException.class, () -> s.confirm.confirm(s.editor(), UUID.randomUUID()).block()).code()).isEqualTo("NOT_FOUND");
+    }
+
+    @Test
+    void no_pisa_el_cambio_que_hizo_otra_persona_mientras_tanto() {
+        Transaction original = f.register(f.expense("10"));
+        s.update.update(s.editor(), original.id(), f.expense("20"), 0).block();
+        assertThat(Expect.thrown(ConflictException.class, () -> s.update.update(s.editor(), original.id(), f.expense("30"), 0).block()).code())
+                .isEqualTo("TRANSACTION_CHANGED");
+        assertThat(s.transactions.all().get(0).amount().amount()).isEqualByComparingTo("20");
+        s.update.update(s.editor(), original.id(), f.expense("30")).block();   // sin decir la versión, como antes
     }
 }

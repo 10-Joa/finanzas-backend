@@ -3,6 +3,7 @@ package com.finanzas;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.finanzas.backups.domain.BackupTable;
+import com.finanzas.shared.web.Downloads;
 import com.finanzas.support.PostgresDatabase;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -353,14 +354,15 @@ class BackupTest {
 
     @Test
     void no_deja_el_archivo_en_el_servidor() throws IOException {
+        download(ana, ana.space());
         Set<Path> before = temporary();
         download(ana, ana.space());
         assertThat(temporary()).isSubsetOf(before);
     }
 
     private static Set<Path> temporary() throws IOException {
-        try (var files = Files.list(Path.of(System.getProperty("java.io.tmpdir")))) {
-            return new HashSet<>(files.filter(f -> f.getFileName().toString().startsWith("copia-")).toList());
+        try (var files = Files.list(Downloads.directory())) {
+            return new HashSet<>(files.toList());
         }
     }
 
@@ -373,7 +375,9 @@ class BackupTest {
         "`https://banco.example.com` | `javascript://banco.example.com`", "`\"currency\":\"USD\"` | `\"currency\":\"ZZZ\"`",
         "`\"date\":\"2026-12-02\"` | `\"date\":\"infinity\"`", "`\"mime\":\"image/png\"` | `\"mime\":\"text/html\"`", "`\"name\":\"Visa\"` | `\"name\":\" \"`",
         "`\"name\":\"Visa\"` | `\"name\":\"Vi\\u0000sa\"`", "`\"archived\":false` | `\"archived\":\"sí\"`", "`{\"table\":\"accounts\"` | `[\"accounts\"`",
-        "`\"type\":\"CASH\"` | `\"type\":\"CUSTOM\"`"})
+        "`\"type\":\"CASH\"` | `\"type\":\"CUSTOM\"`", "`\"installments_count\":3` | `\"installments_count\":32767`", "`\"installments_count\":3` | `\"installments_count\":2.5`",
+        "`\"annual_rate\":0.25` | `\"annual_rate\":11`", "`\"principal_amount\":600.00` | `\"principal_amount\":0.02`", "`\"number\":2` | `\"number\":4`",
+        "`\"number\":2` | `\"number\":0`"})
     void una_copia_que_no_vale_se_rechaza_entera(String good, String bad) {
         fill(ana.space(), ana.id());
         String file = download(ana, ana.space());
@@ -407,5 +411,56 @@ class BackupTest {
                 .filter(c -> !copied.getOrDefault(c.get(0), Set.of()).contains(c.get(1)))
                 .forEach(c -> missing.add(c.get(0) + "." + c.get(1)));
         assertThat(missing).isEmpty();
+    }
+
+    @Test
+    void los_nombres_tienen_el_mismo_tope_que_en_la_aplicacion() {
+        fill(ana.space(), ana.id());
+        String file = download(ana, ana.space());
+        for (String name : List.of("\"name\":\"Visa\"", "\"name\":\"Luz\"", "\"name\":\"Mercado\"", "\"description\":\"Horno\"")) {
+            assertThat(file).contains(name);
+            rejected(restore(ana, file.replace(name, name.substring(0, name.length() - 1) + "x".repeat(150) + "\""), Map.of()), 422, "BACKUP_INVALID");
+        }
+    }
+
+    @Test
+    void no_se_cargan_mas_fijos_ni_planes_de_los_que_admite_un_espacio() {
+        fill(ana.space(), ana.id());
+        String file = download(ana, ana.space());
+        String rule = file.lines().filter(line -> line.contains("\"Luz\"")).findFirst().orElseThrow();
+        String many = java.util.stream.IntStream.range(0, 200).mapToObj(i -> rule.replace(ids.get("regla"), UUID.randomUUID().toString())).collect(Collectors.joining("\n"));
+        rejected(restore(ana, file.replace(rule, rule + "\n" + many), Map.of()), 422, "BACKUP_INVALID");
+    }
+
+    /** Una fecha escrita a mano generaría siglos de movimientos; y si la copia es vieja de verdad, no se pierde el fijo. */
+    @Test
+    void un_fijo_con_anos_de_atraso_entra_en_pausa() {
+        fill(ana.space(), ana.id());
+        String file = download(ana, ana.space()).replace("\"next_run\":\"2027-01-05\"", "\"next_run\":\"1900-01-05\"");
+        assertThat(file).contains("1900-01-05");
+        String space = restored(ana, file, Map.of());
+        assertThat(count("recurring_rules", "workspace_id = '" + space + "' AND name = 'Luz' AND NOT active")).isOne();
+    }
+
+    @Test
+    void nadie_pasa_de_20_espacios_ni_creando_ni_cargando() {
+        String file = download(ana, ana.space());
+        for (int i = 2; i <= 20; i++) {
+            object(call(ana, null, HttpMethod.POST, "/workspaces").contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("name", "E" + i, "baseCurrency", "PEN", "timezone", "America/Lima")).exchange());
+        }
+        rejected(call(ana, null, HttpMethod.POST, "/workspaces").contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("name", "E21", "baseCurrency", "PEN", "timezone", "America/Lima")).exchange(), 422, "TOO_MANY_WORKSPACES");
+        rejected(restore(ana, file, Map.of()), 422, "TOO_MANY_WORKSPACES");
+        assertThat(spaces(ana)).hasSize(20);
+        restored(ana, file, Map.of("replaceWorkspaceId", ana.space(), "password", PASSWORD));   // el que sale deja su sitio
+    }
+
+    @Test
+    void cinco_cargas_al_dia() {
+        String file = download(ana, ana.space());
+        for (int i = 0; i < 5; i++) {
+            restored(ana, file, Map.of());
+        }
+        rejected(restore(ana, file, Map.of()), 429, "AUTH_TOO_MANY_ATTEMPTS");
+        restored(beto, file, Map.of());
     }
 }

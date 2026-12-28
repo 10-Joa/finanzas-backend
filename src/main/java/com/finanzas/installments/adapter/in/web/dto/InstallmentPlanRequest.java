@@ -20,5 +20,6 @@ public record InstallmentPlanRequest(
         UUID categoryId,
         Boolean registerPurchase,
         LocalDate purchaseDate,
-        @Digits(integer = 12, fraction = 2) BigDecimal estimatedInstallment) {
+        @Digits(integer = 12, fraction = 2) BigDecimal estimatedInstallment,
+        @Digits(integer = 10, fraction = 8) BigDecimal exchangeRate) {
 }

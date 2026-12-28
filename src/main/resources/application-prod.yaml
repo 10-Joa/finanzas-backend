@@ -1,0 +1,46 @@
+# Perfil de producción (SPRING_PROFILES_ACTIVE=prod), también el del piloto en Docker. Ningún secreto tiene valor por
+# defecto: si falta algo, el arranque se detiene y dice qué (ProductionSettings). La guía está en docs/07-DESPLIEGUE.md
+spring:
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}
+    username: ${DB_USER}                  # solo lee y escribe datos (db/usuarios.sql)
+    password: ${DB_PASSWORD}
+    pool:
+      initial-size: 1
+      max-idle-time: 4m                   # Neon se suspende a los 5 minutos y corta las conexiones
+      validation-query: SELECT 1
+    properties:
+      sslMode: ${DB_SSL_MODE}             # verify-full por internet; disable solo dentro de la misma red de Docker
+  flyway:
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/${DB_NAME}?sslmode=${DB_SSL_MODE}&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory
+    user: ${DB_MIGRATION_USER}            # el dueño de las tablas
+    password: ${DB_MIGRATION_PASSWORD}
+    baseline-on-migrate: false
+
+server:
+  request:
+    header:
+      forwarded:
+        strategy: none                    # nada de lo que diga el cliente cambia su dirección; ver TRUSTED_PROXIES
+  shutdown: graceful
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+app:
+  recurring:
+    job-interval: ${RECURRING_JOB_INTERVAL:15m}   # más seguido no dejaría suspenderse a la base
+  rate-limit:
+    trusted-proxies: ${TRUSTED_PROXIES}
+  frontend-url: ${FRONTEND_URL}
+  mail:
+    enabled: true
+    from: ${MAIL_FROM}
+  identity:
+    jwt-private-key-location: ${JWT_PRIVATE_KEY_LOCATION}
+    jwt-public-key-location: ${JWT_PUBLIC_KEY_LOCATION}
+    jwt-generate-keys-if-missing: false
+    email-verification: true

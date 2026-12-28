@@ -193,7 +193,19 @@ info:
 
     | `FILE_TOO_LARGE` | 422 | El archivo supera el tamaño máximo. |
 
+    | `TOO_MANY_WORKSPACES` | 422 | Ya eres dueño de 20 espacios. |
+
+    | `TOO_MANY_RULES` | 422 | El espacio ya tiene 200 fijos. |
+
+    | `TOO_MANY_PLANS` | 422 | El espacio ya tiene 500 compras en cuotas. |
+
+    | `MEMBERS_CHANGED` | 409 | Los miembros cambiaron en ese momento. |
+
+    | `TRANSACTION_CHANGED` | 409 | El movimiento cambió mientras lo editabas. |
+
     | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Demasiados intentos; espera un momento. |
+
+    | `SERVICE_BUSY` | 503 | El servidor está ocupado; `Retry-After` dice cuándo volver a intentar. |
 
     | `INTERNAL_ERROR` | 500 | Error inesperado: indica el `requestId` al soporte. |
 
@@ -471,9 +483,27 @@ info:
   - code: BACKUP_INVALID
     status: 422
     when: El archivo no es una copia de seguridad, está incompleto o tiene datos que no son válidos.
+  - code: TOO_MANY_WORKSPACES
+    status: 422
+    when: Ya eres dueño de 20 espacios.
+  - code: TOO_MANY_RULES
+    status: 422
+    when: El espacio ya tiene 200 fijos.
+  - code: TOO_MANY_PLANS
+    status: 422
+    when: El espacio ya tiene 500 compras en cuotas.
+  - code: MEMBERS_CHANGED
+    status: 409
+    when: Los miembros cambiaron en ese momento.
+  - code: TRANSACTION_CHANGED
+    status: 409
+    when: El movimiento cambió mientras lo editabas.
   - code: AUTH_TOO_MANY_ATTEMPTS
     status: 429
     when: Demasiados intentos; espera un momento.
+  - code: SERVICE_BUSY
+    status: 503
+    when: El servidor está ocupado; `Retry-After` dice cuándo volver a intentar.
   - code: INTERNAL_ERROR
     status: 500
     when: 'Error inesperado: indica el `requestId` al soporte.'
@@ -1401,6 +1431,8 @@ paths:
 
         | `VALIDATION_ERROR` | 400 | Moneda o zona horaria inválidas |
 
+        | `TOO_MANY_WORKSPACES` | 422 | Ya eres dueño de 20 espacios |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
 
@@ -1415,6 +1447,7 @@ paths:
       - Cambiar de espacio
       x-error-codes:
       - VALIDATION_ERROR
+      - TOO_MANY_WORKSPACES
   /workspaces/{workspaceId}:
     get:
       tags:
@@ -1696,6 +1729,8 @@ paths:
 
         | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 10 intentos en 15 minutos |
 
+        | `MEMBERS_CHANGED` | 409 | Los miembros cambiaron en ese momento; vuelve a cargar la lista |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
 
@@ -1734,6 +1769,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '429':
@@ -1748,6 +1785,7 @@ paths:
       - NEW_OWNER_LEAVING
       - LAST_WORKSPACE
       - AUTH_TOO_MANY_ATTEMPTS
+      - MEMBERS_CHANGED
   /workspaces/{workspaceId}/leave:
     post:
       tags:
@@ -1782,6 +1820,8 @@ paths:
         | `CANNOT_REMOVE_OWNER` | 422 | Eres el dueño: pásalo o elimínalo |
 
         | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 10 intentos en 15 minutos |
+
+        | `MEMBERS_CHANGED` | 409 | Los miembros cambiaron en ese momento; vuelve a cargar la lista |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
@@ -1819,6 +1859,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
         '429':
@@ -1830,6 +1872,7 @@ paths:
       - CURRENT_PASSWORD_INCORRECT
       - CANNOT_REMOVE_OWNER
       - AUTH_TOO_MANY_ATTEMPTS
+      - MEMBERS_CHANGED
   /workspaces/{workspaceId}/settings:
     put:
       tags:
@@ -2053,6 +2096,8 @@ paths:
 
         | `MEMBER_NOT_FOUND` | 404 | Esa persona no es miembro |
 
+        | `MEMBERS_CHANGED` | 409 | Los miembros cambiaron en ese momento; vuelve a cargar la lista |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
 
@@ -2067,6 +2112,7 @@ paths:
       x-error-codes:
       - CANNOT_CHANGE_OWNER
       - MEMBER_NOT_FOUND
+      - MEMBERS_CHANGED
   /workspaces/{workspaceId}/members/{userId}:
     delete:
       tags:
@@ -2138,6 +2184,8 @@ paths:
 
         | `MEMBER_NOT_FOUND` | 404 | Esa persona no es miembro |
 
+        | `MEMBERS_CHANGED` | 409 | Los miembros cambiaron en ese momento; vuelve a cargar la lista |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
 
@@ -2150,6 +2198,7 @@ paths:
       x-error-codes:
       - CANNOT_REMOVE_OWNER
       - MEMBER_NOT_FOUND
+      - MEMBERS_CHANGED
   /workspaces/{workspaceId}/invitations:
     get:
       tags:
@@ -4651,6 +4700,8 @@ paths:
 
         **Reglas de negocio:**
 
+        - `version` es opcional: la que tenía el movimiento al abrirlo. Si otra persona lo cambió, no se pisa su cambio
+
         - Mismas reglas de validación que al crear (reemplaza todos los datos editables; conserva `id`, `createdBy` y `createdAt`; sube `version`)
 
         - Una cuenta o categoría archivada que ya tenía el movimiento se conserva; apuntar a una archivada distinta se rechaza
@@ -4669,6 +4720,8 @@ paths:
 
         | `CATEGORY_KIND_MISMATCH` | 422 | Categoría de otro tipo |
 
+        | `TRANSACTION_CHANGED` | 409 | Se envió `version` y el movimiento cambió desde entonces |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
@@ -4681,6 +4734,7 @@ paths:
       - Editar movimiento
       x-error-codes:
       - CATEGORY_KIND_MISMATCH
+      - TRANSACTION_CHANGED
     delete:
       tags:
       - Transactions
@@ -5255,6 +5309,8 @@ paths:
 
         | `CATEGORY_KIND_MISMATCH` | 422 | La categoría no es del tipo de la regla |
 
+        | `TOO_MANY_RULES` | 422 | El espacio ya tiene 200 gastos o ingresos fijos |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403).
@@ -5273,6 +5329,7 @@ paths:
       - VALIDATION_ERROR
       - AMOUNT_MUST_BE_POSITIVE
       - CATEGORY_KIND_MISMATCH
+      - TOO_MANY_RULES
   /recurring-rules/{ruleId}:
     put:
       tags:
@@ -5622,6 +5679,8 @@ paths:
 
         | `VALIDATION_ERROR` | 400 | Cuotas ≤ 0 o monto inválido |
 
+        | `TOO_MANY_PLANS` | 422 | El espacio ya tiene 500 compras en cuotas |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403).
@@ -5639,6 +5698,7 @@ paths:
       x-error-codes:
       - NOT_A_CREDIT_CARD
       - VALIDATION_ERROR
+      - TOO_MANY_PLANS
   /installment-plans/{planId}:
     get:
       tags:
@@ -7472,6 +7532,8 @@ paths:
           $ref: '#/components/responses/Conflict'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       x-required-role: EDITOR
       description: 'Sube la foto de portada de la meta.
 
@@ -7503,6 +7565,8 @@ paths:
 
         | `FILE_TOO_LARGE` | 422 | Pesa más de 5 MB |
 
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 30 fotos en 10 minutos, o varias subiendo a la vez |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
@@ -7518,6 +7582,7 @@ paths:
       x-error-codes:
       - FILE_TYPE_NOT_ALLOWED
       - FILE_TOO_LARGE
+      - AUTH_TOO_MANY_ATTEMPTS
     get:
       tags:
       - Savings
@@ -9390,6 +9455,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/Unprocessable'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
       x-required-role: VIEWER
       description: 'Exporta los movimientos de un rango como archivo CSV.
 
@@ -9420,6 +9487,18 @@ paths:
         - Se descarga como archivo (`Content-Disposition: attachment`)
 
 
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `FILE_TOO_LARGE` | 422 | Son demasiados movimientos para un solo archivo (100 MB) |
+
+        | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 20 descargas en 10 minutos, o varias a la vez |
+
+
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403).
 
@@ -9429,6 +9508,8 @@ paths:
         1. Con Try it out pulsa **Download file** y ábrelo en una hoja de cálculo'
       x-screens:
       - Reportes
+      x-error-codes:
+      - AUTH_TOO_MANY_ATTEMPTS
   /imports:
     post:
       tags:
@@ -9835,6 +9916,8 @@ paths:
 
         **Reglas de negocio:**
 
+        - Máximo 5 cargas completas al día
+
         - Siempre crea un espacio, con ids nuevos: nada de lo que ya existe cambia, y la misma copia se puede cargar varias veces
 
         - O se carga entera o no se guarda nada
@@ -9868,6 +9951,8 @@ paths:
         | `ROLE_INSUFFICIENT` | 403 | No eres el dueño del espacio que quieres sustituir |
 
         | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Demasiadas copias seguidas o a la vez, o demasiados intentos de contraseña |
+
+        | `TOO_MANY_WORKSPACES` | 422 | Ya eres dueño de 20 espacios |
 
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
@@ -9931,6 +10016,8 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
       x-screens:
       - Ajustes
+      x-error-codes:
+      - TOO_MANY_WORKSPACES
   /audit-log:
     get:
       tags:
@@ -11705,6 +11792,11 @@ components:
           format: uuid
           description: Trabajo del proyecto al que pertenece (opcional). Si se envía, debe pertenecer a `projectId`.
           example: 53e0599a-d106-54dc-bd72-c59785834b8c
+        version:
+          type: integer
+          description: Solo al editar, y opcional. La `version` que tenía el movimiento al abrirlo; si ya no es esa, 409
+            `TRANSACTION_CHANGED`.
+          example: 1
       required:
       - date
       - type
@@ -12096,6 +12188,11 @@ components:
             todas las cuotas. No puede ser menor que el capital dividido entre las cuotas ni usarse con `interestType`
             RATE. El interés real se calcula al pagar.'
           example: 603
+        exchangeRate:
+          type: number
+          description: Unidades de moneda base por 1 unidad de la moneda de la cuenta (3.74 = 3.74 PEN por 1 USD). Si se
+            omite se usa el último tipo de cambio guardado. Solo se usa con `registerPurchase`.
+          example: 3.74
       required:
       - cardAccountId
       - description
@@ -12410,6 +12507,11 @@ components:
           description: POSTED (pago real, por defecto) o PLANNED (pago programado).
           allOf:
           - $ref: '#/components/schemas/TxStatus'
+        exchangeRate:
+          type: number
+          description: Unidades de moneda base por 1 unidad de la moneda de la cuenta (3.74 = 3.74 PEN por 1 USD). Si se
+            omite se usa el último tipo de cambio guardado.
+          example: 3.74
       required:
       - amount
       - accountId
@@ -12449,6 +12551,11 @@ components:
           format: uuid
           description: Trabajo del proyecto al que pertenece (opcional). Si se envía, debe pertenecer a `projectId`.
           example: 53e0599a-d106-54dc-bd72-c59785834b8c
+        exchangeRate:
+          type: number
+          description: Unidades de moneda base por 1 unidad de la moneda de la cuenta (3.74 = 3.74 PEN por 1 USD). Si se
+            omite se usa el último tipo de cambio guardado. Vale para todos los pagos.
+          example: 3.74
       required:
       - accountId
       - payments

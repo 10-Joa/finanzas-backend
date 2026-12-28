@@ -12,7 +12,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.mail.MailException;
 import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.MailSendException;
@@ -29,7 +29,7 @@ import reactor.util.retry.Retry;
  * (5xx) o una clave incorrecta no se arreglan repitiendo.
  */
 @Component
-@ConditionalOnProperty(name = "app.mail.enabled", havingValue = "true")
+@ConditionalOnExpression("${app.mail.enabled:false} and '${app.mail.provider:smtp}' == 'smtp'")
 class SmtpEmailAdapter implements SendEmailPort {
 
     private static final Logger log = LoggerFactory.getLogger(SmtpEmailAdapter.class);

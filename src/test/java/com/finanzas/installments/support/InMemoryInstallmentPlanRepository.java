@@ -18,6 +18,8 @@ public class InMemoryInstallmentPlanRepository implements InstallmentPlanReposit
 
     private final Map<UUID, InstallmentPlan> plans = new LinkedHashMap<>();
 
+    public final List<UUID> forgotten = new ArrayList<>();
+
     @Override
     public Mono<InstallmentPlan> save(InstallmentPlan plan) {
         plans.put(plan.id(), plan);
@@ -32,6 +34,21 @@ public class InMemoryInstallmentPlanRepository implements InstallmentPlanReposit
     @Override
     public Mono<InstallmentPlan> findByIdForUpdate(WorkspaceId workspaceId, UUID id) {
         return findById(workspaceId, id);
+    }
+
+    @Override
+    public Mono<Long> count(WorkspaceId workspaceId) {
+        return findAll(workspaceId).count();
+    }
+
+    @Override
+    public Mono<Boolean> isPaymentOfOne(WorkspaceId workspaceId, UUID transactionId) {
+        return findAll(workspaceId).any(p -> p.installments().stream().anyMatch(i -> transactionId.equals(i.paymentTransactionId()) && i.paidSeparately()));
+    }
+
+    @Override
+    public Mono<Void> forgetInterest(WorkspaceId workspaceId, UUID transactionId) {
+        return Mono.fromRunnable(() -> forgotten.add(transactionId));   // el cambio en la base se prueba con PostgreSQL
     }
 
     @Override

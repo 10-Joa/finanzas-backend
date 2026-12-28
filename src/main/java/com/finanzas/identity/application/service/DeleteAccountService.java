@@ -20,12 +20,14 @@ import com.finanzas.identity.domain.SpaceDecision;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.domain.Workspace;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.application.Turns;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -54,6 +56,10 @@ import reactor.util.function.Tuples;
 class DeleteAccountService implements DeleteAccountUseCase, EraseDueAccountsUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(DeleteAccountService.class);
+    private static final Duration REMIND_BEFORE = Duration.ofDays(3);
+
+    /** Con invitaciones, el correo sale dentro de la transacción: si el servidor de correo va lento, no se acaban las conexiones. */
+    private final Turns inviting = new Turns(2, 1, "Hay varias invitaciones enviándose. Prueba en unos segundos");
     private final UserRepository users;
     private final MembershipRepository memberships;
     private final WorkspaceRepository workspaces;
@@ -95,6 +101,11 @@ class DeleteAccountService implements DeleteAccountUseCase, EraseDueAccountsUseC
 
     @Override
     public Mono<UserView> request(UserId userId, String password, List<SpaceChoice> spaces) {
+        boolean invites = spaces != null && spaces.stream().anyMatch(choice -> "INVITE".equals(choice.action()));
+        return invites ? inviting.with(userId.value().toString(), schedule(userId, password, spaces)) : schedule(userId, password, spaces);
+    }
+
+    private Mono<UserView> schedule(UserId userId, String password, List<SpaceChoice> spaces) {
         return passwords.confirm(userId, password).flatMap(user -> {
             // Si ya la había pedido solo cambia lo que elige: la fecha es la misma
             Instant at = user.deletionAt() == null ? clock.instant().plus(properties.deletionGrace()) : user.deletionAt();
@@ -124,10 +135,12 @@ class DeleteAccountService implements DeleteAccountUseCase, EraseDueAccountsUseC
         });
     }
 
-    /** También se entera quien le iba a pasar un espacio: tiene que elegir a otra persona. */
+    /** También se entera quien le iba a pasar un espacio, o lo invitó a quedárselo: tiene que elegir a otra persona. */
     private Mono<Void> firstTime(User user, Instant at) {
         return notices.requested(user, at)
-                .then(Mono.defer(() -> lostHeirs.giveTime(deletions.promisedTo(user.id()))))
+                .then(Mono.defer(() -> tx.inTransaction(lostHeirs.giveTime(Flux.concat(deletions.promisedTo(user.id()),
+                        // Sin confirmar, el correo invitado puede ser de otra persona
+                        user.isEmailVerified() ? deletions.promisedTo(user.email()) : Flux.empty())))))
                 .flatMap(spaces -> notices.heirLeft(user.id(), EmailTexts.HeirLoss.ALSO_LEAVING, spaces));
     }
 
@@ -235,6 +248,22 @@ class DeleteAccountService implements DeleteAccountUseCase, EraseDueAccountsUseC
                 .collect(Collectors.groupingBy(Map.Entry::getValue, LinkedHashMap::new, Collectors.mapping(Map.Entry::getKey, Collectors.toList())));
     }
 
+    /** Con un plazo más corto que el aviso, basta con el correo de cuando la pidió. */
+    @Override
+    public Mono<Long> remindDue() {
+        return Flux.defer(() -> properties.deletionGrace().compareTo(REMIND_BEFORE) <= 0 ? Flux.<UserId>empty()
+                        : deletions.findToRemind(clock.instant(), clock.instant().plus(REMIND_BEFORE)))
+                .concatMap(users::findById)
+                .filter(user -> user.deletionAt() != null)
+                .concatMap(user -> notices.remind(user).filter(sent -> sent)
+                        .flatMap(sent -> deletions.markReminded(user.id(), clock.instant()).thenReturn(sent))
+                        .onErrorResume(error -> {
+                            log.error("No se pudo recordar la eliminación user={}", user.id().value(), error);
+                            return Mono.empty();
+                        }))
+                .count();
+    }
+
     @Override
     public Mono<Long> eraseDue() {
         return Flux.defer(() -> deletions.findDue(clock.instant()))
@@ -264,7 +293,7 @@ class DeleteAccountService implements DeleteAccountUseCase, EraseDueAccountsUseC
     private Mono<Void> leave(UserId userId, String newName, UserWorkspace space, SpaceDecision decision) {
         WorkspaceId id = space.workspace().id();
         if (space.role() != Role.OWNER) {
-            return memberships.remove(id, userId).then(Mono.defer(() -> handover.left(id, userId, newName, space.role())));
+            return SpaceHandover.changed(memberships.remove(id, userId)).then(Mono.defer(() -> handover.left(id, userId, newName, space.role())));
         }
         if (space.workspace().isBeingDeleted() || (decision != null && decision.deletes())) {
             return deletions.deleteWorkspace(id);

@@ -19,6 +19,7 @@ import com.finanzas.recurring.domain.RecurringRule;
 import com.finanzas.recurring.support.FakeLedger;
 import com.finanzas.recurring.support.InMemoryRecurringRuleRepository;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
@@ -352,5 +353,27 @@ class RecurringServicesTest {
         service.update(as(WorkspaceRole.EDITOR), rule.id(), command("50", 5, "2026-12-01", null, false)).block();
         assertThat(usage.isAccountInUse(ws, account).block()).isFalse();
         assertThat(usage.isCategoryInUse(ws, category).block()).isTrue();
+    }
+
+    @Test
+    void un_espacio_con_siglos_de_atraso_no_deja_a_otro_sin_sus_fijos() {
+        RecurringRule old = create(5, "2026-12-01");
+        rules.advance(old, LocalDate.parse("1900-01-05")).block();
+        WorkspaceId other = new WorkspaceId(UUID.randomUUID());
+        zones.put(other, "America/Lima");
+        service.create(new WorkspaceAccess(other, ownerId, WorkspaceRole.OWNER), command("70", 6, "2026-12-01", null, null)).block();
+
+        assertThat(run()).isEqualTo(GenerateDueTransactionsService.MAX_MONTHS_PER_RULE + 1);
+        assertThat(ledger.movements()).extracting(NewTransaction::amount).contains(new BigDecimal("70"));
+        assertThat(rules.get(old.id()).nextRun()).isEqualTo("1901-01-05");
+        assertThat(run()).isEqualTo(GenerateDueTransactionsService.MAX_MONTHS_PER_RULE);   // lo demás sigue después
+    }
+
+    @Test
+    void un_espacio_admite_200_fijos() {
+        for (int i = 0; i < RecurringRule.MAX_PER_SPACE; i++) {
+            create(5, "2026-12-01");
+        }
+        assertThat(Expect.thrown(BusinessRuleException.class, () -> create(5, "2026-12-01")).code()).isEqualTo("TOO_MANY_RULES");
     }
 }

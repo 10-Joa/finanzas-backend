@@ -10,6 +10,10 @@ spring:
     pool:
       initial-size: 2
       max-size: 10
+      max-acquire-time: 5s                # sin una conexión libre en ese tiempo se responde 503, en vez de esperar sin fin
+      max-create-connection-time: 20s     # una base suspendida (Neon) tarda en despertar
+    properties:
+      statementTimeout: PT60S             # ninguna consulta ocupa una conexión más que esto
   flyway:                                 # crea y actualiza las tablas al arrancar (src/main/resources/db/migration)
     url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finanzas}
     user: ${DB_USER:finanzas}
@@ -30,13 +34,17 @@ spring:
       mail.smtp.writetimeout: 10000
   webflux:
     multipart:
-      max-disk-usage-per-part: 100MB      # el de las copias de seguridad; importaciones (10 MB) y fotos (5 MB) ponen el suyo
-      max-parts: 5
+      max-disk-usage-per-part: 100MB      # el de las copias de seguridad. Lo que admite cada ruta está en BodyLimits
+      max-parts: 4                        # una copia: archivo, nombre, espacio que sustituye y contraseña
+  task:
+    scheduling:
+      pool:
+        size: 3                           # una tarea larga no retrasa a las demás
   reactor:
     context-propagation: auto             # propaga el X-Request-Id (MDC) entre hilos de WebFlux
 
 server:
-  port: 8080
+  port: ${PORT:8080}                      # Render y otros servicios dicen aquí en qué puerto escuchar
   error:
     include-message: never
     include-stacktrace: never
@@ -49,6 +57,10 @@ springdoc:
     tags-sorter: alpha
 
 management:
+  endpoint:
+    health:
+      probes:
+        enabled: true                     # /actuator/health/liveness no consulta la base: sirve para vigilar sin despertarla
   endpoints:
     web:
       exposure:
@@ -76,11 +88,15 @@ app:
   rate-limit:                             # por dirección IP y ruta (crear cuenta, entrar, recuperar contraseña, invitaciones)
     max-requests: ${RATE_LIMIT_MAX_REQUESTS:30}
     window: 10m
+    trusted-proxies: ${TRUSTED_PROXIES:0}   # proxies propios delante del API; con 0 no se mira X-Forwarded-For
     max-registrations: ${RATE_LIMIT_MAX_REGISTRATIONS:10}   # cuentas nuevas por hora desde una misma dirección IP
   frontend-url: ${FRONTEND_URL:http://localhost:4200}   # base de los enlaces de invitación y recuperación
   mail:
     enabled: ${MAIL_ENABLED:false}        # false: los correos solo se escriben en el log (desarrollo). true: se envían por SMTP
     from: ${MAIL_FROM:no-reply@finanzas.local}
+    provider: ${MAIL_PROVIDER:smtp}       # smtp, o brevo: por su API web, donde el servidor no deja salir SMTP
+    api-url: ${MAIL_API_URL:https://api.brevo.com}
+    api-key: ${MAIL_API_KEY:}
   identity:
     # JWT firmado con RS256 (RSA 2048). Privada en PKCS#8 ("BEGIN PRIVATE KEY") y pública en X.509 ("BEGIN PUBLIC KEY").
     jwt-private-key-location: ${JWT_PRIVATE_KEY_LOCATION:keys/jwt-private.pem}

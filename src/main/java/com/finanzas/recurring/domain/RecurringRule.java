@@ -22,6 +22,8 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
                             boolean active, LocalDate pending) {
 
     public static final int MAX_NAME_LENGTH = 80;
+    /** Los de una casa no llegan a unas decenas. El mismo tope que en una copia ({@code BackupTable}). */
+    public static final int MAX_PER_SPACE = 200;
     private static final BigDecimal MAX_AMOUNT = new BigDecimal("999999999999.99");
     private static final int MIN_YEAR = 1900;
     private static final int MAX_YEAR = 2999;
@@ -83,6 +85,12 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
     /** Una por regla y mes. */
     public String idempotencyKey() {
         return "rule:" + id + ":" + YearMonth.from(pending);
+    }
+
+    public static void requireRoom(long existing) {
+        if (existing >= MAX_PER_SPACE) {
+            throw new BusinessRuleException("TOO_MANY_RULES", "Un espacio admite hasta " + MAX_PER_SPACE + " fijos. Borra los que ya no uses");
+        }
     }
 
     private static RecurringRule build(UUID id, WorkspaceId workspaceId, RuleDraft d, YearMonth from) {

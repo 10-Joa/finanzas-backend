@@ -1,0 +1,1860 @@
+{
+  "info": {
+    "name": "Finanzas API · Paso 21: Correcciones",
+    "description": "Editar sin pisar el cambio de otra persona, escribir el tipo de cambio en proyectos y cuotas, y los topes de tamaño. Ejecútala EN ORDEN, con el Collection Runner o enviando las peticiones una a una. El número entre paréntesis de cada título es la respuesta esperada. Si el token vence, se renueva solo.\n\nRequisitos: PostgreSQL y el API corriendo.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "runId",
+      "value": ""
+    },
+    {
+      "key": "ownerEmail",
+      "value": ""
+    },
+    {
+      "key": "ownerToken",
+      "value": ""
+    },
+    {
+      "key": "wsId",
+      "value": ""
+    },
+    {
+      "key": "cashId",
+      "value": ""
+    },
+    {
+      "key": "usdId",
+      "value": ""
+    },
+    {
+      "key": "cardId",
+      "value": ""
+    },
+    {
+      "key": "foodId",
+      "value": ""
+    },
+    {
+      "key": "txId",
+      "value": ""
+    },
+    {
+      "key": "projectId",
+      "value": ""
+    },
+    {
+      "key": "planId",
+      "value": ""
+    },
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080/api/v1"
+    },
+    {
+      "key": "serverUrl",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 · Preparación",
+      "item": [
+        {
+          "name": "Registrar a Ana Dueña (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Una corrida nueva no reutiliza nada de la anterior",
+                  "const names = [\"runId\", \"ownerEmail\", \"ownerToken\", \"wsId\", \"cashId\", \"usdId\", \"cardId\", \"foodId\", \"txId\", \"projectId\", \"planId\"];",
+                  "names.forEach(name => pm.collectionVariables.set(name, ''));",
+                  "pm.collectionVariables.set('runId', Date.now());",
+                  "pm.collectionVariables.set('ownerEmail', 'owner21.' + pm.collectionVariables.get('runId') + '@correo.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "const b = pm.response.json();",
+                  "pm.collectionVariables.set('ownerToken', b.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "auth",
+                "register"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ana Dueña\",\n  \"email\": \"{{ownerEmail}}\",\n  \"password\": \"MiClave2026\",\n  \"timezone\": \"America/Lima\",\n  \"baseCurrency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "1. Mi espacio (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('wsId', pm.response.json()[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/workspaces",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "workspaces"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Cuenta «Billetera» (PEN) (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cashId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Billetera\",\n  \"type\": \"CASH\",\n  \"currency\": \"PEN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "3. Cuenta «Dólares» (USD) (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('usdId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Dólares\",\n  \"type\": \"SAVINGS\",\n  \"currency\": \"USD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "4. Cuenta «Visa dólares» (USD) (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cardId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/accounts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "accounts"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Visa dólares\",\n  \"type\": \"CREDIT_CARD\",\n  \"currency\": \"USD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "5. Categoría «Comida de la 21» (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('foodId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Comida de la 21\",\n  \"kind\": \"EXPENSE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 · Dos personas editan lo mismo",
+      "item": [
+        {
+          "name": "6. Un gasto (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"cashId\": \"«2. Cuenta «Billetera» (PEN) (201)» de la carpeta 00\", \"foodId\": \"«5. Categoría «Comida de la 21» (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('txId', pm.response.json().id);",
+                  "pm.test('Empieza en la versión 0', () => { const b = pm.response.json(); pm.expect(b.version === 0).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-12-05\",\n  \"amount\": 10,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "7. La primera en guardar (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"cashId\": \"«2. Cuenta «Billetera» (PEN) (201)» de la carpeta 00\", \"foodId\": \"«5. Categoría «Comida de la 21» (201)» de la carpeta 00\", \"txId\": \"«6. Un gasto (201)» de la carpeta 01\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Sube la versión', () => { const b = pm.response.json(); pm.expect(b.version === 1).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions/{{txId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions",
+                "{{txId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-12-05\",\n  \"amount\": 20,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\",\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "8. La segunda no la pisa (409)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"cashId\": \"«2. Cuenta «Billetera» (PEN) (201)» de la carpeta 00\", \"foodId\": \"«5. Categoría «Comida de la 21» (201)» de la carpeta 00\", \"txId\": \"«6. Un gasto (201)» de la carpeta 01\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code TRANSACTION_CHANGED', () => pm.expect(pm.response.json().code).to.eql('TRANSACTION_CHANGED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions/{{txId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions",
+                "{{txId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-12-05\",\n  \"amount\": 30,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\",\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "9. El aviso, en inglés (409)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"cashId\": \"«2. Cuenta «Billetera» (PEN) (201)» de la carpeta 00\", \"foodId\": \"«5. Categoría «Comida de la 21» (201)» de la carpeta 00\", \"txId\": \"«6. Un gasto (201)» de la carpeta 01\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code TRANSACTION_CHANGED', () => pm.expect(pm.response.json().code).to.eql('TRANSACTION_CHANGED'));",
+                  "pm.test('En inglés', () => { const b = pm.response.json(); pm.expect(b.detail.startsWith('This transaction changed')).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "en"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions/{{txId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions",
+                "{{txId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-12-05\",\n  \"amount\": 30,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\",\n  \"version\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "10. Quedó lo de la primera (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"txId\": \"«6. Un gasto (201)» de la carpeta 01\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('20', () => { const b = pm.response.json(); pm.expect(b.amount === 20).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions/{{txId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions",
+                "{{txId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "11. Sin versión, como antes (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"cashId\": \"«2. Cuenta «Billetera» (PEN) (201)» de la carpeta 00\", \"foodId\": \"«5. Categoría «Comida de la 21» (201)» de la carpeta 00\", \"txId\": \"«6. Un gasto (201)» de la carpeta 01\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('40', () => { const b = pm.response.json(); pm.expect(b.amount === 40).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions/{{txId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions",
+                "{{txId}}"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"EXPENSE\",\n  \"date\": \"2026-12-05\",\n  \"amount\": 40,\n  \"accountId\": \"{{cashId}}\",\n  \"categoryId\": \"{{foodId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 · El tipo de cambio que se escribe",
+      "item": [
+        {
+          "name": "12. Un proyecto (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('projectId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/projects",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Casa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "13. Pago en dólares sin tipo de cambio (422)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"usdId\": \"«3. Cuenta «Dólares» (USD) (201)» de la carpeta 00\", \"projectId\": \"«12. Un proyecto (201)» de la carpeta 02\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 422', () => pm.response.to.have.status(422));",
+                  "pm.test('code EXCHANGE_RATE_REQUIRED', () => pm.expect(pm.response.json().code).to.eql('EXCHANGE_RATE_REQUIRED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/projects/{{projectId}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "{{projectId}}",
+                "payments"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100,\n  \"accountId\": \"{{usdId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "14. Con el tipo de cambio (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"usdId\": \"«3. Cuenta «Dólares» (USD) (201)» de la carpeta 00\", \"projectId\": \"«12. Un proyecto (201)» de la carpeta 02\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/projects/{{projectId}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "{{projectId}}",
+                "payments"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100,\n  \"accountId\": \"{{usdId}}\",\n  \"exchangeRate\": 3.74\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "15. Pagos acordados (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"usdId\": \"«3. Cuenta «Dólares» (USD) (201)» de la carpeta 00\", \"projectId\": \"«12. Un proyecto (201)» de la carpeta 02\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Dos', () => { const b = pm.response.json(); pm.expect(b.length === 2).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/projects/{{projectId}}/payment-plan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "{{projectId}}",
+                "payment-plan"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"{{usdId}}\",\n  \"exchangeRate\": 3.7,\n  \"payments\": [\n    {\n      \"amount\": 50,\n      \"date\": \"2027-01-05\"\n    },\n    {\n      \"amount\": 50,\n      \"date\": \"2027-02-05\"\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "16. Compra en cuotas con la tarjeta en dólares (201)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"cardId\": \"«4. Cuenta «Visa dólares» (USD) (201)» de la carpeta 00\", \"foodId\": \"«5. Categoría «Comida de la 21» (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('planId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/installment-plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "installment-plans"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardAccountId\": \"{{cardId}}\",\n  \"description\": \"Laptop\",\n  \"principalAmount\": 300,\n  \"installmentsCount\": 3,\n  \"firstDueDate\": \"2027-06-15\",\n  \"registerPurchase\": true,\n  \"categoryId\": \"{{foodId}}\",\n  \"exchangeRate\": 3.8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "17. La compra guardó el suyo (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"cardId\": \"«4. Cuenta «Visa dólares» (USD) (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.test('3.8', () => { const b = pm.response.json(); pm.expect(b.items[0].exchangeRate === 3.8 && b.items[0].amountBase === 1140).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions?accountId={{cardId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ],
+              "query": [
+                {
+                  "key": "accountId",
+                  "value": "{{cardId}}"
+                }
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "18. Uno imposible (400)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\", \"usdId\": \"«3. Cuenta «Dólares» (USD) (201)» de la carpeta 00\", \"projectId\": \"«12. Un proyecto (201)» de la carpeta 02\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 400', () => pm.response.to.have.status(400));",
+                  "pm.test('code VALIDATION_ERROR', () => pm.expect(pm.response.json().code).to.eql('VALIDATION_ERROR'));",
+                  "pm.test('Señala el campo exchangeRate', () => { const b = pm.response.json(); pm.expect(b.errors.some(e => e.field === 'exchangeRate')).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/projects/{{projectId}}/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "projects",
+                "{{projectId}}",
+                "payments"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100,\n  \"accountId\": \"{{usdId}}\",\n  \"exchangeRate\": 12345678901\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 · Lo que no cabe",
+      "item": [
+        {
+          "name": "19. Un cuerpo enorme se corta (413)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\", \"wsId\": \"«1. Mi espacio (200)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.request.body.raw = JSON.stringify({ note: 'x'.repeat(2 * 1024 * 1024) });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 413', () => pm.response.to.have.status(413));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              },
+              {
+                "key": "X-Workspace-Id",
+                "value": "{{wsId}}",
+                "description": "Espacio activo (obligatorio en endpoints de negocio)"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/transactions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "transactions"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"note\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "20. El estado del servidor sin mirar la base (200)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "(function () {",
+                  "  const source = {\"ownerToken\": \"«Registrar a Ana Dueña (201)» de la carpeta 00\"};",
+                  "  const missing = Object.keys(source).filter(name => !pm.collectionVariables.get(name));",
+                  "  if (missing.length) { throw new Error('Antes envía: ' + missing.map(name => source[name]).join('; ')); }",
+                  "})();",
+                  "(function () {",
+                  "  const payload = JSON.parse(atob(pm.collectionVariables.get('ownerToken').split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));",
+                  "  if (payload.exp * 1000 > Date.now() + 5000) { return; }",
+                  "  pm.sendRequest({",
+                  "    url: pm.variables.get('baseUrl') + '/auth/login', method: 'POST', header: { 'Content-Type': 'application/json' },",
+                  "    body: { mode: 'raw', raw: JSON.stringify({ email: pm.collectionVariables.get('ownerEmail'), password: 'MiClave2026' }) }",
+                  "  }, (error, response) => {",
+                  "    if (error || response.code !== 200) { throw new Error('No se pudo renovar la sesión; empieza de nuevo desde la carpeta 00.'); }",
+                  "    pm.collectionVariables.set('ownerToken', response.json().accessToken);",
+                  "  });",
+                  "})();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Estado 200', () => pm.response.to.have.status(200));",
+                  "pm.sendRequest(pm.variables.get('serverUrl') + '/actuator/health/liveness', (error, response) => pm.test('Vivo', () => pm.expect(response.json().status).to.eql('UP')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Request-Id",
+                "value": "{{$guid}}",
+                "description": "UUID de trazabilidad"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "me"
+              ]
+            },
+            "description": "",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{ownerToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -127,7 +127,9 @@ class MarkInstallmentService implements MarkInstallmentUseCase {
         return ledger.findTransaction(access, command.paymentTransactionId())
                 .filter(t -> "TRANSFER".equals(t.type()) && "POSTED".equals(t.status()))
                 .switchIfEmpty(Mono.error(MarkInstallmentService::notItsPayment))
-                .map(Optional::of);
+                .flatMap(t -> plans.isPaymentOfOne(access.workspaceId(), t.id()).flatMap(own -> own
+                        ? Mono.error(new ValidationException("paymentTransactionId", "Ese pago es de otra cuota. Elige el pago de la tarjeta"))
+                        : Mono.just(Optional.of(t))));
     }
 
     private static ValidationException notItsPayment() {

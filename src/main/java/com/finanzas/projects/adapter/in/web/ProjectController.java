@@ -136,7 +136,7 @@ class ProjectController {
                                          @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
                                          @Valid @RequestBody ProjectPaymentRequest b) {
         return payments.pay(access, projectId, new ProjectPaymentCommand(b.amount(), b.accountId(), b.date(),
-                b.projectItemId(), b.note(), b.status()), IdempotencyKeys.fromClient(idempotencyKey)).map(ProjectTransactionResponse::of);
+                b.projectItemId(), b.note(), b.status(), b.exchangeRate()), IdempotencyKeys.fromClient(idempotencyKey)).map(ProjectTransactionResponse::of);
     }
 
     @PostMapping("/{projectId}/payment-plan")
@@ -144,7 +144,7 @@ class ProjectController {
     Flux<ProjectTransactionResponse> schedule(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID projectId,
                                               @Valid @RequestBody PaymentPlanRequest b) {
         return payments.schedule(access, projectId, new PaymentPlanCommand(b.accountId(), b.projectItemId(),
-                b.payments().stream().map(p -> new PaymentPlanCommand.Entry(p.amount(), p.date())).toList()))
+                b.payments().stream().map(p -> new PaymentPlanCommand.Entry(p.amount(), p.date())).toList(), b.exchangeRate()))
                 .map(ProjectTransactionResponse::of);
     }
 

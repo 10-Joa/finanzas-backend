@@ -8,6 +8,7 @@ import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Lee los textos de una fila. Cada error es una {@link ValidationException} con el motivo, para mostrarlo junto a la fila. */
 public final class RowValues {
@@ -18,6 +19,8 @@ public final class RowValues {
             "gasto", "EXPENSE", "expense", "EXPENSE", "transferencia", "TRANSFER", "transfer", "TRANSFER");
     private static final Map<String, String> STATUSES = Map.of("registrado", "POSTED", "posted", "POSTED",
             "pendiente", "PLANNED", "pending", "PLANNED", "planned", "PLANNED");
+
+    private static final Pattern INNER_FORMULA = Pattern.compile("([;\\t]\\s*)'([=+\\-@])");
 
     private final Map<String, String> data;
 
@@ -30,13 +33,13 @@ public final class RowValues {
         return value.matches("[0-9]{4,5}") ? EXCEL_EPOCH.plusDays(Long.parseLong(value)).toString() : value;
     }
 
-    /** El texto de la columna, o null si está vacía. Quita el apóstrofo con que se protegen los textos que parecen fórmulas. */
+    /** El texto de la columna, o null si está vacía. Quita los apóstrofos con que se protegen los textos que parecen fórmulas. */
     public String text(ImportColumn column) {
         String value = data.get(column.key());
         if (value == null || value.isBlank()) {
             return null;
         }
-        String clean = value.strip();
+        String clean = INNER_FORMULA.matcher(value.strip()).replaceAll("$1$2");
         return clean.length() > 1 && clean.charAt(0) == '\'' && "=+-@".indexOf(clean.charAt(1)) >= 0 ? clean.substring(1) : clean;
     }
 

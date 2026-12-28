@@ -4,6 +4,7 @@ import com.finanzas.reports.application.readmodel.ExportedTransaction;
 import com.finanzas.shared.domain.Language;
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -14,6 +15,7 @@ import java.util.stream.Stream;
 public final class TransactionCsv {
 
     private static final String EOL = "\r\n";
+    private static final Pattern INNER_FORMULA = Pattern.compile("([;\\t]\\s*)([=+\\-@])");
 
     private static final String SPANISH_HEADER = "\uFEFFfecha,tipo,estado,cuenta,categoría,monto,moneda,tipo de cambio,"
             + "monto en moneda base,nota,proyecto,cuenta destino" + EOL;
@@ -44,13 +46,17 @@ public final class TransactionCsv {
         return value == null ? "" : value.toPlainString();
     }
 
-    /** Un texto que empieza como una fórmula lleva un apóstrofo delante: al abrirlo, la hoja de cálculo no lo ejecuta. */
+    /**
+     * Un texto que empieza como una fórmula lleva un apóstrofo delante: al abrirlo, la hoja de cálculo no lo ejecuta. También
+     * tras {@code ;} o un tabulador, que en algunos equipos separan columnas. Al importar se quitan ({@code RowValues}).
+     */
     private static String text(String value) {
         if (value == null || value.isEmpty()) {
             return "";
         }
-        String safe = "=+-@\t\r\n".indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
-        boolean quoted = safe.chars().anyMatch(c -> c == ',' || c == '"' || c == '\r' || c == '\n');
+        String start = "=+-@\t\r\n".indexOf(value.charAt(0)) >= 0 ? "'" + value : value;
+        String safe = INNER_FORMULA.matcher(start).replaceAll("$1'$2");
+        boolean quoted = safe.chars().anyMatch(c -> c == ',' || c == ';' || c == '\t' || c == '"' || c == '\r' || c == '\n');
         return quoted ? '"' + safe.replace("\"", "\"\"") + '"' : safe;
     }
 }

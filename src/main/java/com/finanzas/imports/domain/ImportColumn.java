@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Las columnas que se entienden. Se reconocen por la cabecera, en español (como las escribe {@code GET /reports/export}) o
+ * Las columnas que se entienden. Se reconocen por la cabecera, en español (como las escribe {@code GET /reports/export.csv}) o
  * en inglés, en cualquier orden y sin distinguir mayúsculas ni tildes. Las demás columnas se ignoran.
  */
 public enum ImportColumn {

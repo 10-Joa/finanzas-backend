@@ -2,12 +2,17 @@ package com.finanzas.support;
 
 import io.r2dbc.spi.ConnectionFactories;
 import io.r2dbc.spi.ConnectionFactoryOptions;
+import java.nio.file.Path;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Map;
 import org.flywaydb.core.Flyway;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.r2dbc.core.DatabaseClient;
+import org.testcontainers.containers.Container;
+import org.testcontainers.containers.ExecConfig;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
 
 /**
  * PostgreSQL real en Docker con las migraciones de Flyway, para probar los repositorios R2DBC. Es un solo
@@ -48,6 +53,20 @@ public final class PostgresDatabase {
         }
         return container.getJdbcUrl().replaceFirst("/" + container.getDatabaseName() + "\\b", "/" + name)
                 + (container.getJdbcUrl().contains("?") ? "&" : "?") + "user=" + container.getUsername() + "&password=" + container.getPassword();
+    }
+
+    /** Para conectarse por fuera de la aplicación. */
+    public static synchronized String jdbcUrl() {
+        client();
+        return container.getJdbcUrl() + (container.getJdbcUrl().contains("?") ? "&" : "?") + "user=" + container.getUsername() + "&password=" + container.getPassword();
+    }
+
+    /** Ejecuta un script con psql, como lo haría una persona, y devuelve lo que escribió. */
+    public static synchronized Container.ExecResult psql(String database, Path script, Map<String, String> env) throws Exception {
+        client();
+        container.copyFileToContainer(MountableFile.forHostPath(script), "/var/tmp/script.sql");
+        return container.execInContainer(ExecConfig.builder().envVars(env)
+                .command(new String[] {"psql", "-U", container.getUsername(), "-d", database, "-f", "/var/tmp/script.sql"}).build());
     }
 
     /** Para las pruebas que arrancan la aplicación entera: usan este contenedor, nunca la base de desarrollo. */

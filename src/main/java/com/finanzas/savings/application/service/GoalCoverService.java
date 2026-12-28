@@ -9,10 +9,15 @@ import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.CoverAsset;
 import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.application.Turns;
 import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
+import java.time.Clock;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -25,12 +30,17 @@ class GoalCoverService implements GoalCoverUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(GoalCoverService.class);
 
+    private static final int MAX_UPLOADS = 30;
+
+    private final RequestLimiter uploads;
+    private final Turns receiving = new Turns(6, 2, "Hay varias fotos subiendo. Prueba en unos segundos");
     private final GoalRepository goals;
     private final CoverAssetRepository covers;
     private final TransactionRunner tx;
     private final ChangeLog changes;
 
-    GoalCoverService(GoalRepository goals, CoverAssetRepository covers, TransactionRunner tx, ChangeLog changes) {
+    GoalCoverService(GoalRepository goals, CoverAssetRepository covers, TransactionRunner tx, ChangeLog changes, Clock clock) {
+        this.uploads = new RequestLimiter(clock, MAX_UPLOADS, Duration.ofMinutes(10));
         this.goals = goals;
         this.covers = covers;
         this.tx = tx;
@@ -43,8 +53,13 @@ class GoalCoverService implements GoalCoverUseCase {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             WorkspaceId ws = access.workspaceId();
+            String person = access.userId().value().toString();
+            uploads.use(person).ifPresent(wait -> {
+                throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
+                        "Demasiadas fotos seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
+            });
             return goals.findById(ws, goalId).switchIfEmpty(notFound())
-                    .then(content.switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta la foto"))))
+                    .then(receiving.with(person, content).switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta la foto"))))
                     .map(CoverAsset::of)
                     .flatMap(cover -> tx.inTransaction(goals.findByIdForUpdate(ws, goalId).switchIfEmpty(notFound())
                             .flatMap(goal -> covers.replace(goal, cover).then(Mono.defer(() -> changes.record(ws, access.userId(), "goal",

@@ -25,8 +25,14 @@ public interface RecurringRuleRepository {
 
     Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at);
 
-    /** De TODOS los espacios: las activas que tienen algo por generar hasta {@code limit}, de la más atrasada a la más reciente. */
-    Flux<RecurringRule> findDue(LocalDate limit);
+    /** Las que no están borradas, también en pausa. */
+    Mono<Long> count(WorkspaceId workspaceId);
+
+    /** Los espacios con algo por generar hasta {@code limit}, por su id y siguiendo a {@code after} (null: desde el primero). */
+    Flux<WorkspaceId> findWorkspacesWithDue(LocalDate limit, WorkspaceId after, int max);
+
+    /** Las activas de un espacio que tienen algo por generar hasta {@code limit}, de la más atrasada a la más reciente. */
+    Flux<RecurringRule> findDue(WorkspaceId workspaceId, LocalDate limit, int max);
 
     /** Guarda el avance solo si nadie lo movió entre tanto (otra instancia o una edición): responde si lo guardó. */
     Mono<Boolean> advance(RecurringRule from, LocalDate newPending);

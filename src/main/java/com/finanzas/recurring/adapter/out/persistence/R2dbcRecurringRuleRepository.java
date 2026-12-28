@@ -17,8 +17,8 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Adaptador de salida: reglas recurrentes en PostgreSQL. Toda sentencia lleva workspace_id, salvo {@link #findDue}, que
- * es la del job y recorre todos los espacios. {@code next_run} guarda siempre la fecha pendiente, también en las reglas
+ * Adaptador de salida: reglas recurrentes en PostgreSQL. Toda sentencia lleva workspace_id, salvo
+ * {@link #findWorkspacesWithDue}, que es la del job y recorre todos los espacios. {@code next_run} guarda siempre la fecha pendiente, también en las reglas
  * en pausa o terminadas.
  */
 @Repository
@@ -91,9 +91,30 @@ class R2dbcRecurringRuleRepository implements RecurringRuleRepository {
     }
 
     @Override
-    public Flux<RecurringRule> findDue(LocalDate limit) {
-        return db.sql(SELECT + RUNNING + "AND next_run <= :limit ORDER BY next_run, id")
+    public Mono<Long> count(WorkspaceId workspaceId) {
+        return db.sql("SELECT count(*) AS n FROM recurring_rules WHERE workspace_id = :ws AND deleted_at IS NULL")
+                .bind("ws", workspaceId.value())
+                .map(row -> row.get("n", Long.class))
+                .one();
+    }
+
+    @Override
+    public Flux<WorkspaceId> findWorkspacesWithDue(LocalDate limit, WorkspaceId after, int max) {
+        GenericExecuteSpec query = db.sql("SELECT DISTINCT workspace_id FROM recurring_rules WHERE deleted_at IS NULL " + RUNNING
+                        + "AND next_run <= :limit " + (after == null ? "" : "AND workspace_id > :after ") + "ORDER BY workspace_id LIMIT :max")
                 .bind("limit", limit)
+                .bind("max", max);
+        return (after == null ? query : query.bind("after", after.value()))
+                .map(row -> new WorkspaceId(row.get("workspace_id", UUID.class)))
+                .all();
+    }
+
+    @Override
+    public Flux<RecurringRule> findDue(WorkspaceId workspaceId, LocalDate limit, int max) {
+        return db.sql(SELECT + RUNNING + "AND workspace_id = :ws AND next_run <= :limit ORDER BY next_run, id LIMIT :max")
+                .bind("ws", workspaceId.value())
+                .bind("limit", limit)
+                .bind("max", max)
                 .map(R2dbcRecurringRuleRepository::toRule)
                 .all();
     }

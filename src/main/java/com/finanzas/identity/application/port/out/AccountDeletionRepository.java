@@ -1,5 +1,6 @@
 package com.finanzas.identity.application.port.out;
 
+import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.PromisedSpace;
 import com.finanzas.identity.domain.SpaceDecision;
 import com.finanzas.identity.domain.User;
@@ -26,6 +27,14 @@ public interface AccountDeletionRepository {
 
     /** Los espacios que iban a pasar a esta persona, mientras siga en ellos. */
     Flux<PromisedSpace> promisedTo(UserId heir);
+
+    /** Los que iban a pasar a quien tiene ese correo si aceptaba la invitación, que sigue sin responder. */
+    Flux<PromisedSpace> promisedTo(EmailAddress invited);
+
+    /** Las cuentas que se eliminan entre {@code now} y {@code until} y a las que aún no se les recordó. */
+    Flux<UserId> findToRemind(Instant now, Instant until);
+
+    Mono<Void> markReminded(UserId userId, Instant at);
 
     /** El espacio que iba a pasar a quien aceptara esa invitación, si su dueño sigue eliminando su cuenta. */
     Flux<PromisedSpace> promisedBy(UUID invitationId);

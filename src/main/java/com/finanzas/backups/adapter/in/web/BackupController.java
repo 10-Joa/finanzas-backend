@@ -53,14 +53,15 @@ class BackupController {
     @PostMapping("/restore")
     @ResponseStatus(HttpStatus.CREATED)
     Mono<RestoredWorkspaceResponse> restore(@AuthenticationPrincipal Jwt jwt, ServerWebExchange exchange) {
-        return Uploads.form(exchange, Backup::tooLarge).flatMap(form -> {
+        Mono<RestoreCommand> command = Uploads.form(exchange, Backup::tooLarge).map(form -> {
             if (!(form.getFirst("file") instanceof FilePart file)) {
                 throw new ValidationException("file", "Falta el archivo");
             }
-            return backups.restore(UserId.of(jwt.getSubject()), new RestoreCommand(
+            return new RestoreCommand(
                     Uploads.lines(file, Backup.MAX_LINE_BYTES, () -> Backup.invalid("no es una copia de esta aplicación")),
-                    field(form, "name"), replaced(field(form, "replaceWorkspaceId")), field(form, "password")));
-        }).map(RestoredWorkspaceResponse::of);
+                    field(form, "name"), replaced(field(form, "replaceWorkspaceId")), field(form, "password"));
+        });
+        return backups.restore(UserId.of(jwt.getSubject()), command).map(RestoredWorkspaceResponse::of);
     }
 
     private static String field(MultiValueMap<String, Part> form, String name) {

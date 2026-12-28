@@ -81,6 +81,15 @@ final class SpanishEmails implements EmailTexts {
     }
 
     @Override
+    public EmailMessage accountDeletionReminder(String to, LocalDate day, String link) {
+        String date = text(day);
+        return EmailLayout.build(Language.SPANISH, to, "Queda poco: tu cuenta se eliminará el " + date, "Hola:",
+                "Te recordamos que tu cuenta de Finanzas Personales se borrará el " + date + ", con todo lo que contiene. Después no podremos "
+                        + "recuperarla. Si quieres conservarla, entra antes de ese día con tu correo y tu contraseña.",
+                "Recuperar mi cuenta", link, "Si ya no la quieres, no tienes que hacer nada.");
+    }
+
+    @Override
     public EmailMessage newOwner(String to, String owner, List<String> spaces, LocalDate day, String link) {
         String names = join(spaces);
         boolean many = spaces.size() > 1;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ejecuta las colecciones de Postman contra el API real con PostgreSQL y Mailpit TEMPORALES (no toca la base de desarrollo).
-# Uso:  bash postman/run-postman.sh 10       (una o varias: 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19 20; la 16 va sola)
+# Uso:  bash postman/run-postman.sh 10       (una o varias: 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19 20 21; la 16 va sola)
 # Requisitos: Docker, JDK 25 y Node (newman se descarga con npx). Puertos: 55432, 18080, 11025 y 18025
 # (PG_PORT, API_PORT, SMTP_PORT y MAIL_UI_PORT los cambian, por ejemplo para ejecutar varias a la vez).
 set -euo pipefail

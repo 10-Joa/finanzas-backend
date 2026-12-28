@@ -6,6 +6,7 @@ import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -62,10 +63,22 @@ public class InMemoryRecurringRuleRepository implements RecurringRuleRepository 
     }
 
     @Override
-    public Flux<RecurringRule> findDue(LocalDate limit) {
+    public Mono<Long> count(WorkspaceId workspaceId) {
+        return findAll(workspaceId).count();
+    }
+
+    @Override
+    public Flux<WorkspaceId> findWorkspacesWithDue(LocalDate limit, WorkspaceId after, int max) {
+        return Flux.fromStream(() -> (stale != null ? stale : rules.values()).stream().filter(r -> r.isDue(limit)).map(RecurringRule::workspaceId).distinct()
+                .filter(ws -> after == null || ws.value().toString().compareTo(after.value().toString()) > 0)
+                .sorted(Comparator.comparing(ws -> ws.value().toString())).limit(max));
+    }
+
+    @Override
+    public Flux<RecurringRule> findDue(WorkspaceId workspaceId, LocalDate limit, int max) {
         List<RecurringRule> source = stale != null ? stale : new ArrayList<>(rules.values());
         stale = null;
-        return Flux.fromIterable(source).filter(r -> r.isDue(limit));
+        return Flux.fromIterable(source).filter(r -> r.workspaceId().equals(workspaceId) && r.isDue(limit)).take(max);
     }
 
     @Override

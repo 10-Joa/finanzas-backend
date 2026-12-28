@@ -1,6 +1,7 @@
 package com.finanzas.identity.support;
 
 import com.finanzas.identity.application.port.out.AccountDeletionRepository;
+import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.PromisedSpace;
 import com.finanzas.identity.domain.SpaceDecision;
 import com.finanzas.identity.domain.User;
@@ -24,6 +25,8 @@ public class InMemoryAccountDeletionRepository implements AccountDeletionReposit
     public final List<UserId> erased = new ArrayList<>();
     public List<SpaceDecision> decisions = new ArrayList<>();
     public List<PromisedSpace> promises = List.of();
+    public List<UserId> toRemind = List.of();
+    public final List<UserId> reminded = new ArrayList<>();
 
     @Override
     public Mono<Void> schedule(UserId userId, Instant when, List<SpaceDecision> chosen) {
@@ -51,6 +54,21 @@ public class InMemoryAccountDeletionRepository implements AccountDeletionReposit
     @Override
     public Flux<PromisedSpace> promisedTo(UserId heir) {
         return Flux.fromIterable(promises);
+    }
+
+    @Override
+    public Flux<PromisedSpace> promisedTo(EmailAddress invited) {
+        return Flux.empty();
+    }
+
+    @Override
+    public Flux<UserId> findToRemind(Instant now, Instant until) {
+        return Flux.fromIterable(toRemind).filter(id -> !reminded.contains(id));
+    }
+
+    @Override
+    public Mono<Void> markReminded(UserId userId, Instant when) {
+        return Mono.fromRunnable(() -> reminded.add(userId));
     }
 
     @Override

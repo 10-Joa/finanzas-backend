@@ -82,6 +82,17 @@ class R2dbcWorkspaceRepository implements WorkspaceRepository {
     }
 
     @Override
+    public Mono<Long> countOwnedForUpdate(UserId userId) {
+        // No reserva la fila de la persona: cargar una copia tarda, y mientras tanto tiene que poder seguir usando la app
+        return db.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))").bind("key", "espacios:" + userId.value())
+                .then()
+                .then(Mono.defer(() -> db.sql("SELECT count(*) AS n FROM memberships WHERE user_id = :user AND role = 'OWNER'")
+                        .bind("user", userId.value())
+                        .map((row, metadata) -> row.get("n", Long.class))
+                        .one()));
+    }
+
+    @Override
     public Flux<UserWorkspace> findByMember(UserId userId) {
         return db.sql("SELECT " + COLUMNS + ", m.role FROM memberships m JOIN workspaces w ON w.id = m.workspace_id "
                         + "WHERE m.user_id = :user AND w.deleted_at IS NULL ORDER BY m.created_at, w.name")

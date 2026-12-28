@@ -26,7 +26,8 @@ import org.springframework.web.server.ServerWebInputException;
 
 /**
  * Traduce los errores a application/problem+json (RFC 7807), con "code" y "requestId".
- * Los errores inesperados responden 500 genérico (sin trazas) y se registran completos con el requestId.
+ * Los errores inesperados responden 500 genérico (sin trazas) y se registran completos con el requestId. De los demás solo se
+ * registra el código: el mensaje puede llevar el nombre o el correo de alguien.
  */
 @RestControllerAdvice
 class GlobalExceptionHandler {
@@ -35,37 +36,37 @@ class GlobalExceptionHandler {
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail notFound(NotFoundException e, ServerWebExchange exchange) {
-        logWith(exchange, () -> log.debug("No encontrado: {}", e.getMessage()));
+        logWith(exchange, () -> log.debug("No encontrado [{}]", e.code()));
         return problem(HttpStatus.NOT_FOUND, "No encontrado", e.getMessage(), e.code(), exchange);
     }
 
     @ExceptionHandler(BusinessRuleException.class)
     ProblemDetail businessRule(BusinessRuleException e, ServerWebExchange exchange) {
-        logWith(exchange, () -> log.info("Regla de negocio incumplida [{}]: {}", e.code(), e.getMessage()));
+        logWith(exchange, () -> log.info("Regla de negocio incumplida [{}]", e.code()));
         return problem(HttpStatus.UNPROCESSABLE_ENTITY, "Regla de negocio incumplida", e.getMessage(), e.code(), exchange);
     }
 
     @ExceptionHandler(ConflictException.class)
     ProblemDetail conflict(ConflictException e, ServerWebExchange exchange) {
-        logWith(exchange, () -> log.info("Conflicto [{}]: {}", e.code(), e.getMessage()));
+        logWith(exchange, () -> log.info("Conflicto [{}]", e.code()));
         return problem(HttpStatus.CONFLICT, "Conflicto", e.getMessage(), e.code(), exchange);
     }
 
     @ExceptionHandler(ForbiddenException.class)
     ProblemDetail forbidden(ForbiddenException e, ServerWebExchange exchange) {
-        logWith(exchange, () -> log.warn("Acceso denegado [{}]: {}", e.code(), e.getMessage()));
+        logWith(exchange, () -> log.warn("Acceso denegado [{}]", e.code()));
         return problem(HttpStatus.FORBIDDEN, "Sin permiso", e.getMessage(), e.code(), exchange);
     }
 
     @ExceptionHandler(UnauthorizedException.class)
     ProblemDetail unauthorized(UnauthorizedException e, ServerWebExchange exchange) {
-        logWith(exchange, () -> log.warn("No autenticado [{}]: {}", e.code(), e.getMessage()));
+        logWith(exchange, () -> log.warn("No autenticado [{}]", e.code()));
         return problem(HttpStatus.UNAUTHORIZED, "No autenticado", e.getMessage(), e.code(), exchange);
     }
 
     @ExceptionHandler(ValidationException.class)
     ProblemDetail domainValidation(ValidationException e, ServerWebExchange exchange) {
-        logWith(exchange, () -> log.info("Validación fallida en {}: {}", e.field(), e.getMessage()));
+        logWith(exchange, () -> log.info("Validación fallida en {}", e.field()));
         ProblemDetail p = problem(HttpStatus.BAD_REQUEST, "Solicitud inválida", e.getMessage(), e.code(), exchange);
         p.setProperty("errors", List.of(Map.of("field", e.field(), "message", Translations.to(exchange, e.getMessage()))));
         return p;
@@ -104,17 +105,33 @@ class GlobalExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     ProblemDetail responseStatus(ResponseStatusException e, ServerWebExchange exchange) {
         HttpStatus status = HttpStatus.resolve(e.getStatusCode().value());
-        String title = status != null ? status.getReasonPhrase() : "Error";
         logWith(exchange, () -> log.info("Respuesta {}: {}", e.getStatusCode().value(), e.getReason()));
-        ProblemDetail p = ProblemDetail.forStatusAndDetail(e.getStatusCode(), e.getReason() == null ? title : e.getReason());
-        p.setTitle(title);
+        ProblemDetail p = ProblemDetail.forStatusAndDetail(e.getStatusCode(), Translations.to(exchange, e.getReason() == null ? title(status) : e.getReason()));
+        p.setTitle(Translations.to(exchange, title(status)));
         p.setProperty("code", "HTTP_" + e.getStatusCode().value());
         addRequestId(p, exchange);
         return p;
     }
 
+    /** Los que pone el propio servidor web, que solo traen su nombre en inglés. */
+    private static String title(HttpStatus status) {
+        return switch (status) {
+            case NOT_FOUND -> "Esa ruta no existe";
+            case METHOD_NOT_ALLOWED -> "Esa ruta no admite este método";
+            case UNSUPPORTED_MEDIA_TYPE, NOT_ACCEPTABLE -> "Formato no admitido";
+            case REQUEST_TIMEOUT -> "La petición tardó demasiado";
+            case CONTENT_TOO_LARGE -> "La petición es demasiado grande";
+            case null, default -> "No se pudo atender la petición";
+        };
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpected(Exception e, ServerWebExchange exchange) {
+        if (BusyDatabase.isCause(e)) {
+            logWith(exchange, () -> log.error("La base de datos no responde a tiempo: {}", e.toString()));
+            exchange.getResponse().getHeaders().set("Retry-After", BusyDatabase.RETRY_AFTER);
+            return problem(HttpStatus.SERVICE_UNAVAILABLE, BusyDatabase.TITLE, BusyDatabase.DETAIL, BusyDatabase.CODE, exchange);
+        }
         if (isInvalidData(e)) {
             logWith(exchange, () -> log.warn("La base de datos rechazó un valor", e));
             return problem(HttpStatus.BAD_REQUEST, "Solicitud inválida", "Algún dato tiene un valor que no se puede guardar", "BAD_REQUEST", exchange);

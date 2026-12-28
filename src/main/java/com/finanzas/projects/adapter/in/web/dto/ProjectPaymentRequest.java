@@ -14,5 +14,6 @@ public record ProjectPaymentRequest(
         LocalDate date,
         UUID projectItemId,
         @Size(max = 500) String note,
-        @Size(max = 10) String status) {
+        @Size(max = 10) String status,
+        @Digits(integer = 10, fraction = 8) BigDecimal exchangeRate) {
 }

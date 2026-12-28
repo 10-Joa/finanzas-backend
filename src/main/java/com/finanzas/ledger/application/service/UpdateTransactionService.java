@@ -11,6 +11,7 @@ import com.finanzas.ledger.domain.Transaction;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.DomainEventPublisher;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
@@ -55,15 +56,23 @@ class UpdateTransactionService implements UpdateTransactionUseCase {
     private record Change(Transaction before, Transaction after) {
     }
 
+    private static void requireSame(Transaction current, Integer version) {
+        if (version != null && version != current.version()) {
+            throw new ConflictException("TRANSACTION_CHANGED",
+                    "Este movimiento cambió mientras lo editabas. Vuelve a abrirlo para ver cómo quedó");
+        }
+    }
+
     /** Pasa de nuevo por todas las reglas (como un registro nuevo) y conserva id, autor, creación e idempotencia. */
     @Override
-    public Mono<Transaction> update(WorkspaceAccess access, UUID transactionId, TransactionCommand command) {
+    public Mono<Transaction> update(WorkspaceAccess access, UUID transactionId, TransactionCommand command, Integer version) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             WorkspaceId workspaceId = access.workspaceId();
             return context.forWorkspace(workspaceId).flatMap(ctx -> txRunner.inTransaction(
                             transactions.findByIdForUpdate(workspaceId, transactionId)
                                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El movimiento")))
+                                    .doOnNext(current -> requireSame(current, version))
                                     .flatMap(current -> assembler.draft(access, command, TransactionAssembler.Keep.of(current), ctx).flatMap(draft -> {
                                         Transaction revised = current.revise(draft, ctx.today(), ctx.base());
                                         return projectLinks.check(revised).then(Mono.defer(() -> transactions.update(revised)))

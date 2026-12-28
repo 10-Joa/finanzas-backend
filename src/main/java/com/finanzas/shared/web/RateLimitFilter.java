@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.WebFilter;
@@ -34,11 +35,15 @@ class RateLimitFilter implements WebFilter {
     private static final int IPV6_NETWORK_BYTES = 8;
 
     private final RequestLimiter limiter;
+    /** Cuántos proxies propios hay delante; 0 si las peticiones llegan directas. */
+    private final int trustedProxies;
     /** Aparte y menor: cada registro envía un correo a la dirección que se escriba. */
     private final RequestLimiter registrations;
 
     RateLimitFilter(Clock clock, @Value("${app.rate-limit.max-requests}") int maxRequests, @Value("${app.rate-limit.window}") Duration window,
-                    @Value("${app.rate-limit.max-registrations}") int maxRegistrations) {
+                    @Value("${app.rate-limit.max-registrations}") int maxRegistrations,
+                    @Value("${app.rate-limit.trusted-proxies}") int trustedProxies) {
+        this.trustedProxies = trustedProxies;
         this.limiter = new RequestLimiter(clock, maxRequests, window);
         this.registrations = new RequestLimiter(clock, maxRegistrations, Duration.ofHours(1));
     }
@@ -49,19 +54,35 @@ class RateLimitFilter implements WebFilter {
         if (!HttpMethod.POST.equals(exchange.getRequest().getMethod()) || !LIMITED.contains(path)) {
             return chain.filter(exchange);
         }
-        return (path.equals(REGISTER) ? registrations : limiter).use(path + "|" + client(exchange.getRequest().getRemoteAddress())).map(wait -> {
+        return (path.equals(REGISTER) ? registrations : limiter).use(path + "|" + client(address(exchange.getRequest()))).map(wait -> {
             exchange.getResponse().getHeaders().set("Retry-After", String.valueOf(Math.max(1, wait.toSeconds())));
             return ProblemJsonWriter.write(exchange, HttpStatus.TOO_MANY_REQUESTS, "Demasiados intentos",
                     "Demasiadas peticiones seguidas. Espera un momento antes de volver a intentar", "AUTH_TOO_MANY_ATTEMPTS");
         }).orElseGet(() -> chain.filter(exchange));
     }
 
+    /**
+     * Cada proxy añade al final de {@code X-Forwarded-For} la dirección que le habló; lo de la izquierda lo puede escribir
+     * cualquiera. Por eso se cuenta desde la derecha, y {@code Forwarded} no se mira.
+     */
+    private InetAddress address(ServerHttpRequest request) {
+        String[] hops = String.join(",", request.getHeaders().getOrEmpty("X-Forwarded-For")).split(",");
+        if (trustedProxies > 0 && hops.length >= trustedProxies) {
+            try {
+                return InetAddress.ofLiteral(hops[hops.length - trustedProxies].strip());
+            } catch (IllegalArgumentException e) {
+                // No es una dirección: vale la de quien se conectó
+            }
+        }
+        InetSocketAddress remote = request.getRemoteAddress();
+        return remote == null ? null : remote.getAddress();
+    }
+
     /** En IPv6 cuenta la red (/64): una sola conexión dispone de millones de direcciones. */
-    private static String client(InetSocketAddress remote) {
-        if (remote == null || remote.getAddress() == null) {
+    private static String client(InetAddress address) {
+        if (address == null) {
             return "desconocida";
         }
-        InetAddress address = remote.getAddress();
         return address instanceof Inet6Address ? HexFormat.of().formatHex(address.getAddress(), 0, IPV6_NETWORK_BYTES)
                 : address.getHostAddress();
     }

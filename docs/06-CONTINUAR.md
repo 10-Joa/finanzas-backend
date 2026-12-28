@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 30 (español e inglés) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 31 (límites de uso y perfil de producción) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -39,6 +39,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 28 | Copia de seguridad, y marcar cuotas dentro del pago de la tarjeta | Hecho (G39, ADR 0038 y 0039) |
 | 29 | Color de la app en la cuenta, y crear la base a mano (`db/README.md`) | Hecho (G40, ADR 0040 y 0041) |
 | 30 | Mensajes y correos en inglés, y el idioma en la cuenta | Hecho (G41, ADR 0042) |
+| 31 | Límites de uso, correcciones de la revisión y perfil de producción | Hecho (G42, ADR 0043) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
@@ -120,7 +121,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 ## 6. Deuda conocida y decisiones abiertas
 
-1. **Base de datos:** los cambios van en una migración nueva (`V15__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
+1. **Base de datos:** los cambios van en una migración nueva (la próxima, `V20__…`), nunca en una ya publicada. `FinanzasApiApplicationTests` arranca la aplicación contra un contenedor temporal.
 2. **Reactivar cuentas/categorías archivadas**: resuelto en el paso 20 (ADR 0026).
 3. **`GET /me/invitations` es informativo** (no trae token ni id); la invitación se acepta solo con el enlace. Ver ADR 0008.
 4. **Tipo de cambio escrito en un movimiento**: resuelto en el paso 22 (ADR 0028). El servidor no lo guarda solo; lo hace la web con `PUT /exchange-rates`.
@@ -134,14 +135,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 12. **`EMAIL_VERIFICATION=false` es solo para pruebas:** las cuentas nacen confirmadas. Las colecciones 1 a 14 lo necesitan, porque registran cuentas `@correo.com`, un dominio real. Al publicar debe quedar en `true`. **Pendiente para las pruebas de extremo a extremo con el front:** el flujo completo con correo real (registro, confirmar, invitar y aceptar). Con Gmail se comprobó que el correo de confirmación llega; el resto, con Mailpit.
 13. **El registro responde `AUTH_EMAIL_TAKEN`**, que revela si un correo tiene cuenta. Es cómodo y habitual; el límite por IP frena las consultas en masa. Aceptado.
 14. **Listas sin paginar** (tipos de cambio, planes de cuotas, proyectos; ARQ-04): paginarlas cambia el contrato. Con el uso de una familia no hace falta.
-15. **Al publicar hay que crear el despliegue y el perfil `prod`** (hubo una primera versión y se retiró). Requisitos, con los códigos de los hallazgos de la revisión (informe interno, solo en local):
-    - Solo el proxy (HTTPS) publica puertos. Debe borrar la cabecera `Forwarded` que envíe el cliente (SEC-06, **alta**).
-    - `server.request.header.forwarded.strategy` (en Boot 4.2 sustituye a `server.forward-headers-strategy`, obsoleta), para que el límite por IP vea a cada persona y no al proxy, secretos sin valor por defecto, claves JWT sin autogenerar, Swagger apagado (`/openapi.yaml` puede seguir público: SEC-17, aceptado), logs JSON y actuator en un puerto interno.
-    - Un usuario de PostgreSQL para Flyway y otro con menos permisos para el API (SEC-16).
-    - No arrancar si el correo está activo y faltan `MAIL_HOST` o `MAIL_FROM` (ARQ-05).
-    - No arrancar tampoco si el correo o su confirmación están desactivados, las claves JWT se autogeneran o `FRONTEND_URL` no es HTTPS (ARQ-08). `baseline-on-migrate: false`. Sin `RATE_LIMIT_MAX_REGISTRATIONS`, y `DAILY_EMAILS` por debajo del tope del proveedor.
-    - Imágenes con versión fija (el `Dockerfile` ya las tiene) y prueba de carga con la memoria del servidor (ARQ-02).
-    - Copias programadas y restauración que vuelva a iniciar el API si falla (ARQ-07). Añadir la carpeta de despliegue a `.dockerignore`, y sus secretos y copias a `.gitignore`.
+15. **Publicar:** el perfil `prod` está hecho y probado en local (ADR 0043). Las variables, y lo que solo se puede comprobar al publicar, están en `07-DESPLIEGUE.md`.
 
 ## 7. Cómo continuar (frontend)
 
@@ -154,7 +148,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 | Archivo | Uso |
 |---|---|
-| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19`; la 16 va sola) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
+| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19 20 21`; la 16 va sola) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
 | `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14,16,17,18,19}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.

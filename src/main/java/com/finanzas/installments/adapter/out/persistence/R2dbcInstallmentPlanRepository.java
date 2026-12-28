@@ -110,6 +110,34 @@ class R2dbcInstallmentPlanRepository implements InstallmentPlanRepository {
     }
 
     @Override
+    public Mono<Long> count(WorkspaceId workspaceId) {
+        return db.sql("SELECT count(*) AS n FROM installment_plans WHERE workspace_id = :ws AND deleted_at IS NULL")
+                .bind("ws", workspaceId.value())
+                .map(row -> row.get("n", Long.class))
+                .one();
+    }
+
+    @Override
+    public Mono<Boolean> isPaymentOfOne(WorkspaceId workspaceId, UUID transactionId) {
+        return db.sql("SELECT EXISTS (SELECT 1 FROM transactions WHERE id = :id AND workspace_id = :ws AND idempotency_key LIKE '"
+                        + PaymentKeys.PAYMENT + "%') AS found")
+                .bind("id", transactionId)
+                .bind("ws", workspaceId.value())
+                .map(row -> Boolean.TRUE.equals(row.get("found", Boolean.class)))
+                .one();
+    }
+
+    @Override
+    public Mono<Void> forgetInterest(WorkspaceId workspaceId, UUID transactionId) {
+        return db.sql("UPDATE installments SET interest_transaction_id = NULL, updated_at = now() "
+                        + "WHERE interest_transaction_id = :interest AND workspace_id = :ws")
+                .bind("interest", transactionId)
+                .bind("ws", workspaceId.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    @Override
     public Flux<InstallmentPlan> findAll(WorkspaceId workspaceId) {
         Mono<List<PlanRow>> plans = db.sql(SELECT + "ORDER BY p.created_at, p.id")
                 .bind("ws", workspaceId.value())

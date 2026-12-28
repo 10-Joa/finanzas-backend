@@ -53,7 +53,8 @@ class R2dbcBackupStore implements BackupStore {
 
     @Override
     public Mono<Void> freeze() {
-        return db.sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY").then();
+        return db.sql("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY").then()
+                .then(Mono.defer(() -> db.sql("SET LOCAL statement_timeout = '5min'").then()));   // una tabla grande tarda más que una consulta normal
     }
 
     @Override

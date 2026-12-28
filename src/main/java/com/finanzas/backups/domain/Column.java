@@ -16,11 +16,10 @@ import java.util.regex.Pattern;
  * Una columna de la copia y lo que se acepta en ella. El archivo pudo editarse: aquí se rechaza lo que la base admitiría
  * pero dejaría el espacio inservible o sería peligroso; las demás reglas las comprueban sus restricciones.
  */
-record Column(String name, Kind kind) {
+record Column(String name, Kind kind, int maxLength) {
 
     enum Kind { ID, TEXT, NAME, URL, CURRENCY, NUMBER, BOOLEAN, DATE, INSTANT, KEY, PHOTO }
 
-    private static final int MAX_TEXT = 2000;
     private static final int MAX_YEAR = 2999;
     /** Las claves que pone el servidor: dicen qué meses generó ya un fijo y qué interés va con qué pago. */
     private static final Pattern SERVER_KEY = Pattern.compile("(rule:|installment-[a-z]+:)([0-9a-f-]{36})(:\\d{4}-\\d{2})?");
@@ -58,7 +57,7 @@ record Column(String name, Kind kind) {
 
     private String limited(Object value) {
         String text = text(value);
-        return require(text, text.length() <= MAX_TEXT);
+        return require(text, text.length() <= maxLength);
     }
 
     private UUID uuid(String value) {
@@ -113,7 +112,7 @@ record Column(String name, Kind kind) {
         return value;
     }
 
-    private BusinessRuleException invalid() {
+    BusinessRuleException invalid() {
         return Backup.invalid("tiene un dato que no es válido (" + name + ")");
     }
 }

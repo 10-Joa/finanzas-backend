@@ -21,6 +21,8 @@
 - **Idempotencia:** cabecera `Idempotency-Key` al crear movimientos, pagos de proyecto y aportes (reintentos y modo sin conexión). Única por espacio.
 - **Trazabilidad:** toda petición lleva la cabecera `X-Request-Id` (UUID; si no la envías, el servidor genera una). Siempre vuelve en la respuesta, en el campo `requestId` de los errores y en todos los logs, y se guarda en `audit_log.request_id`. Con ese id se reconstruye qué pasó en una petición.
 - **Tokens en el cuerpo:** los tokens de invitación y de recuperación de contraseña viajan siempre en el cuerpo (`POST /invitations/preview|accept|decline`, `POST /auth/reset-password`), nunca en la ruta ni en la query.
+- **Editar sin pisar a otra persona:** `PUT /transactions/{id}` admite la `version` que tenía el movimiento al abrirlo. Si cambió, 409 `TRANSACTION_CHANGED`. Sin ella no se comprueba.
+- **Servicio ocupado:** 503 `SERVICE_BUSY` con `Retry-After`. Se puede repetir igual.
 - **Dinero:** número decimal en JSON con 2 decimales (`BigDecimal` en servidor, `NUMERIC(14,2)` en BD); monedas ISO de 3 letras.
 - **Fechas:** `date` (`YYYY-MM-DD`) para fechas de negocio; `date-time` UTC para marcas de tiempo; meses `YYYY-MM`. "Hoy" y los límites de semana y mes se calculan con la zona horaria del espacio.
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.

@@ -60,16 +60,27 @@ public class InMemoryMembershipRepository implements MembershipRepository {
     }
 
     @Override
-    public Mono<Void> updateRole(WorkspaceId workspaceId, UserId userId, Role role) {
-        saved.replaceAll(m -> m.userId().equals(userId) && m.workspaceId().equals(workspaceId)
-                ? new Membership(userId, workspaceId, role) : m);
+    public Mono<Void> lock(WorkspaceId workspaceId) {
         return Mono.empty();
     }
 
     @Override
-    public Mono<Void> remove(WorkspaceId workspaceId, UserId userId) {
-        saved.removeIf(m -> m.userId().equals(userId) && m.workspaceId().equals(workspaceId));
-        return Mono.empty();
+    public Mono<Boolean> updateRole(WorkspaceId workspaceId, UserId userId, Role role) {
+        return remove(workspaceId, userId).doOnNext(found -> {
+            if (found) {
+                saved.add(new Membership(userId, workspaceId, role));
+            }
+        });
+    }
+
+    @Override
+    public Mono<Boolean> remove(WorkspaceId workspaceId, UserId userId) {
+        return Mono.fromSupplier(() -> saved.removeIf(m -> m.userId().equals(userId) && m.workspaceId().equals(workspaceId) && m.role() != Role.OWNER));
+    }
+
+    @Override
+    public Mono<Boolean> removeOwner(WorkspaceId workspaceId, UserId userId) {
+        return Mono.fromSupplier(() -> saved.removeIf(m -> m.userId().equals(userId) && m.workspaceId().equals(workspaceId) && m.role() == Role.OWNER));
     }
 
     @Override

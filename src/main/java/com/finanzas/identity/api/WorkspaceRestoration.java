@@ -13,9 +13,9 @@ public interface WorkspaceRestoration {
 
     /**
      * Dentro de la transacción de la carga. {@code settings} viene de un archivo: se valida igual que al crear un espacio a
-     * mano. {@code name}: null conserva el de la copia.
+     * mano. {@code name}: null conserva el de la copia. {@code replaces}: si sustituye a otro, cabe aunque ya tenga el máximo.
      */
-    Mono<RestoredWorkspace> create(UserId owner, Map<?, ?> settings, String name);
+    Mono<RestoredWorkspace> create(UserId owner, Map<?, ?> settings, String name, boolean replaces);
 
     /** Dentro de la misma transacción: el espacio queda por eliminarse, con los días de siempre para arrepentirse. */
     Mono<Void> retire(UserId owner, WorkspaceId replaced);

@@ -10,11 +10,13 @@ import com.finanzas.ledger.api.TransactionUpdateParticipant;
 import com.finanzas.savings.application.port.out.ContributionRepository;
 import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.SavingsGoal;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -76,6 +78,8 @@ class SavingsLedgerHooks implements AccountUsageContributor, TransactionDeletion
 
     /** La de la transferencia, salvo la que se le puso sola por no escribir ninguna. */
     private static String note(RegisteredTransaction movement, SavingsGoal goal, boolean withdrawal) {
-        return ContributionsService.automaticNote(goal, withdrawal).equals(movement.note()) ? null : movement.note();
+        boolean automatic = Stream.of(Language.values())
+                .anyMatch(language -> ContributionsService.automaticNote(goal, withdrawal, language).equals(movement.note()));
+        return automatic ? null : movement.note();
     }
 }

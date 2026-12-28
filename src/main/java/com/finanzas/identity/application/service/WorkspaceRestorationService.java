@@ -52,7 +52,7 @@ class WorkspaceRestorationService implements WorkspaceRestoration {
     }
 
     @Override
-    public Mono<RestoredWorkspace> create(UserId owner, Map<?, ?> settings, String name) {
+    public Mono<RestoredWorkspace> create(UserId owner, Map<?, ?> settings, String name, boolean replaces) {
         return Mono.defer(() -> {
             Workspace space = Workspace.create(name == null ? text(settings, "name") : name,
                     WorkspaceInputs.currency(WorkspaceInputs.required(text(settings, "baseCurrency"), "baseCurrency", "La copia no trae la moneda")),
@@ -60,7 +60,9 @@ class WorkspaceRestorationService implements WorkspaceRestoration {
                     WorkspaceInputs.weekStart(text(settings, "weekStartsOn")),
                     WorkspaceInputs.cardMode(text(settings, "cardAccountingMode")),
                     WorkspaceInputs.modules(modules(settings.get("enabledModules"))));
-            return workspaces.save(space)
+            return workspaces.countOwnedForUpdate(owner)
+                    .doOnNext(owned -> CreateWorkspaceService.requireRoom(owned, replaces ? Workspace.MAX_OWNED + 1 : Workspace.MAX_OWNED))
+                    .then(Mono.defer(() -> workspaces.save(space)))
                     .then(Mono.defer(() -> memberships.save(new Membership(owner, space.id(), Role.OWNER))))
                     .then(Mono.defer(() -> tx.afterCommit(() -> WorkspaceEvents.created(events, clock, space, owner))))
                     .thenReturn(new RestoredWorkspace(new WorkspaceAccess(space.id(), owner, WorkspaceRole.OWNER), space.name()));

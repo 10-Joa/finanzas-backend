@@ -22,6 +22,7 @@ import com.finanzas.ledger.api.TransactionImporter;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.application.Turns;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.ValidationException;
@@ -33,7 +34,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,7 +54,11 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
     /** Archivos en memoria a la vez, entre todas las personas. */
     static final int MAX_IN_MEMORY = 4;
 
-    private final Semaphore inMemory = new Semaphore(MAX_IN_MEMORY);
+    private static final String BUSY = "Hay varias importaciones en curso. Prueba en unos segundos";
+
+    private final Turns inMemory = new Turns(MAX_IN_MEMORY, MAX_IN_MEMORY, BUSY);
+    /** Los que se están recibiendo: ocupan disco. */
+    private final Turns receiving = new Turns(8, 2, BUSY);
     private final RequestLimiter uploads;
     private final ImportRepository imports;
     private final ImportParser parser;
@@ -85,8 +89,10 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
                 throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
                         "Demasiadas importaciones seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
             });
-            return file.switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta el archivo")))
-                    .flatMap(uploaded -> withTurn(uploaded.content()
+            String person = access.userId().value().toString();
+            // El segundo turno se pide con el archivo ya recibido: así una conexión lenta no lo ocupa
+            return receiving.with(person, file).switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta el archivo")))
+                    .flatMap(uploaded -> inMemory.with(person, uploaded.content()
                             .flatMap(content -> Mono.fromCallable(() -> parser.parse(content)).subscribeOn(PARSING))
                             .flatMap(table -> analyze(access, table))
                             .flatMap(rows -> {
@@ -95,16 +101,6 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
                             })));
         }).doOnSuccess(batch -> log.info("Archivo analizado user={} workspace={} lote={} filas={} válidas={}",
                 access.userId().value(), access.workspaceId().value(), batch.id(), batch.totalRows(), batch.okRows()));
-    }
-
-    /** El turno se pide con el archivo ya recibido, así una conexión lenta no lo ocupa, y se devuelve pase lo que pase. */
-    private <T> Mono<T> withTurn(Mono<T> work) {
-        return Mono.defer(() -> {
-            if (!inMemory.tryAcquire()) {
-                throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS", "Hay varias importaciones en curso. Prueba en unos segundos", 10);
-            }
-            return work.doFinally(signal -> inMemory.release());
-        });
     }
 
     @Override
