@@ -16,3 +16,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  - package-ecosystem: docker-compose
+    directory: /piloto
+    schedule:
+      interval: weekly
+    ignore:
+      # Otra versión mayor no abre los datos de la anterior
+      - dependency-name: postgres
+        update-types: ['version-update:semver-major']
