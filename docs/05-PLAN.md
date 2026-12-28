@@ -813,7 +813,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F9 y F10A a F10E1 hechos; siguiente, F10E2. F10E3 (mensajes y correos en inglés, y el idioma en la cuenta) toca este repositorio. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F9 y F10A a F10E2 hechos; siguiente, F10E3 (mensajes y correos en inglés, y el idioma en la cuenta), que toca este repositorio. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 
