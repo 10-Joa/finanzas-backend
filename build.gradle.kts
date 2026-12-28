@@ -47,7 +47,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-mail")
 
 	// Swagger UI (muestra src/main/resources/static/openapi.yaml) y trazabilidad (X-Request-Id en los logs)
-	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.3.0")
+	implementation("org.springdoc:springdoc-openapi-starter-webflux-ui:3.3.1")
 	implementation("io.micrometer:context-propagation")
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 
