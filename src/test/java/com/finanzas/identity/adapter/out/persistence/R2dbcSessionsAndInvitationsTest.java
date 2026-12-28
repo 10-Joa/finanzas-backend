@@ -6,6 +6,7 @@ import com.finanzas.identity.domain.EmailVerificationToken;
 import com.finanzas.identity.domain.PasswordResetToken;
 import com.finanzas.identity.domain.SessionStatus;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.domain.Language;
 import java.time.temporal.ChronoUnit;
 import org.springframework.dao.DuplicateKeyException;
 import com.finanzas.identity.domain.ActiveSession;
@@ -223,5 +224,17 @@ class R2dbcSessionsAndInvitationsTest {
         invitations.save(fresh).block();
         invitations.revokeExpired(ws, email, now).block();
         assertThat(invitations.listPending(ws, now).map(Invitation::id).collectList().block()).containsExactly(fresh.id());
+    }
+
+    @Test
+    void guarda_el_idioma_solo_a_esa_persona() {
+        R2dbcUserRepository users = new R2dbcUserRepository(DB);
+        User eva = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Eva")).block();
+        User leo = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Leo").withLanguage(Language.ENGLISH)).block();
+        users.updateLanguage(eva.id(), Language.ENGLISH).block();
+        assertThat(users.findById(eva.id()).block()).isEqualTo(eva.withLanguage(Language.ENGLISH));
+        users.updateLanguage(eva.id(), Language.SPANISH).block();
+        assertThat(users.findById(eva.id()).block()).isEqualTo(eva);
+        assertThat(users.findById(leo.id()).block().locale()).isEqualTo("en-US");
     }
 }

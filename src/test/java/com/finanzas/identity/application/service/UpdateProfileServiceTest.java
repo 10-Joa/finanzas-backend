@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.support.Expect;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
@@ -53,5 +54,23 @@ class UpdateProfileServiceTest {
     void quien_no_existe_no_se_cambia() {
         Expect.thrown(NotFoundException.class, () -> service.update(new UserId(UUID.randomUUID()), "Ana").block());
         Expect.thrown(NotFoundException.class, () -> service.updateAppearance(new UserId(UUID.randomUUID()), "BLUE").block());
+    }
+
+    @Test
+    void cambia_solo_su_idioma_y_empieza_en_espanol() {
+        assertThat(ana.language()).isEqualTo(Language.SPANISH);
+        assertThat(service.updateLanguage(ana.id(), "en").block().locale()).isEqualTo("en-US");
+        assertThat(s.users.findById(ana.id()).block()).isEqualTo(ana.withLanguage(Language.ENGLISH));
+        assertThat(s.users.findById(luis.id()).block()).isEqualTo(luis);
+        assertThat(service.updateLanguage(ana.id(), "es").block().locale()).isEqualTo("es-PE");
+        Expect.thrown(NotFoundException.class, () -> service.updateLanguage(new UserId(UUID.randomUUID()), "en").block());
+    }
+
+    @Test
+    void un_idioma_que_no_existe_no_se_guarda() {
+        for (String bad : new String[] {null, "", "fr", "en-US", "english"}) {
+            assertThat(Expect.thrown(ValidationException.class, () -> service.updateLanguage(ana.id(), bad).block()).field()).isEqualTo("language");
+        }
+        assertThat(s.users.findById(ana.id()).block()).isEqualTo(ana);
     }
 }

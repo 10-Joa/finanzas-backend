@@ -22,6 +22,7 @@ import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ValidationException;
 import org.junit.jupiter.api.Test;
@@ -172,5 +173,20 @@ class RegisterUserServiceTest {
         assertThat(Expect.thrown(ValidationException.class, () -> service.register(command("ana@correo.com", "MiClave2026", "Marte/Olimpo", null)).block()).field()).isEqualTo("timezone");
         assertThat(Expect.thrown(ValidationException.class, () -> service.register(command("ana@correo.com", "MiClave2026", null, "XXX1")).block()).field()).isEqualTo("baseCurrency");
         assertThat(users.all()).isEmpty();
+    }
+
+    @Test
+    void quien_se_registra_en_ingles_lo_guarda_en_su_cuenta_y_recibe_asi_el_correo() {
+        AuthSession session = service.register(command("ana@correo.com", "MiClave2026", null, null))
+                .contextWrite(context -> RequestLanguage.write(context, "en-GB,en;q=0.9")).block();
+        assertThat(session.user().locale()).isEqualTo("en-US");
+        assertThat(workspaces.all().getFirst().name()).isEqualTo("My finances");
+        assertThat(emails.sent().getFirst().subject()).isEqualTo("Confirm your email");
+    }
+
+    @Test
+    void sin_decir_el_idioma_nace_en_espanol() {
+        assertThat(service.register(command("ana@correo.com", "MiClave2026", null, null)).block().user().locale()).isEqualTo("es-PE");
+        assertThat(emails.sent().getFirst().subject()).isEqualTo("Confirma tu correo");
     }
 }

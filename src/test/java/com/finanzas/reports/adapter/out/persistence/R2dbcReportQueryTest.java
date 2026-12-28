@@ -10,6 +10,7 @@ import com.finanzas.reports.application.readmodel.ExportedTransaction;
 import com.finanzas.reports.application.readmodel.PeriodTotals;
 import com.finanzas.reports.application.readmodel.ReportTransaction;
 import com.finanzas.shared.domain.DateRange;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.WorkspaceId;
 import com.finanzas.support.PostgresDatabase;
 import java.math.BigDecimal;
@@ -360,7 +361,7 @@ class R2dbcReportQueryTest {
         run("UPDATE transactions SET deleted_at = now() WHERE amount = 1200 AND workspace_id = '" + ws.value() + "'");
         tx("2026-11-30", "EXPENSE", "1", cash, null);
 
-        List<ExportedTransaction> rows = query.export(ws, DECEMBER).collectList().block();
+        List<ExportedTransaction> rows = query.export(ws, DECEMBER, Language.SPANISH).collectList().block();
 
         assertThat(rows).hasSize(1200);
         ExportedTransaction first = rows.get(0);
@@ -377,8 +378,8 @@ class R2dbcReportQueryTest {
         assertThat(second.category()).isEqualTo("Comida");
         assertThat(second.exchangeRate()).isNull();
         assertThat(second.amountBase()).isEqualByComparingTo(second.amount());
-        assertThat(query.export(ws, DECEMBER).take(3).collectList().block()).hasSize(3);
-        assertThat(query.export(new WorkspaceId(UUID.randomUUID()), DECEMBER).collectList().block()).isEmpty();
+        assertThat(query.export(ws, DECEMBER, Language.SPANISH).take(3).collectList().block()).hasSize(3);
+        assertThat(query.export(new WorkspaceId(UUID.randomUUID()), DECEMBER, Language.SPANISH).collectList().block()).isEmpty();
     }
 
     private static BigDecimal sum(List<ReportTransaction> detail, DateRange range, String type) {

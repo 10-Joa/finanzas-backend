@@ -21,6 +21,7 @@ import com.finanzas.installments.support.FakeInstallmentLedger;
 import com.finanzas.installments.support.InMemoryInstallmentPlanRepository;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
@@ -139,8 +140,17 @@ class InstallmentServicesTest {
         assertThat(movement(1).type()).isEqualTo("EXPENSE");
         assertThat(movement(1).amount()).isEqualByComparingTo("3.43");
         assertThat(movement(1).accountId()).isEqualTo(bank);
+        assertThat(movement(1).note()).isEqualTo("Intereses · Laptop · cuota 1 de 6");
         assertThat(movement(1).categoryId()).isEqualTo(ledger.interestCategory);
         assertThat(ledger.keys.get(1)).isEqualTo("installment-interest:" + paid.paymentTransactionId());
+    }
+
+    @Test
+    void la_nota_va_en_el_idioma_de_quien_paga() {
+        InstallmentPlan plan = create("3400", 6, null);
+        payments.pay(as(WorkspaceRole.EDITOR), plan.id(), 2, new PayInstallmentCommand(bank, new BigDecimal("570.10"), null, null, null))
+                .contextWrite(c -> RequestLanguage.write(c, "en")).block();
+        assertThat(ledger.movements).extracting(NewTransaction::note).containsExactly("Laptop · installment 2 of 6", "Interest · Laptop · installment 2 of 6");
     }
 
     @Test
@@ -313,6 +323,7 @@ class InstallmentServicesTest {
         assertThat(movement(0).type()).isEqualTo("EXPENSE");
         assertThat(movement(0).accountId()).isEqualTo(card);
         assertThat(movement(0).amount()).isEqualByComparingTo("12.50");
+        assertThat(movement(0).note()).isEqualTo("Intereses · Laptop · cuota 1 de 3");
         assertThat(movement(0).categoryId()).isEqualTo(ledger.interestCategory);
         assertThat(movement(0).date()).isEqualTo(TODAY);
         assertThat(hooks.owns(ws, marked.interestTransactionId(), ledger.keys.get(0)).block()).isTrue();

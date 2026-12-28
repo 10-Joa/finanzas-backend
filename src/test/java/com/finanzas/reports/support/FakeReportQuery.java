@@ -8,6 +8,7 @@ import com.finanzas.reports.application.readmodel.ExportedTransaction;
 import com.finanzas.reports.application.readmodel.PeriodTotals;
 import com.finanzas.reports.application.readmodel.ReportTransaction;
 import com.finanzas.shared.domain.DateRange;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -79,7 +80,7 @@ public class FakeReportQuery implements ReportQueryPort {
     }
 
     @Override
-    public Flux<ExportedTransaction> export(WorkspaceId workspaceId, DateRange range) {
+    public Flux<ExportedTransaction> export(WorkspaceId workspaceId, DateRange range, Language language) {
         return Flux.empty();
     }
 

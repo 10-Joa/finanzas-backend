@@ -8,6 +8,7 @@ import com.finanzas.identity.support.Expect;
 import com.finanzas.identity.support.PassThroughTransactionRunner;
 import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
+import com.finanzas.imports.adapter.in.web.dto.ImportPreviewResponse;
 import com.finanzas.imports.application.port.in.UploadedFile;
 import com.finanzas.imports.application.port.out.ImportRepository;
 import com.finanzas.imports.domain.ImportBatch;
@@ -24,6 +25,7 @@ import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UserId;
@@ -49,12 +51,12 @@ import reactor.core.publisher.Mono;
 
 class ImportsServiceTest {
 
-    private static final AccountName CASH = new AccountName(UUID.randomUUID(), "Mi efectivo", "Mi efectivo", Currency.getInstance("PEN"), false);
-    private static final AccountName USD = new AccountName(UUID.randomUUID(), "Ahorros USD", "Ahorros USD", Currency.getInstance("USD"), false);
-    private static final AccountName SAVINGS = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Cuenta de ahorro PEN)", Currency.getInstance("PEN"), false);
-    private static final AccountName CARD = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Tarjeta de crédito PEN)", Currency.getInstance("PEN"), false);
-    private static final AccountName DOLLARS = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Cuenta de ahorro USD)", Currency.getInstance("USD"), false);
-    private static final AccountName OLD = new AccountName(UUID.randomUUID(), "Vieja", "Vieja", Currency.getInstance("PEN"), true);
+    private static final AccountName CASH = new AccountName(UUID.randomUUID(), "Mi efectivo", "Mi efectivo", "Mi efectivo", Currency.getInstance("PEN"), false);
+    private static final AccountName USD = new AccountName(UUID.randomUUID(), "Ahorros USD", "Ahorros USD", "Ahorros USD", Currency.getInstance("USD"), false);
+    private static final AccountName SAVINGS = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Cuenta de ahorro PEN)", "Interbank (Savings account PEN)", Currency.getInstance("PEN"), false);
+    private static final AccountName CARD = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Tarjeta de crédito PEN)", "Interbank (Credit card PEN)", Currency.getInstance("PEN"), false);
+    private static final AccountName DOLLARS = new AccountName(UUID.randomUUID(), "Interbank", "Interbank (Cuenta de ahorro USD)", "Interbank (Savings account USD)", Currency.getInstance("USD"), false);
+    private static final AccountName OLD = new AccountName(UUID.randomUUID(), "Vieja", "Vieja", "Vieja", Currency.getInstance("PEN"), true);
     private static final CategoryInfo HOME = new CategoryInfo(UUID.randomUUID(), null, "Hogar", "EXPENSE", false);
     private static final CategoryInfo CAR = new CategoryInfo(UUID.randomUUID(), null, "Auto", "EXPENSE", false);
     private static final CategoryInfo HOME_REPAIR = new CategoryInfo(UUID.randomUUID(), HOME.id(), "Reparación", "EXPENSE", false);
@@ -351,5 +353,17 @@ class ImportsServiceTest {
     void limpia_lo_que_lleva_un_mes_sin_confirmar() {
         assertThat(service.cleanUp().block()).isEqualTo(3L);
         assertThat(repository.cleanedBefore).isEqualTo(clock.instant().minus(Duration.ofDays(30)));
+    }
+
+    @Test
+    void entiende_en_ingles_el_nombre_completo_de_una_cuenta_y_explica_asi_los_errores() {
+        line("2026-12-01", "Expense", "2", "Interbank (credit card PEN)", "Hogar");
+        line("2026-12-01", "Transfer", "3", "Interbank (Savings account PEN)", "", "", "PEN", "Interbank (Credit card PEN)");
+        line("2026-12-01", "Expense", "4", "Interbank", "Hogar", "", "PEN");
+        ImportBatch batch = upload();
+        assertThat(ImportPreviewResponse.of(service.preview(editor, batch.id()).block(), Language.ENGLISH).rows()).extracting(ImportPreviewResponse.Row::error)
+                .containsExactly(null, null, "More than one account is named “Interbank”. Enter which one, e.g., “Interbank (Savings account PEN)”");
+        service.confirm(editor, batch.id()).block();
+        assertThat(ledger.movements.values()).extracting(NewTransaction::accountId).containsExactly(CARD.id(), SAVINGS.id());
     }
 }
