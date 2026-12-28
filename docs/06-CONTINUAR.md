@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 28 (copia de seguridad) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 29 (color de la app y base a mano) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -37,6 +37,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 26 | Cambiar mi nombre, y un historial que dice de cuál se trata | Hecho (G37, ADR 0033) |
 | 27 | Eliminar mi cuenta o un espacio, con 14 días para arrepentirse, y cuentas sin espacio por defecto | Hecho (G38, ADR 0034 a 0037) |
 | 28 | Copia de seguridad, y marcar cuotas dentro del pago de la tarjeta | Hecho (G39, ADR 0038 y 0039) |
+| 29 | Color de la app en la cuenta, y crear la base a mano (`db/README.md`) | Hecho (G40, ADR 0040 y 0041) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
@@ -57,6 +58,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 - **Idioma:** todo en español (código de dominio, mensajes de error, comentarios, documentación, commits).
 - **Cada paso se entrega como:** los cambios hechos directamente en el repositorio, **sin commit ni push**; un `PASO-N-LEEME.md` en la raíz (qué trae, cómo probarlo, qué se verificó y qué no, decisiones, pendientes), que es **solo para la persona y está en `.gitignore`**; y en él **los comandos de git**: rama `feat/paso-N-…` y commits por capas (`domain+api` → `application+adapter/out` → `adapter/in+shared+bootstrap` → `src/test postman` → `openapi.yaml docs`), con un `git add` que nombre **cada archivo con su ruta completa** (nunca carpetas), incluidos todos los de `docs/`; antes de entregar se comprueba que no quede ninguno fuera. La persona hace los commits y los sube ella misma.
 - **Documentación de cada paso:** una sección `Gxx` en `03-BACK.md`, un ADR nuevo si hubo decisiones, estado en `05-PLAN.md` (conteo de endpoints), `00-INDICE.md`, notas en `04-FRONT.md`, y este documento.
+- **Tras añadir una migración**, ejecuta `python db/generar.py`: la base también debe poder crearse a mano, sin el backend. `ManualDatabaseTest` lo comprueba.
 - **Antes de entregar un paso que cambie el contrato o una regla**, ejecuta también todas las colecciones de Postman, no solo `./gradlew test`: la CI las corre y dependen de los valores del contrato.
 - **Postman por paso** (la persona envía las peticiones **una a una** en la app; la colección debe servir así y también completa en el Collection Runner: nada de `setNextRequest`; si hay que esperar algo, se espera en el script previo. Lleva una guarda que avisa si falta el token o venció; los tokens duran ~15 min). Se generan con los scripts de `postman/generadores/` (ver su uso en la sección 8).
 - **Criterio:** la persona delega las decisiones de diseño («criterio de un senior»). Se decide, se explica el porqué en pocas líneas y se documenta. **No se cambia el contrato (`openapi.yaml`) sin avisar**; los cambios deben ser aditivos y mencionarse en el LEEME.
@@ -151,8 +153,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 | Archivo | Uso |
 |---|---|
-| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18`; la 16 va sola) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
-| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14,16,17,18}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
+| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19`; la 16 va sola) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
+| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14,16,17,18,19}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.
 
