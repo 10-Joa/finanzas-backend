@@ -58,7 +58,7 @@ class InstallmentPlanController {
         return manage.create(access, new CreatePlanCommand(b.cardAccountId(), b.description(), b.principalAmount(),
                 b.installmentsCount(), b.interestType(), b.annualRate(), b.firstDueDate(),
                 Boolean.TRUE.equals(b.registerPurchase()), b.categoryId(), b.purchaseDate(),
-                b.estimatedInstallment())).map(InstallmentPlanResponse::of);
+                b.estimatedInstallment(), b.exchangeRate())).map(InstallmentPlanResponse::of);
     }
 
     @GetMapping("/{planId}")

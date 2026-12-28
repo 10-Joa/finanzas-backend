@@ -52,7 +52,7 @@ class ProjectPaymentsService implements ProjectPaymentsUseCase {
     public Mono<RegisteredTransaction> pay(WorkspaceAccess access, UUID projectId, ProjectPaymentCommand c, String idempotencyKey) {
         return payable(access, projectId, c.projectItemId()).then(Mono.defer(() -> category(access)))
                 .flatMap(category -> date(access, c.date(), idempotencyKey).flatMap(date -> ledger.registerScheduled(access,
-                        expense(date, c.amount(), c.accountId(), category, c.note(), projectId, c.projectItemId(), c.status()),
+                        expense(date, c.amount(), c.accountId(), category, c.note(), projectId, c.projectItemId(), c.status(), c.exchangeRate()),
                         idempotencyKey)));
     }
 
@@ -66,7 +66,7 @@ class ProjectPaymentsService implements ProjectPaymentsUseCase {
             return tx.inTransaction(payable(access, projectId, c.projectItemId()).then(Mono.defer(() -> category(access)))
                     .flatMap(category -> Flux.fromIterable(c.payments())
                             .concatMap(p -> ledger.registerScheduled(access, expense(p.date(), p.amount(), c.accountId(), category,
-                                    null, projectId, c.projectItemId(), "PLANNED"), null))
+                                    null, projectId, c.projectItemId(), "PLANNED", c.exchangeRate()), null))
                             .collectList()));
         }).flatMapIterable(Function.identity());
     }
@@ -100,7 +100,7 @@ class ProjectPaymentsService implements ProjectPaymentsUseCase {
     }
 
     private static NewTransaction expense(LocalDate date, BigDecimal amount, UUID accountId, UUID category, String note,
-                                          UUID projectId, UUID itemId, String status) {
-        return new NewTransaction("EXPENSE", date, amount, accountId, null, null, null, category, note, projectId, itemId, status);
+                                          UUID projectId, UUID itemId, String status, BigDecimal exchangeRate) {
+        return new NewTransaction("EXPENSE", date, amount, accountId, null, null, exchangeRate, category, note, projectId, itemId, status);
     }
 }

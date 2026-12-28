@@ -11,7 +11,7 @@ import java.util.UUID;
 /**
  * Cuerpo de POST /transactions y PUT /transactions/{id}. Tipo y estado los valida el caso de uso (VALIDATION_ERROR con
  * el campo). El monto NO lleva @Positive a propósito: un monto cero o negativo responde 422 AMOUNT_MUST_BE_POSITIVE
- * (regla de negocio del catálogo), no 400. @Digits acota los números a lo que cabe en la base y evita exponentes enormes.
+ * (regla de negocio del catálogo), no 400. {@code version} solo cuenta al editar. @Digits acota los números a lo que cabe en la base y evita exponentes enormes.
  */
 public record TransactionRequest(
         @NotNull LocalDate date,
@@ -25,5 +25,6 @@ public record TransactionRequest(
         UUID categoryId,
         @Size(max = 500) String note,
         UUID projectId,
-        UUID projectItemId) {
+        UUID projectItemId,
+        Integer version) {
 }

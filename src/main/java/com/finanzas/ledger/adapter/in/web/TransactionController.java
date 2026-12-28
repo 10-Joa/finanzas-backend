@@ -91,7 +91,7 @@ class TransactionController {
     @PutMapping("/{transactionId}")
     Mono<TransactionResponse> update(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID transactionId,
                                      @Valid @RequestBody TransactionRequest body) {
-        return update.update(access, transactionId, toCommand(body)).map(LedgerWebMapper::toResponse);
+        return update.update(access, transactionId, toCommand(body), body.version()).map(LedgerWebMapper::toResponse);
     }
 
     @DeleteMapping("/{transactionId}")
