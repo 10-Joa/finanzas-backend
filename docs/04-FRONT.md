@@ -312,5 +312,8 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - **Pantalla `/verify-email`:** lee `#token=`, limpia la URL y llama a `POST /auth/verify-email`. Si no hay sesión, pide iniciarla y continúa después. Con 404, ofrece reenviar.
 - **Invitación sin cuenta:** crear cuenta → confirmar el correo → aceptar. Guarda el token de la invitación mientras tanto.
 - **Borrar la compra de un plan de cuotas**, también terminado, responde 409 `TRANSACTION_IN_USE`: mostrar el mensaje y un acceso a Cuotas para borrar el plan.
+- **Editar un movimiento:** envía la `version` que trajo al abrirlo. Con 409 `TRANSACTION_CHANGED`, muestra el mensaje y ofrece volver a cargarlo; no lo reintentes sin ella.
+- **Tipo de cambio en proyectos y cuotas:** envía `exchangeRate` con el pago o la compra. Ya no hace falta guardarlo antes con `PUT /exchange-rates` para que se use.
+- **503 `SERVICE_BUSY`:** el servidor está ocupado. Espera lo que diga `Retry-After` y ofrece reintentar.
 - **429:** `Retry-After` dice cuántos segundos esperar. También puede llegar al cambiar la contraseña y al subir una importación (ahí, si es por haber varias en curso, basta esperar 10 segundos y reintentar). El navegador puede leer `X-Request-Id`, `Content-Disposition`, `ETag` y `Retry-After`.
 - El API solo acepta peticiones desde `FRONTEND_URL` (en desarrollo, `http://localhost:4200`).

@@ -50,6 +50,7 @@ Plantilla de mensaje:
 | 28 | Copia de seguridad: descargar un espacio y volver a cargarlo | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G39 y `docs/adr/0038` y `0039` |
 | 29 | Color de la app en la cuenta, y crear la base a mano | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G40 y `docs/adr/0040` y `0041` |
 | 30 | Mensajes y correos en inglés, y el idioma en la cuenta | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G41 y `docs/adr/0042` |
+| 31 | Límites de uso, correcciones de la revisión y perfil de producción | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G42, `docs/adr/0043` y `07-DESPLIEGUE.md` |
 
 Endpoints del contrato: **131** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22, uno en el 23, uno en el 26, dos en el 27, tres en el 28, uno en el 29 y uno en el 30); **todos implementados**.
 
@@ -846,7 +847,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 - **Abandonar un espacio:** resuelto en el paso 13. **Transferir la propiedad** sigue fuera del contrato.
 - **Categorías iniciales:** eliminadas en el paso 22 (ADR 0029).
 - **Rotación de claves JWT con JWKS** y caché de la comprobación de sesión: descartadas por ahora (ADR 0020).
-- **Despliegue:** falta elegir servidor y dominio. Los archivos de despliegue y el perfil de producción se crean entonces (requisitos en `06-CONTINUAR.md`, sección 6).
+- **Despliegue:** el perfil de producción ya existe (`07-DESPLIEGUE.md`). Falta el piloto en Docker (F10F1) y publicar cada parte.
 
 ## 8. Cómo cerrar un paso
 

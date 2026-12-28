@@ -15,6 +15,9 @@ Se pueden mezclar: los scripts anotan en la tabla `flyway_schema_history` qué v
 | `cambios/V10…` en adelante | Los `ALTER TABLE` y demás cambios de cada versión, para actualizar una base que ya existe | No |
 | `limpiar-datos.sql` | Vacía todas las tablas y conserva su estructura | **Sí, todos** |
 | `finanzas-reset.sql` | Borra todas las tablas y deja la base vacía | **Sí, todo** |
+| `usuarios.sql` | Crea el usuario del API, que lee y escribe datos pero no cambia las tablas | No |
+| `respaldo.sh` | Guarda una copia de toda la base en un archivo | No |
+| `restaurar.sh` | Carga esa copia en una base **vacía** | No: si tiene tablas, no la toca |
 | `generar.py` | Vuelve a escribir los scripts cuando hay una migración nueva | No |
 
 Los comandos se ejecutan desde la raíz de `finanzas-backend` y valen igual en PowerShell y en Git Bash. En DBeaver o pgAdmin, abre el archivo conectado a la base `finanzas` y ejecútalo **como script**.
@@ -91,11 +94,38 @@ Después sigue la sección 1 desde «pero borraste la base».
 
 ## 5. Cuando haya un cambio nuevo en las tablas
 
-1. Agrega la migración siguiente en `src/main/resources/db/migration`, por ejemplo `V19__descripcion.sql`. Nunca edites una ya publicada.
+1. Agrega la migración siguiente en `src/main/resources/db/migration`, por ejemplo `V20__descripcion.sql`. Nunca edites una ya publicada.
 2. Ejecuta `python db/generar.py`: actualiza `finanzas-schema.sql` y crea su archivo en `cambios/`.
 
 `ManualDatabaseTest` falla si se olvida el paso 2: compara la base creada a mano con la del backend.
 
-## 6. Bases muy antiguas
+## 6. El usuario del API (piloto y producción)
+
+En desarrollo no hace falta: todo usa el usuario `finanzas`. Fuera de ahí, el API se conecta con uno que no puede crear, cambiar ni borrar tablas.
+
+Conectado como el dueño de la base, en Git Bash:
+
+```
+docker cp db/usuarios.sql MI_CONTENEDOR:/var/tmp/usuarios.sql
+docker exec -e DB_USER=finanzas_api -e DB_PASSWORD='la-que-elijas' MI_CONTENEDOR psql -U DUENO -d finanzas -f //var/tmp/usuarios.sql
+```
+
+Se puede repetir sin problema, también para cambiar la contraseña. Vuelve a ejecutarlo tras restaurar una copia.
+
+## 7. Copias de toda la base
+
+Son distintas de la copia de seguridad de la app, que es de un solo espacio. En Git Bash, con Docker abierto:
+
+```
+export PGHOST=... PGDATABASE=finanzas PGUSER=DUENO PGPASSWORD=...
+bash db/respaldo.sh
+bash db/restaurar.sh backups/finanzas-AAAAMMDD-HHMMSS.dump
+```
+
+- Van a `backups/`, que no se sube al repositorio, y se conservan las 14 últimas.
+- La conexión exige cifrado. Para una base en Docker: `PGSSLMODE=disable` y `RESPALDO_RED` con el nombre de su red.
+- El archivo tiene los datos de todas las personas y **no va cifrado**: guárdalo donde solo tú puedas leerlo.
+
+## 8. Bases muy antiguas
 
 `cambios/V9__asset_contents.sql` es solo para una base creada con el script **antes del paso 9B**. Una base en la V9 sin la tabla `flyway_schema_history` se actualiza arrancando el backend, que la reconoce.

@@ -656,7 +656,7 @@ Más allá de `java/`:
 src/main/resources/
 ├── application.yml                 configuración (la base y el correo se leen de variables de entorno)
 ├── static/openapi.yaml             contrato de la API, lo que muestra Swagger UI
-└── db/migration/                   migraciones Flyway V1..V18 (se aplican al arrancar)
+└── db/migration/                   migraciones Flyway V1..V19 (se aplican al arrancar)
 src/test/java/com/finanzas/
 ├── architecture/ArchitectureTest.java   reglas hexagonales y límites entre módulos
 ├── shared/domain/                  pruebas de Money y del kernel
@@ -1827,10 +1827,6 @@ Decisiones en `docs/adr/0039`. **Base de datos:** V17 (`installments.interest_tr
 | `PaymentKeys` | Cómo empiezan las claves de los movimientos del módulo. Con ellas se sabe si una cuota se pagó por separado |
 | `InstallmentsLedgerHooks` | Al borrar un pago, reabre todas sus cuotas y borra sus intereses |
 
-# PARTE II · Referencia
-
-(Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
-
 ## G40. Paso 29 implementado: color de la app y base a mano
 
 **Estado:** hecho; probado con Postman (colección 19). Decisiones en `docs/adr/0040` y `0041`. **Base de datos:** V18 (`users.accent_color`). **Contrato:** `PUT /me/appearance` y el campo `accentColor` en `User`.
@@ -1861,6 +1857,31 @@ Decisiones en `docs/adr/0039`. **Base de datos:** V17 (`installments.interest_tr
 - **Un correo nuevo** se añade a `EmailTexts`: si falta en un idioma, no compila.
 - **Correos:** en el idioma de quien los recibe. Si no tiene cuenta, en el de quien lo envía.
 - **Lo que escribe el servidor** («Mis finanzas», «Intereses y comisiones», las notas de las cuotas) nace en el idioma de la petición y después no cambia. Las categorías se buscan por los dos nombres, para no crear una repetida.
+
+## G42. Paso 31 implementado: límites de uso y producción
+
+**Estado:** hecho; probado con Postman (colección 21). Decisiones en `docs/adr/0043`; cómo publicar, en `docs/07-DESPLIEGUE.md`. **Base de datos:** V19 (máximo de 120 cuotas y `users.deletion_reminded_at`). **Contrato:** `version` al editar un movimiento, `exchangeRate` en pagos de proyecto, pagos acordados y compras en cuotas, y los códigos `TRANSACTION_CHANGED`, `MEMBERS_CHANGED`, `TOO_MANY_WORKSPACES`, `TOO_MANY_RULES`, `TOO_MANY_PLANS` y `SERVICE_BUSY`.
+
+| Pieza | Qué hace |
+|---|---|
+| `BodyLimits` | Cuánto puede ocupar el cuerpo de cada ruta. Una ruta nueva que reciba archivos se añade aquí |
+| `Turns` | Cuántos trabajos pesados se hacen a la vez, entre todos y por persona |
+| `Downloads` | Escribe una descarga en disco y después la envía |
+| `BusyDatabase` | Responde 503 cuando no hay conexiones libres o una consulta tarda demasiado |
+| `BackupTable.accept()`, `maxRows()` | Los topes de lo que se carga de una copia |
+| `GenerateDueTransactionsService` | Genera los fijos por espacios y con topes |
+| `SendingLimits`, `EmailQuota.tryUseReserved()` | Correos por persona y por destinatario, y la parte reservada del día |
+| `MembershipRepository.lock()` | Reserva el espacio antes de cambiar sus miembros. Todo cambio de miembros empieza por ahí |
+| `BrevoEmailAdapter` | Envía por la API web de Brevo |
+| `application-prod.yaml`, `ProductionSettings` | El perfil de producción y lo que se comprueba antes de arrancar |
+| `db/usuarios.sql`, `db/respaldo.sh`, `db/restaurar.sh` | El usuario del API y las copias de toda la base |
+
+- **Una variable obligatoria nueva** se añade a `ProductionSettings`, a su prueba y a `07-DESPLIEGUE.md`.
+- **El usuario del API no puede cambiar tablas:** todo `ALTER` va en una migración.
+
+# PARTE II · Referencia
+
+(Las referencias "sección N" de esta parte siguen la numeración de `finanzas-diseno.md`.)
 
 ## 3. Arquitectura
 
