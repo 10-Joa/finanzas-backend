@@ -404,4 +404,16 @@ class DeleteAccountServiceTest {
         assertThat(erased.email().value()).doesNotContain("ana@");
         assertThat(erased.isEnabled()).isFalse();
     }
+
+    @Test
+    void cambiar_de_idea_muchas_veces_no_llena_el_buzon_de_nadie_ni_gasta_el_cupo_de_los_demas() {
+        for (int i = 0; i < 30; i++) {
+            request(transfer(home, beto.id()));
+            request(delete(home));
+        }
+        assertThat(sentTo("beto@correo.com")).hasSizeLessThanOrEqualTo(3);
+        User carla = person("Carla", "carla@correo.com", true);
+        service.request(carla.id(), "MiClave2026", List.of()).block();
+        assertThat(sentTo("carla@correo.com")).hasSize(1);
+    }
 }

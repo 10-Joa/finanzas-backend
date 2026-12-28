@@ -25,9 +25,9 @@ class TranslationsTest {
 
     private static final Path SOURCES = Path.of("src/main/java");
     private static final Path CATALOG = Path.of("src/main/resources/i18n/en.txt");
-    /** Textos que no llegan a la persona como mensaje: los correos y el CSV van aparte, y las claves JWT fallan al arrancar. */
+    /** Textos que no llegan a la persona como mensaje: los correos y el CSV van aparte, y la configuración y las claves JWT fallan al arrancar. */
     private static final Set<String> SKIPPED_FILES = Set.of("SpanishEmails.java", "EnglishEmails.java", "EmailLayout.java", "TransactionCsv.java",
-            "JwtKeyProvider.java", "JwtConfig.java", "NotFoundException.java", "Translations.java");
+            "JwtKeyProvider.java", "JwtConfig.java", "NotFoundException.java", "Translations.java", "ProductionSettings.java");
     /** Llamadas cuyo texto es para el log, un fallo interno o ya viene en los dos idiomas. */
     private static final Pattern SKIPPED_CALLS = Pattern.compile("(log|logger)\\.\\w+|.*(IllegalState|IllegalArgument|XMLStream|BadJwt)Exception|(.*\\.)?pick"
             + "|(.*\\.)?(sql|append|requireNonNull)|label|DATE|TYPE|STATUS|AMOUNT|CURRENCY|ACCOUNT|CATEGORY|NOTE|TO_ACCOUNT|TO_AMOUNT|EXCHANGE_RATE"

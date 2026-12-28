@@ -31,6 +31,8 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
 
 /** Eliminar la cuenta, o un espacio, de principio a fin, por HTTP y con PostgreSQL: es irreversible, así que se mira tabla por tabla. */
 @Testcontainers(disabledWithoutDocker = true)
@@ -836,5 +838,35 @@ class AccountDeletionTest {
         request(ana, List.of());
         letTimePass(ana);
         assertThat(count("workspaces", "id = '" + home + "'")).isZero();
+    }
+
+    @Test
+    void unos_dias_antes_se_recuerda_una_sola_vez() {
+        request(ana, List.of(delete(ana.space())));
+        String reminded = "id = '" + ana.id() + "' AND deletion_reminded_at IS NOT NULL";
+        accounts.remindDue().block();
+        assertThat(count("users", reminded)).isZero();   // aún faltan 14 días
+
+        sql("UPDATE users SET email_verified_at = now(), deletion_at = now() + interval '2 days' WHERE id = '" + ana.id() + "'");
+        assertThat(accounts.remindDue().block()).isOne();
+        assertThat(count("users", reminded)).isOne();
+        assertThat(accounts.remindDue().block()).isZero();
+    }
+
+    /** Dos cosas a la vez sobre los mismos miembros: pase lo que pase, el espacio conserva un dueño, y uno solo. */
+    @Test
+    void pasar_un_espacio_a_quien_se_va_en_ese_momento_no_lo_deja_sin_dueno() {
+        for (int i = 0; i < 12; i++) {
+            String space = shared(ana, "Hogar " + i, Map.of(beto, "EDITOR"));
+            Mono<Integer> transfer = status(ana, "/workspaces/" + space + "/transfer", Map.of("password", PASSWORD, "newOwnerId", beto.id()));
+            Mono<Integer> leave = status(beto, "/workspaces/" + space + "/leave", Map.of("password", PASSWORD));
+            List<Integer> answers = Mono.zip(transfer, leave, List::of).block();
+            assertThat(answers).allMatch(status -> status < 500).contains(204);
+            assertThat(count("memberships", "workspace_id = '" + space + "' AND role = 'OWNER'")).as("respuestas %s", answers).isOne();
+        }
+    }
+
+    private Mono<Integer> status(Person who, String path, Object body) {
+        return Mono.fromSupplier(() -> call(who, null, HttpMethod.POST, path, body).returnResult(String.class).getStatus().value()).subscribeOn(Schedulers.boundedElastic());
     }
 }

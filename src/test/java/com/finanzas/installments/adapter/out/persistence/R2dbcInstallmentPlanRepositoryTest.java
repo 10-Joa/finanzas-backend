@@ -120,6 +120,27 @@ class R2dbcInstallmentPlanRepositoryTest {
     }
 
     @Test
+    void borrar_el_interes_deja_la_cuota_pagada_sin_el() {
+        InstallmentPlan plan = save(null, 1);
+        UUID payment = transfer("tarjeta:");
+        UUID interest = transfer("installment-charge:");
+        repository.savePayment(plan.mark(1, Money.of("1010.50", "USD"), payment, interest), 1).block();
+        repository.forgetInterest(other, interest).block();
+        assertThat(find(plan).installments().getFirst().interestTransactionId()).isEqualTo(interest);
+        repository.forgetInterest(ws, interest).block();
+        assertThat(find(plan).installments().getFirst().interestTransactionId()).isNull();
+        assertThat(find(plan).installments().getFirst().isPaid()).isTrue();
+    }
+
+    @Test
+    void distingue_el_pago_de_una_sola_cuota() {
+        UUID own = transfer();
+        assertThat(repository.isPaymentOfOne(ws, own).block()).isTrue();
+        assertThat(repository.isPaymentOfOne(other, own).block()).isFalse();
+        assertThat(repository.isPaymentOfOne(ws, transfer("tarjeta:")).block()).isFalse();
+    }
+
+    @Test
     void lo_borrado_no_se_ve_ni_ocupa_la_tarjeta() {
         InstallmentPlan plan = save(null, 3);
         repository.markDeleted(other, plan.id(), Instant.now()).block();

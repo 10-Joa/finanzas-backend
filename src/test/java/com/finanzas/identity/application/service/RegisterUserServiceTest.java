@@ -122,7 +122,8 @@ class RegisterUserServiceTest {
 
     @Test
     void agotado_el_cupo_del_dia_la_cuenta_se_crea_pero_no_sale_el_correo() {
-        int quota = TestProperties.defaults().dailyEmails();
+        int daily = TestProperties.defaults().dailyEmails();
+        int quota = daily - daily / 7;   // el resto se guarda para los avisos de eliminación
         for (int i = 0; i < quota + 3; i++) {
             assertThat(service.register(command("ana" + i + "@correo.com", "MiClave2026", null, null)).block().accessToken()).isNotNull();
         }

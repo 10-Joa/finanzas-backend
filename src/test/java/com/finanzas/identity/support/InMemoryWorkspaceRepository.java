@@ -1,6 +1,7 @@
 package com.finanzas.identity.support;
 
 import com.finanzas.identity.application.port.out.WorkspaceRepository;
+import com.finanzas.identity.domain.Role;
 import com.finanzas.identity.domain.Workspace;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
@@ -42,6 +43,11 @@ public class InMemoryWorkspaceRepository implements WorkspaceRepository {
     public Mono<Workspace> update(Workspace workspace) {
         saved.replaceAll(w -> w.id().equals(workspace.id()) ? workspace : w);
         return Mono.just(workspace);
+    }
+
+    @Override
+    public Mono<Long> countOwnedForUpdate(UserId userId) {
+        return findByMember(userId).filter(space -> space.role() == Role.OWNER).count();
     }
 
     @Override

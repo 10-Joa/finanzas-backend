@@ -49,11 +49,15 @@ class TransactionCsvTest {
 
     @Test
     void un_texto_que_parece_una_formula_no_se_ejecuta() {
-        for (String formula : new String[] {"=1+1", "+51999", "-5", "@SUM(A1)", "\tx"}) {
+        for (String formula : new String[] {"=1+1", "+51999", "-5", "@SUM(A1)"}) {
             assertThat(note(formula)).isEqualTo("'" + formula);
         }
         assertThat(note("=HYPERLINK(\"http://x\",\"y\")")).isEqualTo("\"'=HYPERLINK(\"\"http://x\"\",\"\"y\"\")\"");
         assertThat(line("=Caja", null)).contains(",'=Caja,");
         assertThat(note("2+2")).isEqualTo("2+2");
+        // En algunos equipos separan columnas el punto y coma o el tabulador
+        assertThat(note("\tx")).isEqualTo("\"'\tx\"");
+        assertThat(note("gasto;=HYPERLINK(1)")).isEqualTo("\"gasto;'=HYPERLINK(1)\"");
+        assertThat(note("gasto\t +1")).isEqualTo("\"gasto\t '+1\"");
     }
 }

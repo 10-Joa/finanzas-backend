@@ -378,4 +378,27 @@ class InstallmentServicesTest {
         Expect.thrown(NotFoundException.class, () -> marks.mark(new WorkspaceAccess(new WorkspaceId(UUID.randomUUID()), new UserId(UUID.randomUUID()),
                 WorkspaceRole.OWNER), plan.id(), 1, paid).block());
     }
+
+    @Test
+    void el_pago_de_una_sola_cuota_no_vale_para_otra() {
+        InstallmentPlan plan = create("300", 3, null);
+        UUID own = pay(plan, 1, bank, "100", null).paymentTransactionId();
+        assertThat(Expect.thrown(ValidationException.class, () -> mark(plan, 2, null, own)).field()).isEqualTo("paymentTransactionId");
+    }
+
+    @Test
+    void al_borrar_a_mano_el_interes_la_cuota_deja_de_apuntar_a_el() {
+        InstallmentPlan plan = create("300", 3, null);
+        UUID interest = mark(plan, 1, "112.50", null).interestTransactionId();
+        hooks.onTransactionDeleted(as(WorkspaceRole.EDITOR), interest).block();
+        assertThat(plans.forgotten).containsExactly(interest);
+    }
+
+    @Test
+    void la_compra_en_otra_moneda_lleva_el_tipo_de_cambio_escrito() {
+        CreatePlanCommand c = command(card, "300", 3, null, true, null);
+        service.create(as(WorkspaceRole.EDITOR), new CreatePlanCommand(c.cardAccountId(), c.description(), c.principalAmount(), c.installmentsCount(), null, null,
+                c.firstDueDate(), true, category, null, null, new BigDecimal("3.74"))).block();
+        assertThat(movement(0).exchangeRate()).isEqualByComparingTo("3.74");
+    }
 }

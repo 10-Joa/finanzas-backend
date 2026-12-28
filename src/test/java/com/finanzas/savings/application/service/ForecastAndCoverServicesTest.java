@@ -23,11 +23,13 @@ import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -51,7 +53,7 @@ class ForecastAndCoverServicesTest {
     private final GoalForecastService forecast = new GoalForecastService(store, store, settings, clock);
     private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
     private final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
-    private final GoalCoverService covers = new GoalCoverService(store, store, tx, changes);
+    private final GoalCoverService covers = new GoalCoverService(store, store, tx, changes, clock);
     private final ContributionsService contributions = new ContributionsService(store, store, new FakeSavingsLedger(), settings, tx, clock, changes);
     private final WorkspaceAccess editor = as(WorkspaceRole.EDITOR);
     private final WorkspaceAccess viewer = as(WorkspaceRole.VIEWER);
@@ -158,5 +160,20 @@ class ForecastAndCoverServicesTest {
                 Currency.getInstance("PEN"), Instant.EPOCH)).block().id();
         Expect.thrown(NotFoundException.class, () -> contributions.delete(editor, other, tracked.id()).block());
         assertThat(saved()).isEqualByComparingTo("305");
+    }
+
+    @Test
+    void treinta_fotos_cada_diez_minutos_y_el_limite_va_antes_de_leer_el_archivo() {
+        for (int i = 0; i < 30; i++) {
+            covers.upload(editor, goal, Mono.just(PNG)).block();
+        }
+        AtomicBoolean read = new AtomicBoolean();
+        Expect.thrown(TooManyRequestsException.class, () -> covers.upload(editor, goal, Mono.fromSupplier(() -> {
+            read.set(true);
+            return PNG;
+        })).block());
+        assertThat(read).isFalse();
+        clock.advance(Duration.ofMinutes(11));
+        covers.upload(editor, goal, Mono.just(PNG)).block();
     }
 }

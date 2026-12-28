@@ -26,6 +26,7 @@ import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.savings.support.FakeSavingsLedger;
 import com.finanzas.savings.support.InMemoryGoals;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ForbiddenException;
@@ -236,6 +237,17 @@ class SavingsServicesTest {
         hooks.onTransactionUpdated(editor, movement(id, "TRANSFER", "POSTED", "300", bank, savings, null, "Gratificación")).block();
         assertThat(contributions.list(viewer, trip.id()).blockFirst().note()).isEqualTo("Gratificación");
         hooks.onTransactionUpdated(editor, movement(id, "TRANSFER", "POSTED", "300", bank, savings, null, trip.name() + " · aporte")).block();
+        assertThat(contributions.list(viewer, trip.id()).blockFirst().note()).isNull();
+    }
+
+    @Test
+    void la_nota_automatica_va_en_el_idioma_de_quien_aporta() {
+        SavingsGoal trip = goal("1000", null, savings);
+        UUID id = contributions.add(editor, trip.id(), real("300", bank, savings, null), null)
+                .contextWrite(context -> RequestLanguage.write(context, "en-US")).block().transactionId();
+        assertThat(ledger.movements.getFirst().note()).isEqualTo("Viaje · contribution");
+        // Al editarla desde la app en español sigue sin ser una nota escrita por la persona
+        hooks.onTransactionUpdated(editor, movement(id, "TRANSFER", "POSTED", "200", bank, savings, null, "Viaje · contribution")).block();
         assertThat(contributions.list(viewer, trip.id()).blockFirst().note()).isNull();
     }
 
