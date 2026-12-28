@@ -73,6 +73,15 @@ final class EnglishEmails implements EmailTexts {
     }
 
     @Override
+    public EmailMessage accountDeletionReminder(String to, LocalDate day, String link) {
+        String date = text(day);
+        return build(to, "Reminder: your account will be deleted on " + date,
+                "Your Finanzas account and everything in it will be deleted on " + date + ". After that, we won’t be able to bring it back. "
+                        + "If you’d like to keep it, sign in with your email and password before that day.",
+                "Restore my account", link, "If you still want to delete it, there’s nothing you need to do.");
+    }
+
+    @Override
     public EmailMessage newOwner(String to, String owner, List<String> spaces, LocalDate day, String link) {
         String names = join(spaces);
         boolean many = spaces.size() > 1;

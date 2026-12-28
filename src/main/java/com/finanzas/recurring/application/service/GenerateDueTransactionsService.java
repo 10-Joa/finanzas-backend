@@ -10,26 +10,35 @@ import com.finanzas.recurring.application.port.out.RecurringRuleRepository;
 import com.finanzas.recurring.domain.RecurringRule;
 import com.finanzas.shared.application.EventMetadata;
 import com.finanzas.shared.domain.ConflictException;
+import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
  * Registra en ledger los movimientos de las reglas que ya tocan. No necesita bloqueos: la clave de idempotencia (una por
  * regla y mes, con índice único) impide duplicar aunque corran dos instancias o el proceso se corte entre registrar el
  * movimiento y guardar el avance; y el avance solo se guarda si nadie más lo movió.
+ *
+ * <p>Va espacio por espacio y con topes, para que uno con mucho atraso no deje a los demás sin sus gastos fijos. Lo que no
+ * quepa sigue en la próxima ejecución.
  */
 @Service
 class GenerateDueTransactionsService implements GenerateDueTransactionsUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(GenerateDueTransactionsService.class);
+
+    static final int MAX_MONTHS_PER_RULE = 12;
+    private static final int SPACES_AT_ONCE = 100;
 
     private final RecurringRuleRepository rules;
     private final LedgerFacade ledger;
@@ -38,6 +47,8 @@ class GenerateDueTransactionsService implements GenerateDueTransactionsUseCase {
     private final Clock clock;
     /** Último fallo avisado de cada regla, para no repetir el mismo aviso en cada ejecución. */
     private final Map<UUID, String> reported = new ConcurrentHashMap<>();
+    /** El último espacio atendido, si la ejecución se cortó a la mitad: la siguiente continúa ahí. Vacío: desde el principio. */
+    private final AtomicReference<WorkspaceId> last = new AtomicReference<>();
 
     GenerateDueTransactionsService(RecurringRuleRepository rules, LedgerFacade ledger, WorkspaceSettingsProvider settings,
                                    WorkspaceOwnerAccess owners, Clock clock) {
@@ -51,10 +62,21 @@ class GenerateDueTransactionsService implements GenerateDueTransactionsUseCase {
     /** Trae lo que ya toca en la zona más adelantada del mundo (UTC+14) y después comprueba el «hoy» de cada espacio. */
     @Override
     public Mono<Integer> generateDue() {
-        return Mono.defer(() -> rules.findDue(clock.instant().atOffset(ZoneOffset.ofHours(14)).toLocalDate()).collectList())
-                .flatMapIterable(due -> due)
-                .concatMap(this::process)
-                .reduce(0, Integer::sum);
+        return Mono.defer(() -> nextSpaces(clock.instant().atOffset(ZoneOffset.ofHours(14)).toLocalDate(), 0));
+    }
+
+    private Mono<Integer> nextSpaces(LocalDate limit, int done) {
+        return rules.findWorkspacesWithDue(limit, last.get(), SPACES_AT_ONCE).collectList().flatMap(spaces -> {
+            if (spaces.isEmpty()) {
+                last.set(null);
+                return Mono.just(done);
+            }
+            return Flux.fromIterable(spaces).concatMap(space -> {
+                last.set(space);
+                return rules.findDue(space, limit, RecurringRule.MAX_PER_SPACE).collectList();
+            }).concatMap(due -> Flux.fromIterable(due).concatMap(this::process)).reduce(done, Integer::sum)
+                    .flatMap(total -> nextSpaces(limit, total));
+        });
     }
 
     private Mono<Integer> process(RecurringRule rule) {
@@ -73,10 +95,13 @@ class GenerateDueTransactionsService implements GenerateDueTransactionsUseCase {
                 });
     }
 
-    /** Un movimiento por cada mes atrasado, en orden, hasta llegar a hoy. */
+    /** Un movimiento por cada mes atrasado, en orden, hasta llegar a hoy o al tope de esta ejecución. */
     private Mono<Integer> catchUp(WorkspaceAccess owner, RecurringRule rule, LocalDate today, int done) {
         if (!rule.isDue(today)) {
             reported.remove(rule.id());
+            return Mono.just(done);
+        }
+        if (done >= MAX_MONTHS_PER_RULE) {
             return Mono.just(done);
         }
         RecurringRule next = rule.advanced();

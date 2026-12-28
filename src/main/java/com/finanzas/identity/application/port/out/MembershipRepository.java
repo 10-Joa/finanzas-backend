@@ -21,9 +21,20 @@ public interface MembershipRepository {
 
     Mono<Member> findMember(WorkspaceId workspaceId, UserId userId);
 
-    Mono<Void> updateRole(WorkspaceId workspaceId, UserId userId, Role role);
+    /**
+     * Hasta terminar la transacción nadie más cambia quién está en el espacio ni con qué rol. Va antes de leer a los miembros y,
+     * si también se reserva a una persona, después de ella: siempre en ese orden, para que dos peticiones no se esperen entre sí.
+     */
+    Mono<Void> lock(WorkspaceId workspaceId);
 
-    Mono<Void> remove(WorkspaceId workspaceId, UserId userId);
+    /** {@code false} si ya no es miembro o es el dueño: no cambia nada. */
+    Mono<Boolean> updateRole(WorkspaceId workspaceId, UserId userId, Role role);
+
+    /** {@code false} si ya no es miembro o es el dueño: no quita a nadie. */
+    Mono<Boolean> remove(WorkspaceId workspaceId, UserId userId);
+
+    /** Solo al traspasar el espacio, que enseguida tiene otro. {@code false} si ya no era el dueño. */
+    Mono<Boolean> removeOwner(WorkspaceId workspaceId, UserId userId);
 
     /** ¿Ya hay en el espacio un miembro con ese correo? */
     Mono<Boolean> isMemberByEmail(WorkspaceId workspaceId, EmailAddress email);

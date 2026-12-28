@@ -1,6 +1,7 @@
 package com.finanzas.identity.adapter.out.persistence;
 
 import com.finanzas.identity.application.port.out.AccountDeletionRepository;
+import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.PromisedSpace;
 import com.finanzas.identity.domain.SpaceDecision;
 import com.finanzas.identity.domain.User;
@@ -56,7 +57,7 @@ class R2dbcAccountDeletionRepository implements AccountDeletionRepository {
 
     @Override
     public Mono<Void> cancel(UserId userId) {
-        return db.sql("UPDATE users SET deletion_at = NULL, version = version + 1 WHERE id = :id AND deletion_at IS NOT NULL")
+        return db.sql("UPDATE users SET deletion_at = NULL, deletion_reminded_at = NULL, version = version + 1 WHERE id = :id AND deletion_at IS NOT NULL")
                 .bind("id", userId.value())
                 .fetch().rowsUpdated()
                 .then(Mono.defer(() -> db.sql("UPDATE invitations SET revoked_at = now() WHERE " + PROMISING)
@@ -66,7 +67,8 @@ class R2dbcAccountDeletionRepository implements AccountDeletionRepository {
 
     @Override
     public Mono<Void> postpone(UserId userId, Instant at) {
-        return db.sql("UPDATE users SET deletion_at = :at, version = version + 1 WHERE id = :id AND deletion_at < :at")
+        // El correo que cuenta por qué se movió ya dice la fecha: sirve de recordatorio
+        return db.sql("UPDATE users SET deletion_at = :at, deletion_reminded_at = now(), version = version + 1 WHERE id = :id AND deletion_at < :at")
                 .bind("at", RowMapping.timestamp(at)).bind("id", userId.value()).fetch().rowsUpdated()
                 .filter(rows -> rows > 0)
                 .flatMap(moved -> db.sql("UPDATE invitations SET expires_at = :at WHERE " + PROMISING)
@@ -96,6 +98,34 @@ class R2dbcAccountDeletionRepository implements AccountDeletionRepository {
                 .bind("heir", heir.value())
                 .map((row, metadata) -> toPromised(row))
                 .all();
+    }
+
+    @Override
+    public Flux<PromisedSpace> promisedTo(EmailAddress invited) {
+        return db.sql("SELECT w.id, w.name, o.id AS owner_id, o.deletion_at FROM account_deletion_spaces d "
+                        + "JOIN workspaces w ON w.id = d.workspace_id AND w.deletion_at IS NULL "
+                        + "JOIN users o ON o.id = d.user_id AND o.deletion_at IS NOT NULL "
+                        + "JOIN invitations i ON i.id = d.invitation_id AND i.accepted_at IS NULL AND i.revoked_at IS NULL "
+                        + "WHERE lower(i.email) = :email")
+                .bind("email", invited.value())
+                .map((row, metadata) -> toPromised(row))
+                .all();
+    }
+
+    @Override
+    public Flux<UserId> findToRemind(Instant now, Instant until) {
+        return db.sql("SELECT id FROM users WHERE deletion_at > :now AND deletion_at <= :until AND deletion_reminded_at IS NULL "
+                        + "AND disabled_at IS NULL ORDER BY deletion_at LIMIT 100")
+                .bind("now", RowMapping.timestamp(now)).bind("until", RowMapping.timestamp(until))
+                .map((row, metadata) -> new UserId(row.get("id", UUID.class)))
+                .all()
+                .collectList().flatMapIterable(all -> all);
+    }
+
+    @Override
+    public Mono<Void> markReminded(UserId userId, Instant at) {
+        return db.sql("UPDATE users SET deletion_reminded_at = :at WHERE id = :id AND deletion_at IS NOT NULL")
+                .bind("at", RowMapping.timestamp(at)).bind("id", userId.value()).fetch().rowsUpdated().then();
     }
 
     @Override

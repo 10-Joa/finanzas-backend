@@ -6,7 +6,10 @@ import com.finanzas.backups.domain.Backup;
 import com.finanzas.backups.domain.BackupTable;
 import com.finanzas.identity.api.WorkspaceAccess;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -19,11 +22,17 @@ final class BackupLoad {
     private final BackupStore store;
     private final BackupFiles files;
     private List<Map<String, Object>> pending = new ArrayList<>();
+    private final LocalDate today;
+    private final Map<BackupTable, Integer> read = new EnumMap<>(BackupTable.class);
+    private final Map<BackupTable, Integer> live = new EnumMap<>(BackupTable.class);
+    /** Cuántas cuotas tiene cada plan, por su id nuevo. */
+    private final Map<Object, Integer> plans = new HashMap<>();
     private BackupTable table;
     private long rows;
     private boolean ended;
 
-    BackupLoad(WorkspaceAccess access, BackupStore store, BackupFiles files) {
+    BackupLoad(WorkspaceAccess access, BackupStore store, BackupFiles files, LocalDate today) {
+        this.today = today;
         this.access = access;
         this.store = store;
         this.files = files;
@@ -47,9 +56,23 @@ final class BackupLoad {
         }
         Mono<Void> save = next != table || pending.size() >= next.rowsAtOnce() ? flush() : Mono.empty();
         table = next;
-        pending.add(next.accept(row, this::newId));
+        Map<String, Object> accepted = next.accept(row, this::newId, today);
+        check(next, accepted);
+        pending.add(accepted);
         rows++;
         return save;
+    }
+
+    private void check(BackupTable next, Map<String, Object> row) {
+        int living = row.get("deleted_at") == null ? 1 : 0;
+        if (read.merge(next, 1, Integer::sum) > next.maxRows() || live.merge(next, living, Integer::sum) > next.maxLiveRows()) {
+            throw Backup.invalid("tiene demasiados datos (" + next.table() + ")");
+        }
+        if (next == BackupTable.INSTALLMENT_PLANS) {
+            plans.put(row.get("id"), ((Number) row.get("installments_count")).intValue());
+        } else if (next == BackupTable.INSTALLMENTS) {
+            next.whole(row, "number", plans.getOrDefault(row.get("plan_id"), 0));
+        }
     }
 
     Mono<Void> finish() {

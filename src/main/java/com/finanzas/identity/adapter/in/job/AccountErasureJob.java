@@ -12,7 +12,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
-/** Tarea programada: elimina las cuentas y los espacios cuyo plazo ya pasó. */
+/** Tarea programada: elimina las cuentas y los espacios cuyo plazo ya pasó, y antes avisa a quien le queda poco. */
 @Component
 @ConditionalOnProperty(name = "app.account-deletion.job-enabled", matchIfMissing = true)
 class AccountErasureJob {
@@ -32,7 +32,7 @@ class AccountErasureJob {
     void run() {
         String requestId = UUID.randomUUID().toString();
         try {
-            Long erased = Flux.concat(accounts.eraseDue(), workspaces.eraseDue()).reduce(Long::sum)
+            Long erased = accounts.remindDue().thenMany(Flux.concat(accounts.eraseDue(), workspaces.eraseDue())).reduce(Long::sum)
                     .contextWrite(ctx -> ctx.put(RequestIdContext.KEY, requestId)).block(MAX_DURATION);
             if (erased != null && erased > 0) {
                 log.info("Cuentas y espacios eliminados={} ejecución={}", erased, requestId);

@@ -12,7 +12,6 @@ import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
-import java.util.List;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,19 +52,19 @@ class ManageMembersService implements ManageMembersUseCase {
     public Mono<Member> changeRole(UserId actor, WorkspaceId workspaceId, UserId target, String role) {
         return access.require(actor, workspaceId, Role.OWNER).flatMap(owner -> {
             Role newRole = Role.parseAssignable(role, "role");
-            return memberships.findMember(workspaceId, target)
+            return tx.inTransaction(memberships.lock(workspaceId).then(Mono.defer(() -> memberships.findMember(workspaceId, target)))
                     .switchIfEmpty(Mono.error(ManageMembersService::memberNotFound))
                     .flatMap(member -> {
                         if (member.isOwner()) {
                             return Mono.<Member>error(new BusinessRuleException("CANNOT_CHANGE_OWNER",
                                     "No se puede cambiar el rol del dueño del espacio"));
                         }
-                        return tx.inTransaction(memberships.updateRole(workspaceId, target, newRole)
-                                        .then(Mono.defer(() -> member.role() == newRole ? Mono.empty()
-                                                : changes.record(workspaceId, actor, "member", target.value(), ChangeLog.UPDATE,
-                                                        Map.of("role", Map.of("before", member.role().name(), "after", newRole.name()))))))
+                        return SpaceHandover.changed(memberships.updateRole(workspaceId, target, newRole))
+                                .then(Mono.defer(() -> member.role() == newRole ? Mono.empty()
+                                        : changes.record(workspaceId, actor, "member", target.value(), ChangeLog.UPDATE,
+                                                Map.of("role", Map.of("before", member.role().name(), "after", newRole.name())))))
                                 .thenReturn(member.withRole(newRole));
-                    })
+                    }))
                     .doOnSuccess(member -> log.info("Rol de miembro cambiado user={} workspace={} miembro={} rol={}",
                             actor.value(), workspaceId.value(), target.value(), newRole));
         });
@@ -86,7 +85,8 @@ class ManageMembersService implements ManageMembersUseCase {
                             Flux<PromisedSpace> promised = actor.equals(target) && !member.leaving()
                                     ? deletions.promisedTo(target).filter(space -> space.workspaceId().equals(workspaceId))
                                     : Flux.empty();
-                            return tx.inTransaction(lostHeirs.giveTime(promised).flatMap(spaces -> memberships.remove(workspaceId, target)
+                            return tx.inTransaction(lostHeirs.giveTime(promised).flatMap(spaces -> memberships.lock(workspaceId)
+                                    .then(Mono.defer(() -> SpaceHandover.changed(memberships.remove(workspaceId, target))))
                                     .then(Mono.defer(() -> changes.record(workspaceId, actor, "member", target.value(), ChangeLog.DELETE,
                                             Map.of("name", Map.of("before", member.name()), "role", Map.of("before", member.role().name())))))
                                     .thenReturn(spaces)))

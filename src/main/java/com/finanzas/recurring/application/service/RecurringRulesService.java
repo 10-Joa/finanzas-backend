@@ -60,7 +60,8 @@ class RecurringRulesService implements ManageRecurringRulesUseCase, ListRecurrin
             RuleDraft draft = draft(command, false, true);
             return today(access).flatMap(today -> {
                 RecurringRule rule = RecurringRule.create(access.workspaceId(), draft, today);
-                return tx.inTransaction(ledger.checkReferences(access, rule.type().name(), rule.accountId(), rule.categoryId(), null)
+                return tx.inTransaction(rules.count(access.workspaceId()).doOnNext(RecurringRule::requireRoom)
+                        .then(Mono.defer(() -> ledger.checkReferences(access, rule.type().name(), rule.accountId(), rule.categoryId(), null)))
                         .then(Mono.defer(() -> rules.save(rule)))
                         .flatMap(saved -> changes.created(access, "recurring_rule", saved.id(), saved).thenReturn(saved)));
             }).doOnSuccess(saved -> log.info("Regla recurrente creada user={} workspace={} regla={} próxima={}",

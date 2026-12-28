@@ -46,6 +46,8 @@ interface EmailTexts {
 
     EmailMessage accountDeletion(String to, LocalDate day, String link);
 
+    EmailMessage accountDeletionReminder(String to, LocalDate day, String link);
+
     EmailMessage newOwner(String to, String owner, List<String> spaces, LocalDate day, String link);
 
     EmailMessage released(String to, String owner, boolean recovered, List<String> spaces, String link);

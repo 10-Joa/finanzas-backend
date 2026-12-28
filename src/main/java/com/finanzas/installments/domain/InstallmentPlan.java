@@ -23,6 +23,8 @@ public record InstallmentPlan(UUID id, WorkspaceId workspaceId, UUID cardAccount
 
     public static final int MAX_DESCRIPTION_LENGTH = 120;
     public static final int MAX_INSTALLMENTS = 120;
+    /** Listarlos calcula el calendario de cada uno. El mismo tope que en una copia ({@code BackupTable}). */
+    public static final int MAX_PER_SPACE = 500;
     private static final BigDecimal MAX_RATE = BigDecimal.TEN;
     private static final int MIN_YEAR = 1900;
     private static final int MAX_YEAR = 2900;
@@ -55,6 +57,12 @@ public record InstallmentPlan(UUID id, WorkspaceId workspaceId, UUID cardAccount
         }
         return new InstallmentPlan(UUID.randomUUID(), workspaceId, d.cardAccountId(), description, null, d.principal(),
                 d.interestType(), d.annualRate(), d.firstDueDate(), installments);
+    }
+
+    public static void requireRoom(long existing) {
+        if (existing >= MAX_PER_SPACE) {
+            throw new BusinessRuleException("TOO_MANY_PLANS", "Un espacio admite hasta " + MAX_PER_SPACE + " planes de cuotas");
+        }
     }
 
     public InstallmentPlan withPurchase(UUID transactionId) {

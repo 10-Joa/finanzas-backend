@@ -12,6 +12,7 @@ import com.finanzas.installments.domain.InterestType;
 import com.finanzas.installments.domain.PlanDraft;
 import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
+import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
@@ -73,7 +74,8 @@ class InstallmentPlansService implements ManageInstallmentPlansUseCase, Installm
             if (c.principalAmount() == null) {
                 throw new ValidationException("principalAmount", "El monto es obligatorio");
             }
-            return tx.inTransaction(card(access, c.cardAccountId()).flatMap(card -> {
+            return tx.inTransaction(plans.count(access.workspaceId()).doOnNext(InstallmentPlan::requireRoom)
+                    .then(Mono.defer(() -> card(access, c.cardAccountId()))).flatMap(card -> {
                 InstallmentPlan plan = InstallmentPlan.create(access.workspaceId(), new PlanDraft(card.id(), c.description(),
                         new Money(c.principalAmount(), card.currency()), c.installmentsCount(),
                         InterestType.parseOrDefault(c.interestType()), c.annualRate(), c.firstDueDate(),
@@ -117,8 +119,8 @@ class InstallmentPlansService implements ManageInstallmentPlansUseCase, Installm
     private Mono<InstallmentPlan> registerPurchase(WorkspaceAccess access, CreatePlanCommand c, InstallmentPlan plan) {
         return (c.purchaseDate() == null ? today.in(access.workspaceId()) : Mono.just(c.purchaseDate())).flatMap(date -> {
             requireDueAfter(plan, date);
-            return ledger.registerExpense(access, date, plan.principal().amount(), plan.cardAccountId(), c.categoryId(),
-                    plan.description(), null, null, null, null);
+            return ledger.registerTransaction(access, new NewTransaction("EXPENSE", date, plan.principal().amount(), plan.cardAccountId(), null, null,
+                    c.exchangeRate(), c.categoryId(), plan.description(), null, null, null), null);
         }).map(purchase -> plan.withPurchase(purchase.id()));
     }
 

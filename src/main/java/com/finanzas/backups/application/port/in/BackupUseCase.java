@@ -13,7 +13,8 @@ public interface BackupUseCase {
     /** Solo el dueño. */
     Mono<BackupFile> download(WorkspaceAccess access);
 
-    Mono<RestoredSpace> restore(UserId userId, RestoreCommand command);
+    /** {@code command} recibe el archivo: no se pide hasta saber que esta persona puede cargar otra copia ahora. */
+    Mono<RestoredSpace> restore(UserId userId, Mono<RestoreCommand> command);
 
     record BackupFile(String name, long size, Flux<DataBuffer> content) {
     }

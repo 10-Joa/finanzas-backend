@@ -6,6 +6,7 @@ import com.finanzas.identity.domain.Member;
 import com.finanzas.identity.domain.Role;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.BusinessRuleException;
+import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.util.Map;
@@ -45,12 +46,19 @@ class SpaceHandover {
 
     /** {@code name}: cómo queda en el historial quien sale. */
     Mono<Void> handOver(WorkspaceId id, UserId owner, String name, Member heir) {
-        // Primero sale: un espacio no puede tener dos dueños ni por un instante
-        return memberships.remove(id, owner)
-                .then(Mono.defer(() -> memberships.updateRole(id, heir.userId(), Role.OWNER)))
+        // Primero sale: un espacio no puede tener dos dueños ni por un instante. Y si quien lo recibe acaba de irse, no se guarda nada
+        return memberships.lock(id)
+                .then(Mono.defer(() -> changed(memberships.removeOwner(id, owner))))
+                .then(Mono.defer(() -> changed(memberships.updateRole(id, heir.userId(), Role.OWNER))))
                 .then(Mono.defer(() -> changes.record(id, owner, "member", heir.userId().value(), ChangeLog.UPDATE,
                         Map.of("role", Map.of("before", heir.role().name(), "after", Role.OWNER.name())))))
                 .then(Mono.defer(() -> left(id, owner, name, Role.OWNER)));
+    }
+
+    /** Otra petición cambió a los miembros entre que se leyeron y se escribieron. */
+    static Mono<Void> changed(Mono<Boolean> written) {
+        return written.flatMap(done -> done ? Mono.empty()
+                : Mono.error(new ConflictException("MEMBERS_CHANGED", "Los miembros del espacio acaban de cambiar. Vuelve a intentarlo")));
     }
 
     Mono<Void> left(WorkspaceId id, UserId userId, String name, Role role) {

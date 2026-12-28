@@ -17,6 +17,9 @@ public interface WorkspaceRepository {
     /** Guarda los ajustes (nombre, moneda, zona, semana, criterio de tarjetas y módulos) de un espacio existente. */
     Mono<Workspace> update(Workspace workspace);
 
+    /** Los que son suyos, también por eliminarse. Hasta terminar la transacción, otra cuenta de la misma persona espera. */
+    Mono<Long> countOwnedForUpdate(UserId userId);
+
     /** Los espacios a los que pertenece la persona, con su rol en cada uno (el más antiguo primero). */
     Flux<UserWorkspace> findByMember(UserId userId);
 

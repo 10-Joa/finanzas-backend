@@ -18,6 +18,9 @@ public interface InstallmentPlanRepository {
     /** Igual que {@link #findById}, pero bloquea el plan hasta que termine la transacción: dos pagos a la vez van en fila. */
     Mono<InstallmentPlan> findByIdForUpdate(WorkspaceId workspaceId, UUID id);
 
+    /** Los que no están borrados, también los terminados. */
+    Mono<Long> count(WorkspaceId workspaceId);
+
     /** En orden de creación. */
     Flux<InstallmentPlan> findAll(WorkspaceId workspaceId);
 
@@ -26,6 +29,12 @@ public interface InstallmentPlanRepository {
 
     /** Las cuotas pagadas con ese movimiento vuelven a pendientes y sus planes a activos. Responde cómo estaban. */
     Flux<Reopened> reopenPaidWith(WorkspaceId workspaceId, UUID transactionId);
+
+    /** ¿Ese movimiento es el pago propio de una cuota, y no el de la tarjeta entera? */
+    Mono<Boolean> isPaymentOfOne(WorkspaceId workspaceId, UUID transactionId);
+
+    /** Se borró a mano el cargo de su interés: la cuota sigue pagada, pero ya no lo cita. */
+    Mono<Void> forgetInterest(WorkspaceId workspaceId, UUID transactionId);
 
     /** {@code interestTransactionId}: el interés que se cargó a la tarjeta con esa cuota, o null. */
     record Reopened(UUID planId, UUID interestTransactionId) {

@@ -12,6 +12,7 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.application.Turns;
 import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
@@ -21,10 +22,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,11 +47,18 @@ class BackupService implements BackupUseCase {
     /** Copias a la vez, entre todas las personas: cada una ocupa una conexión a la base. */
     static final int AT_ONCE = 2;
     private static final int MAX_PER_PERSON = 10;
+    /** Copias que se cargan al día: cada una puede ocupar 100 MB. Solo cuentan las que salen bien. */
+    static final int MAX_RESTORED = 5;
+    /** Archivos que se reciben a la vez: ocupan disco antes de tener turno para cargarse. */
+    private static final int RECEIVING = 4;
+    private static final String BUSY = "Hay varias copias en curso. Prueba en unos segundos";
     /** Una línea puede llevar una foto: no conviene adelantar lectura. */
     private static final int LINES_AHEAD = 2;
 
-    private final Semaphore turns = new Semaphore(AT_ONCE);
+    private final Turns turns = new Turns(AT_ONCE, 1, BUSY);
+    private final Turns receiving = new Turns(RECEIVING, 1, BUSY);
     private final RequestLimiter requests;
+    private final RequestLimiter restored;
     private final BackupStore store;
     private final BackupFiles files;
     private final WorkspaceRestoration spaces;
@@ -60,6 +68,7 @@ class BackupService implements BackupUseCase {
 
     BackupService(BackupStore store, BackupFiles files, WorkspaceRestoration spaces, TransactionRunner tx, ChangeLog changes, Clock clock) {
         this.requests = new RequestLimiter(clock, MAX_PER_PERSON, Duration.ofMinutes(10));
+        this.restored = new RequestLimiter(clock, MAX_RESTORED, Duration.ofDays(1));
         this.store = store;
         this.files = files;
         this.spaces = spaces;
@@ -74,7 +83,7 @@ class BackupService implements BackupUseCase {
             RoleGuard.require(access, WorkspaceRole.OWNER);
             limit(access.userId());
             Instant now = clock.instant();
-            return withTurn(tx.inTransaction(store.freeze()
+            return turns.with(access.userId().value().toString(), tx.inTransaction(store.freeze()
                     .then(Mono.defer(() -> store.describe(access.workspaceId())))
                     .flatMap(space -> files.write(lines(access.workspaceId(), space, now))
                             .map(file -> new BackupFile(fileName(space, now), file.size(), file.content())))));
@@ -106,12 +115,23 @@ class BackupService implements BackupUseCase {
     }
 
     @Override
-    public Mono<RestoredSpace> restore(UserId userId, RestoreCommand command) {
+    public Mono<RestoredSpace> restore(UserId userId, Mono<RestoreCommand> received) {
+        String person = userId.value().toString();
         return Mono.defer(() -> {
             limit(userId);
+            restored.exhausted(person).ifPresent(wait -> {
+                throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
+                        "Ya cargaste " + MAX_RESTORED + " copias en un día. Prueba mañana", Math.max(1, wait.toSeconds()));
+            });
+            return receiving.with(person, received.flatMap(command -> restore(userId, command)));
+        }).doOnSuccess(done -> restored.use(person));
+    }
+
+    private Mono<RestoredSpace> restore(UserId userId, RestoreCommand command) {
+        return Mono.defer(() -> {
             WorkspaceId replaced = command.replaced() == null ? null : new WorkspaceId(command.replaced());
             Mono<Void> allowed = replaced == null ? Mono.empty() : spaces.confirmReplacement(userId, replaced, command.password());
-            return allowed.then(Mono.defer(() -> withTurn(tx.inTransaction(load(userId, command)
+            return allowed.then(Mono.defer(() -> turns.with(userId.value().toString(), tx.inTransaction(load(userId, command)
                     .flatMap(done -> replaced == null ? Mono.just(done) : spaces.retire(userId, replaced).thenReturn(done))))));
         }).doOnSuccess(done -> log.info("Copia cargada user={} workspace={} sustituye={}", userId.value(), done.id(), command.replaced()));
     }
@@ -123,8 +143,8 @@ class BackupService implements BackupUseCase {
                         return first.isOnError() ? Flux.error(first.getThrowable()) : Flux.error(Backup.invalid("el archivo está vacío"));
                     }
                     Map<?, ?> settings = settings(files.read(first.get()));
-                    return spaces.create(userId, settings, command.name()).flatMapMany(space -> {
-                        BackupLoad load = new BackupLoad(space.access(), store, files);
+                    return spaces.create(userId, settings, command.name(), command.replaced() != null).flatMapMany(space -> {
+                        BackupLoad load = new BackupLoad(space.access(), store, files, LocalDate.ofInstant(clock.instant(), ZoneOffset.UTC));
                         return all.skip(1).concatMap(load::add, 1).then(Mono.defer(load::finish))
                                 .then(Mono.defer(() -> changes.record(space.access().workspaceId(), userId, "workspace",
                                         space.access().workspaceId().value(), "RESTORE", Map.of("name", Map.of("after", space.name())))))
@@ -148,15 +168,6 @@ class BackupService implements BackupUseCase {
         requests.use(userId.value().toString()).ifPresent(wait -> {
             throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
                     "Demasiadas copias seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
-        });
-    }
-
-    private <T> Mono<T> withTurn(Mono<T> work) {
-        return Mono.defer(() -> {
-            if (!turns.tryAcquire()) {
-                throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS", "Hay varias copias en curso. Prueba en unos segundos", 10);
-            }
-            return work.doFinally(signal -> turns.release());
         });
     }
 }

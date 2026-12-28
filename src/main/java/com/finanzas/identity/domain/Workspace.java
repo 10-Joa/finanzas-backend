@@ -17,6 +17,8 @@ public record Workspace(WorkspaceId id, String name, Currency baseCurrency, Zone
                         CardAccountingMode cardAccountingMode, Set<ModuleName> enabledModules, SpaceDeletion deletion) {
 
     public static final int MAX_NAME_LENGTH = 120;
+    /** Espacios propios por persona, contando los que están por eliminarse: siguen ocupando sitio. */
+    public static final int MAX_OWNED = 20;
 
     public Workspace {
         EnumSet<ModuleName> copy = EnumSet.noneOf(ModuleName.class);

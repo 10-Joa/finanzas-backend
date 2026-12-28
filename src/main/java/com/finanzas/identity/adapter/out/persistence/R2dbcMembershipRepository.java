@@ -67,22 +67,39 @@ class R2dbcMembershipRepository implements MembershipRepository {
     }
 
     @Override
-    public Mono<Void> updateRole(WorkspaceId workspaceId, UserId userId, Role role) {
-        return db.sql("UPDATE memberships SET role = :role WHERE workspace_id = :workspace AND user_id = :user")
-                .bind("role", role.name())
+    public Mono<Void> lock(WorkspaceId workspaceId) {
+        return db.sql("SELECT id FROM workspaces WHERE id = :workspace FOR NO KEY UPDATE")
                 .bind("workspace", workspaceId.value())
-                .bind("user", userId.value())
-                .fetch().rowsUpdated()
+                .fetch().one()
                 .then();
     }
 
     @Override
-    public Mono<Void> remove(WorkspaceId workspaceId, UserId userId) {
-        return db.sql("DELETE FROM memberships WHERE workspace_id = :workspace AND user_id = :user")
+    public Mono<Boolean> updateRole(WorkspaceId workspaceId, UserId userId, Role role) {
+        return db.sql("UPDATE memberships SET role = :role WHERE workspace_id = :workspace AND user_id = :user AND role <> 'OWNER'")
+                .bind("role", role.name())
                 .bind("workspace", workspaceId.value())
                 .bind("user", userId.value())
                 .fetch().rowsUpdated()
-                .then();
+                .map(rows -> rows > 0);
+    }
+
+    @Override
+    public Mono<Boolean> remove(WorkspaceId workspaceId, UserId userId) {
+        return delete(workspaceId, userId, "role <> 'OWNER'");
+    }
+
+    @Override
+    public Mono<Boolean> removeOwner(WorkspaceId workspaceId, UserId userId) {
+        return delete(workspaceId, userId, "role = 'OWNER'");
+    }
+
+    private Mono<Boolean> delete(WorkspaceId workspaceId, UserId userId, String role) {
+        return db.sql("DELETE FROM memberships WHERE workspace_id = :workspace AND user_id = :user AND " + role)
+                .bind("workspace", workspaceId.value())
+                .bind("user", userId.value())
+                .fetch().rowsUpdated()
+                .map(rows -> rows > 0);
     }
 
     @Override

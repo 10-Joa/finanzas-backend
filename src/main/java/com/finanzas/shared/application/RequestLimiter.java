@@ -39,6 +39,13 @@ public final class RequestLimiter {
         return current.uses() <= max ? Optional.empty() : Optional.of(Duration.between(now, current.start().plus(window)));
     }
 
+    /** Lo que falta para poder usarla otra vez, sin anotar nada; vacío si aún queda sitio. Para lo que solo cuenta si sale bien. */
+    public Optional<Duration> exhausted(String key) {
+        Instant now = clock.instant();
+        return Optional.ofNullable(windows.get(key)).filter(w -> w.uses() >= max && now.isBefore(w.start().plus(window)))
+                .map(w -> Duration.between(now, w.start().plus(window)));
+    }
+
     /** Olvida lo usado: al acertar, los intentos fallidos ya no cuentan. */
     public void forget(String key) {
         windows.remove(key);

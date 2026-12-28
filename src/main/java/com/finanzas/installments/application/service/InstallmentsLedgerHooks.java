@@ -46,7 +46,7 @@ class InstallmentsLedgerHooks implements AccountUsageContributor, TransactionDel
         return plans.existsWithPurchase(access.workspaceId(), transactionId).flatMap(isPurchase -> isPurchase
                 ? Mono.error(new ConflictException("TRANSACTION_IN_USE",
                         "Es la compra de un plan de cuotas. Si fue un error, borra primero los pagos de sus cuotas y después el plan"))
-                : reopen(access, transactionId));
+                : reopen(access, transactionId).then(Mono.defer(() -> plans.forgetInterest(access.workspaceId(), transactionId))));
     }
 
     private Mono<Void> reopen(WorkspaceAccess access, UUID transactionId) {

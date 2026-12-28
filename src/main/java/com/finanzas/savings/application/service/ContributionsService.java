@@ -14,9 +14,11 @@ import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.Contribution;
 import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.Money;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
@@ -124,23 +126,23 @@ class ContributionsService implements ContributionsUseCase {
                     AccountInfo savings = withdrawal ? from : to;
                     AccountInfo other = withdrawal ? to : from;
                     Money amount = new Money(contribution.amount().abs(), goal.currency());
-                    String note = contribution.note() != null ? contribution.note()
-                            : automaticNote(goal, withdrawal);
+                    Mono<String> note = contribution.note() != null ? Mono.just(contribution.note())
+                            : RequestLanguage.current().map(language -> automaticNote(goal, withdrawal, language));
                     return SavingsAccounts.check(savings, goal, withdrawal ? "fromAccountId" : "toAccountId")
                             .then(Mono.defer(() -> inCurrencyOf(access, other, amount, c.exchangeRate(), contribution.date())))
                             .flatMap(converted -> {
                                 boolean same = converted.currency().equals(amount.currency());
                                 Money leaving = withdrawal ? amount : converted;
                                 Money entering = withdrawal ? converted : amount;
-                                return ledger.registerTransfer(access, contribution.date(), leaving.amount(), from.id(), to.id(),
-                                        same ? null : entering.amount(), note, null, null);
+                                return note.flatMap(text -> ledger.registerTransfer(access, contribution.date(), leaving.amount(), from.id(),
+                                        to.id(), same ? null : entering.amount(), text, null, null));
                             });
                 }));
     }
 
     /** La nota de la transferencia cuando el aporte no lleva ninguna. */
-    static String automaticNote(SavingsGoal goal, boolean withdrawal) {
-        return goal.name() + (withdrawal ? " · retiro" : " · aporte");
+    static String automaticNote(SavingsGoal goal, boolean withdrawal, Language language) {
+        return goal.name() + " · " + (withdrawal ? language.pick("retiro", "withdrawal") : language.pick("aporte", "contribution"));
     }
 
     private static void requireDirection(SavingsGoal goal, Contribution contribution, ContributionCommand c) {
