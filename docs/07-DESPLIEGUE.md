@@ -1,6 +1,6 @@
 # Despliegue: qué necesita el backend para publicarse
 
-> Aún **no hay nada publicado**. Este documento dice qué configurar y con qué se comprobó. El piloto en Docker y la publicación son pasos aparte.
+> Aún **no hay nada publicado**. Este documento dice qué configurar y con qué se comprobó. El piloto en Docker está en `piloto/README.md`.
 
 ## 1. Los tres entornos
 
@@ -8,7 +8,7 @@
 |---|---|---|
 | Desarrollo | Programar y corregir: base en Docker, API y web desde el editor o la terminal | `finanzas-postgres`, puerto 5432 |
 | Piloto | Usar la app en tu equipo como si estuviera publicada | Propia, con sus datos aparte |
-| Producción | La app publicada, cada parte en su servicio | La del servicio elegido |
+| Producción (rama `produccion`) | La app publicada, cada parte en su servicio | La del servicio elegido |
 
 Los tres usan la misma imagen o el mismo código; solo cambian las variables. El piloto y producción usan el perfil `prod`.
 
@@ -52,6 +52,7 @@ openssl pkey -in private.pem -pubout -out public.pem
 - **Poca CPU:** en un contenedor con 0,1 CPU y 512 MB el API tardó 113 segundos en arrancar. Con `JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1 -XX:+UseSerialGC`, 56 segundos.
 - **Mientras duerme** no se generan los fijos ni salen los recordatorios. Se ponen al día al despertar.
 - **Correo:** si el servicio no deja salir SMTP, `MAIL_PROVIDER=brevo`.
+- **Correo sin dominio propio:** Brevo puede cambiar el remitente, o el mensaje caer en spam. Probarlo antes desde el piloto.
 - **Copias de la base:** `db/respaldo.sh` y `db/restaurar.sh`. Nunca como archivos de una CI pública.
 
 ## 5. Con qué se comprobó
