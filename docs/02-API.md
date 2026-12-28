@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **91 rutas, 130 operaciones, 106 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **92 rutas, 131 operaciones, 107 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -17,6 +17,7 @@
 - **Campos de las respuestas:** los que vienen siempre están en `required`. Los demás se omiten cuando no hay dato; nunca llegan como `null`.
 - **Roles:** `OWNER`, `EDITOR`, `VIEWER`. Cada operación declara su mínimo en `x-required-role` (lectura: VIEWER; escritura: EDITOR; ajustes, miembros e invitaciones: OWNER).
 - **Errores:** `application/problem+json` (RFC 7807) con `type`, `title`, `status`, `detail` y, si aplica, `errors[]` y `code`. 400 inválido, 401 sin sesión, 403 sin permiso, 404 no existe, 409 conflicto o versión desactualizada, 422 regla de negocio.
+- **Idioma:** `Accept-Language` decide el de los mensajes de error y el del CSV exportado: español o inglés; sin ella, español. El `code` no cambia. Los correos van en el idioma de la cuenta (`User.locale`).
 - **Idempotencia:** cabecera `Idempotency-Key` al crear movimientos, pagos de proyecto y aportes (reintentos y modo sin conexión). Única por espacio.
 - **Trazabilidad:** toda petición lleva la cabecera `X-Request-Id` (UUID; si no la envías, el servidor genera una). Siempre vuelve en la respuesta, en el campo `requestId` de los errores y en todos los logs, y se guarda en `audit_log.request_id`. Con ese id se reconstruye qué pasó en una petición.
 - **Tokens en el cuerpo:** los tokens de invitación y de recuperación de contraseña viajan siempre en el cuerpo (`POST /invitations/preview|accept|decline`, `POST /auth/reset-password`), nunca en la ruta ni en la query.
@@ -25,7 +26,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (130 operaciones)
+## 3. Endpoints (131 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 
@@ -67,6 +68,7 @@ Cada tag pertenece a **un solo módulo**; un módulo puede reunir varios tags. L
 | GET | `/me` | Usuario actual | sesión |
 | PUT | `/me` | Cambiar mi nombre | sesión |
 | PUT | `/me/appearance` | Cambiar el color de la app | sesión |
+| PUT | `/me/language` | Cambiar el idioma de la app y de los correos | sesión |
 | POST | `/me/deletion` | Eliminar mi cuenta (dentro de unos días) | sesión |
 | DELETE | `/me/deletion` | Conservar mi cuenta | sesión |
 | GET | `/me/sessions` | Mis sesiones abiertas (hasta 5) | sesión |

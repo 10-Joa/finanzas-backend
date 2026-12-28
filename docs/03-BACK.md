@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (91 rutas, 130 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 53 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (92 rutas, 131 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 53 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -1843,6 +1843,24 @@ Decisiones en `docs/adr/0039`. **Base de datos:** V17 (`installments.interest_tr
 | `ManualDatabaseTest` | Compara la base creada o actualizada a mano con la del backend |
 
 - **Tras añadir una migración**, ejecuta `python db/generar.py`: si no, `ManualDatabaseTest` falla.
+
+## G41. Paso 30 implementado: español e inglés
+
+**Estado:** hecho; probado con Postman (colección 20). Decisiones en `docs/adr/0042`. **Base de datos:** sin cambios; usa `users.locale`, que ya existía. **Contrato:** `PUT /me/language`.
+
+| Pieza | Qué hace |
+|---|---|
+| `RequestLanguage` | El idioma de la petición (`Accept-Language`), en el contexto de Reactor. Sin petición en curso, español |
+| `resources/i18n/en.txt` | Los mensajes: `español => inglés`. `{}` es un dato; `{t}`, un trozo que también se traduce |
+| `Translations` | Traduce al responder (`GlobalExceptionHandler`, `ProblemJsonWriter`, historial, reportes e importación) |
+| `EmailTexts` | Los correos, en `SpanishEmails` y `EnglishEmails`; el diseño, en `EmailLayout` |
+| `TranslationsTest` | Lee el código y falla si un mensaje no está en `en.txt` o si ahí sobra uno |
+
+- **Un mensaje nuevo** se escribe en español donde siempre y se añade a `en.txt`.
+- **El CSV** (`TransactionCsv`) sale en el idioma de la petición. Una columna o palabra nueva se añade también a `ImportColumn` o `RowValues`, o el archivo no se podría volver a cargar.
+- **Un correo nuevo** se añade a `EmailTexts`: si falta en un idioma, no compila.
+- **Correos:** en el idioma de quien los recibe. Si no tiene cuenta, en el de quien lo envía.
+- **Lo que escribe el servidor** («Mis finanzas», «Intereses y comisiones», las notas de las cuotas) nace en el idioma de la petición y después no cambia. Las categorías se buscan por los dos nombres, para no crear una repetida.
 
 ## 3. Arquitectura
 
