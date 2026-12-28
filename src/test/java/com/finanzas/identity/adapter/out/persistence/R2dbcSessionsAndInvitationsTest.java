@@ -9,6 +9,7 @@ import com.finanzas.identity.domain.User;
 import java.time.temporal.ChronoUnit;
 import org.springframework.dao.DuplicateKeyException;
 import com.finanzas.identity.domain.ActiveSession;
+import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.Invitation;
 import com.finanzas.identity.domain.RefreshToken;
@@ -115,6 +116,18 @@ class R2dbcSessionsAndInvitationsTest {
         User leo = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Leo")).block();
         users.updateName(eva.id(), "Eva Ruiz").block();
         assertThat(users.findById(eva.id()).block()).isEqualTo(eva.renamed("Eva Ruiz"));
+        assertThat(users.findById(leo.id()).block()).isEqualTo(leo);
+    }
+
+    @Test
+    void guarda_cualquiera_de_los_colores_y_solo_a_esa_persona() {
+        R2dbcUserRepository users = new R2dbcUserRepository(DB);
+        User eva = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Eva")).block();
+        User leo = users.save(User.register(new EmailAddress(UUID.randomUUID() + "@correo.com"), "h", "Leo")).block();
+        for (AccentColor color : AccentColor.values()) {
+            users.updateAccentColor(eva.id(), color).block();
+            assertThat(users.findById(eva.id()).block()).isEqualTo(eva.withAccentColor(color));
+        }
         assertThat(users.findById(leo.id()).block()).isEqualTo(leo);
     }
 

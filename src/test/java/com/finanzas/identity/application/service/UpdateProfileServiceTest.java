@@ -2,6 +2,7 @@ package com.finanzas.identity.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.shared.domain.NotFoundException;
@@ -33,7 +34,24 @@ class UpdateProfileServiceTest {
     }
 
     @Test
+    void cambia_solo_su_color_y_empieza_en_verde() {
+        assertThat(ana.accentColor()).isEqualTo(AccentColor.GREEN);
+        assertThat(service.updateAppearance(ana.id(), "BLUE").block().accentColor()).isEqualTo(AccentColor.BLUE);
+        assertThat(s.users.findById(ana.id()).block()).isEqualTo(ana.withAccentColor(AccentColor.BLUE));
+        assertThat(s.users.findById(luis.id()).block()).isEqualTo(luis);
+    }
+
+    @Test
+    void un_color_que_no_existe_no_se_guarda() {
+        for (String bad : new String[] {null, "", "blue", "#1f4f8f"}) {
+            assertThat(Expect.thrown(ValidationException.class, () -> service.updateAppearance(ana.id(), bad).block()).getMessage()).contains("colores");
+        }
+        assertThat(s.users.findById(ana.id()).block()).isEqualTo(ana);
+    }
+
+    @Test
     void quien_no_existe_no_se_cambia() {
         Expect.thrown(NotFoundException.class, () -> service.update(new UserId(UUID.randomUUID()), "Ana").block());
+        Expect.thrown(NotFoundException.class, () -> service.updateAppearance(new UserId(UUID.randomUUID()), "BLUE").block());
     }
 }

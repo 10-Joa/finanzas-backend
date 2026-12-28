@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.finanzas.identity.adapter.out.security.InMemoryLoginAttemptTracker;
 import com.finanzas.identity.application.port.in.AuthSession;
 import com.finanzas.identity.application.port.in.LoginUseCase.LoginCommand;
+import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.support.Expect;
@@ -73,7 +74,7 @@ class LoginServiceTest {
     @Test
     void una_cuenta_deshabilitada_no_entra() {
         User disabled = new User(new UserId(UUID.randomUUID()), new EmailAddress("baja@correo.com"),
-                FakePasswordHasher.hashOf("MiClave2026"), "Baja", "es-PE", clock.instant(), null, null);
+                FakePasswordHasher.hashOf("MiClave2026"), "Baja", "es-PE", clock.instant(), null, null, AccentColor.GREEN);
         users.save(disabled).block();
         ForbiddenException e = Expect.thrown(ForbiddenException.class, () -> service.login(new LoginCommand("baja@correo.com", "MiClave2026")).block());
         assertThat(e.code()).isEqualTo("AUTH_ACCOUNT_DISABLED");
