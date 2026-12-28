@@ -1,6 +1,6 @@
 -- Solo para bases creadas ANTES del paso 9B; las nuevas ya lo traen en finanzas-schema.sql.
 -- No borra ni cambia datos, y se puede ejecutar más de una vez.
---   docker cp db/V9__asset_contents.sql finanzas-postgres:/tmp/V9.sql
+--   docker cp db/cambios/V9__asset_contents.sql finanzas-postgres:/tmp/V9.sql
 --   docker exec finanzas-postgres psql -U finanzas -d finanzas -v ON_ERROR_STOP=1 -f /tmp/V9.sql
 BEGIN;
 
