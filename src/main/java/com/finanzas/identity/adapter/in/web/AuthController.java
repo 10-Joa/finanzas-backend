@@ -5,6 +5,7 @@ import com.finanzas.identity.adapter.in.web.dto.AppearanceRequest;
 import com.finanzas.identity.adapter.in.web.dto.ChangePasswordRequest;
 import com.finanzas.identity.adapter.in.web.dto.EmailSentResponse;
 import com.finanzas.identity.adapter.in.web.dto.ForgotPasswordRequest;
+import com.finanzas.identity.adapter.in.web.dto.LanguageRequest;
 import com.finanzas.identity.adapter.in.web.dto.LoginRequest;
 import com.finanzas.identity.adapter.in.web.dto.ProfileRequest;
 import com.finanzas.identity.adapter.in.web.dto.RefreshRequest;
@@ -145,6 +146,11 @@ class AuthController {
     @PutMapping("/me/appearance")
     Mono<UserResponse> updateAppearance(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AppearanceRequest body) {
         return updateProfile.updateAppearance(userId(jwt), body.accentColor()).map(AuthWebMapper::toResponse);
+    }
+
+    @PutMapping("/me/language")
+    Mono<UserResponse> updateLanguage(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody LanguageRequest body) {
+        return updateProfile.updateLanguage(userId(jwt), body.language()).map(AuthWebMapper::toResponse);
     }
 
     @PostMapping("/me/deletion")

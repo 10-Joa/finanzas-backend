@@ -86,6 +86,6 @@ class ForgotPasswordService implements ForgotPasswordUseCase {
         String link = properties.frontendUrl() + "/reset-password#token=" + plain;
         log.info("Recuperación de contraseña solicitada user={} correo={}", user.id().value(), Masks.email(address.value()));
         return resetTokens.save(token)
-                .then(email.send(EmailTemplates.passwordReset(address.value(), link, properties.resetTokenTtl())));
+                .then(email.send(EmailTexts.in(user.language()).passwordReset(address.value(), link, properties.resetTokenTtl())));
     }
 }

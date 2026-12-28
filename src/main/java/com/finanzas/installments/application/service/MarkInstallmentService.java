@@ -13,6 +13,7 @@ import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.Money;
@@ -110,11 +111,11 @@ class MarkInstallmentService implements MarkInstallmentUseCase {
         if (!interest.isPositive()) {
             return Mono.just(Optional.empty());
         }
-        String note = "Intereses · " + plan.description() + " · cuota " + installment.number() + " de " + plan.installments().size();
         Mono<LocalDate> date = payment == null ? today.in(access.workspaceId()) : Mono.just(payment.date());
-        return date.flatMap(day -> ledger.expenseCategoryNamed(access, PayInstallmentService.INTEREST_CATEGORY)
-                .flatMap(category -> ledger.registerScheduled(access, new NewTransaction("EXPENSE", day, interest.amount(),
-                        plan.cardAccountId(), null, null, null, category, note, null, null, null), PaymentKeys.CHARGE + UUID.randomUUID())))
+        return Mono.zip(date, RequestLanguage.current()).flatMap(found -> PayInstallmentService.interestCategory(ledger, access)
+                .flatMap(category -> ledger.registerScheduled(access, new NewTransaction("EXPENSE", found.getT1(), interest.amount(),
+                        plan.cardAccountId(), null, null, null, category,
+                        PayInstallmentService.interestNote(found.getT2(), PayInstallmentService.label(found.getT2(), plan, installment.number())), null, null, null), PaymentKeys.CHARGE + UUID.randomUUID())))
                 .map(charge -> Optional.of(charge.id()));
     }
 

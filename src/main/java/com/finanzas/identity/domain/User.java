@@ -1,6 +1,7 @@
 package com.finanzas.identity.domain;
 
 import com.finanzas.shared.domain.ForbiddenException;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Instant;
@@ -17,6 +18,14 @@ public record User(UserId id, EmailAddress email, String passwordHash, String na
 
     public User renamed(String newName) {
         return new User(id, email, passwordHash, cleanName(newName), locale, disabledAt, emailVerifiedAt, deletionAt, accentColor);
+    }
+
+    public Language language() {
+        return Language.of(locale);
+    }
+
+    public User withLanguage(Language language) {
+        return new User(id, email, passwordHash, name, language.locale(), disabledAt, emailVerifiedAt, deletionAt, accentColor);
     }
 
     public User withAccentColor(AccentColor color) {

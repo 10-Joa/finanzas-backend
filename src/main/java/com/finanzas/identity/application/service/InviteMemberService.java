@@ -112,9 +112,9 @@ class InviteMemberService implements InviteMemberUseCase {
                                     // Dos a la vez al mismo correo: el índice único deja pasar solo una.
                                     .onErrorMap(DuplicateKeyException.class, e -> pendingInvitation())
                                     .then(Mono.defer(() -> sendEmail && mail.allowed(actor, address)
-                                            ? mail.send(invitation.givesOwnership()
-                                                    ? EmailTemplates.ownerInvitation(address.value(), inviter.name(), List.of(workspace.name()), List.of(), null, link)
-                                                    : EmailTemplates.invitation(address.value(), inviter.name(), workspace.name(), role, link))
+                                            ? EmailTexts.forAddress(users, address, inviter).flatMap(texts -> mail.send(invitation.givesOwnership()
+                                                    ? texts.ownerInvitation(address.value(), inviter.name(), List.of(workspace.name()), List.of(), null, link)
+                                                    : texts.invitation(address.value(), inviter.name(), workspace.name(), role, link)))
                                                     // Queda el enlace para compartir
                                                     .onErrorReturn(false)
                                             : Mono.just(false)))

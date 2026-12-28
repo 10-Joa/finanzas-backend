@@ -47,7 +47,7 @@ class EmailVerificationSender {
             String link = properties.frontendUrl() + "/verify-email#token=" + plain;
             return tokens.save(new EmailVerificationToken(UUID.randomUUID(), user.id(), opaqueTokens.hash(plain),
                             clock.instant().plus(properties.verificationTokenTtl())))
-                    .then(email.send(EmailTemplates.verification(user.email().value(), link, properties.verificationTokenTtl())));
+                    .then(email.send(EmailTexts.in(user.language()).verification(user.email().value(), link, properties.verificationTokenTtl())));
         }).onErrorResume(error -> {
             log.error("No se pudo enviar el correo de confirmación user={} correo={}", user.id().value(), Masks.email(user.email().value()), error);
             return Mono.just(false);

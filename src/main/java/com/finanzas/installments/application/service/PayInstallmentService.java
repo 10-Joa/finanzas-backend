@@ -14,8 +14,10 @@ import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.Money;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
@@ -37,7 +39,6 @@ import reactor.core.publisher.Mono;
 @Service
 class PayInstallmentService implements PayInstallmentUseCase {
 
-    static final String INTEREST_CATEGORY = "Intereses y comisiones";
     private static final Logger log = LoggerFactory.getLogger(PayInstallmentService.class);
 
     private final InstallmentPlanRepository plans;
@@ -59,6 +60,19 @@ class PayInstallmentService implements PayInstallmentUseCase {
         return PaymentKeys.INTEREST + paymentTransactionId;
     }
 
+    static Mono<UUID> interestCategory(LedgerFacade ledger, WorkspaceAccess access) {
+        return ledger.expenseCategoryNamed(access, "Intereses y comisiones", "Interest and fees");
+    }
+
+    /** «Celular · cuota 2 de 6», para la nota del movimiento. */
+    static String label(Language language, InstallmentPlan plan, int number) {
+        return plan.description() + language.pick(" · cuota ", " · installment ") + number + language.pick(" de ", " of ") + plan.installments().size();
+    }
+
+    static String interestNote(Language language, String label) {
+        return language.pick("Intereses · ", "Interest · ") + label;
+    }
+
     @Override
     public Mono<Installment> pay(WorkspaceAccess access, UUID planId, int number, PayInstallmentCommand command) {
         return Mono.defer(() -> {
@@ -69,21 +83,22 @@ class PayInstallmentService implements PayInstallmentUseCase {
             return sourceAccount(access, command.fromAccountId()).flatMap(from -> payDate(access, command).flatMap(date ->
                             tx.inTransaction(plans.findByIdForUpdate(access.workspaceId(), planId)
                                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El plan de cuotas")))
-                                    .flatMap(plan -> payLocked(access, plan, number, command, from, date)))))
+                                    .zipWith(RequestLanguage.current())
+                                    .flatMap(found -> payLocked(access, found.getT1(), number, command, from, date, found.getT2())))))
                     .doOnSuccess(paid -> log.info("Cuota pagada user={} workspace={} plan={} cuota={} movimiento={}",
                             access.userId().value(), access.workspaceId().value(), planId, number, paid.paymentTransactionId()));
         });
     }
 
     private Mono<Installment> payLocked(WorkspaceAccess access, InstallmentPlan plan, int number, PayInstallmentCommand command,
-                                        AccountInfo from, LocalDate date) {
+                                        AccountInfo from, LocalDate date, Language language) {
         Installment installment = plan.payable(number);
         Money actual = new Money(command.actualAmount(), plan.principal().currency());
         if (!actual.isPositive()) {
             throw new BusinessRuleException("AMOUNT_MUST_BE_POSITIVE", "El monto debe ser mayor que cero");
         }
         Money toCard = installment.toCard(actual);
-        String label = plan.description() + " · cuota " + number + " de " + plan.installments().size();
+        String label = label(language, plan, number);
         return rateToSource(access, plan.principal().currency(), from.currency(), command.exchangeRate(), date).flatMap(rate -> {
             boolean sameCurrency = from.currency().equals(plan.principal().currency());
             Money leaving = sameCurrency ? actual : actual.convertTo(from.currency(), rate);
@@ -92,7 +107,7 @@ class PayInstallmentService implements PayInstallmentUseCase {
             return ledger.registerTransfer(access, date, transferred.amount(), from.id(), plan.cardAccountId(),
                             sameCurrency ? null : toCard.amount(), noteOr(command.note(), label), null,
                             PaymentKeys.PAYMENT + UUID.randomUUID())
-                    .flatMap(payment -> registerInterest(access, date, interest, from.id(), "Intereses · " + label, payment)
+                    .flatMap(payment -> registerInterest(access, date, interest, from.id(), interestNote(language, label), payment)
                             .then(Mono.defer(() -> {
                                 InstallmentPlan updated = plan.pay(number, actual, payment.id());
                                 return plans.savePayment(updated, number)
@@ -111,7 +126,7 @@ class PayInstallmentService implements PayInstallmentUseCase {
         if (!interest.isPositive()) {
             return Mono.empty();
         }
-        return ledger.expenseCategoryNamed(access, INTEREST_CATEGORY)
+        return interestCategory(ledger, access)
                 // El tipo de cambio a la moneda base, si hizo falta, es el mismo que el de la transferencia.
                 .flatMap(category -> ledger.registerScheduled(access, new NewTransaction("EXPENSE", date, interest.amount(),
                         fromAccountId, null, null, payment.exchangeRate(), category, note, null, null, null), interestKey(payment.id())))

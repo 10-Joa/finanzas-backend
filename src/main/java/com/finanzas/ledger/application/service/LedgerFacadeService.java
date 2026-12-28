@@ -21,11 +21,14 @@ import com.finanzas.ledger.domain.TransactionFilter;
 import com.finanzas.ledger.domain.TransactionStatus;
 import com.finanzas.ledger.domain.TransactionType;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.RequestLanguage;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.Currency;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -86,12 +89,19 @@ class LedgerFacadeService implements LedgerFacade {
     }
 
     @Override
-    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String name) {
-        return listCategories.list(access, "EXPENSE")
-                .filter(c -> c.isRoot() && Category.nameKey(c.name()).equals(Category.nameKey(name)))
-                .next()
-                .switchIfEmpty(Mono.defer(() -> manageCategories.create(access, new CategoryCommand(name, "EXPENSE", null))))
-                .map(Category::id);
+    public Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String spanish, String english) {
+        return RequestLanguage.current().flatMap(language -> {
+            String wanted = language.pick(spanish, english);
+            return listCategories.list(access, "EXPENSE").filter(Category::isRoot).collectList()
+                    // Si están las dos, la de su idioma
+                    .flatMap(all -> Mono.justOrEmpty(named(all, wanted).or(() -> named(all, language.pick(english, spanish)))))
+                    .switchIfEmpty(Mono.defer(() -> manageCategories.create(access, new CategoryCommand(wanted, "EXPENSE", null))))
+                    .map(Category::id);
+        });
+    }
+
+    private static Optional<Category> named(List<Category> all, String name) {
+        return all.stream().filter(c -> Category.nameKey(c.name()).equals(Category.nameKey(name))).findFirst();
     }
 
     @Override

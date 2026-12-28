@@ -90,7 +90,7 @@ class ManageMembersService implements ManageMembersUseCase {
                                     .then(Mono.defer(() -> changes.record(workspaceId, actor, "member", target.value(), ChangeLog.DELETE,
                                             Map.of("name", Map.of("before", member.name()), "role", Map.of("before", member.role().name())))))
                                     .thenReturn(spaces)))
-                                    .flatMap(spaces -> notices.heirLeft(target, DeletionNotices.LEFT, spaces));
+                                    .flatMap(spaces -> notices.heirLeft(target, EmailTexts.HeirLoss.LEFT, spaces));
                         })
                         .doOnSuccess(done -> log.info("Miembro quitado user={} workspace={} miembro={}",
                                 actor.value(), workspaceId.value(), target.value())));

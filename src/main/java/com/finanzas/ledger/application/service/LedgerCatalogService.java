@@ -12,6 +12,7 @@ import com.finanzas.ledger.application.port.out.CategoryRepository;
 import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.Category;
 import com.finanzas.ledger.domain.CustomAccountType;
+import com.finanzas.shared.domain.Language;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -46,11 +47,15 @@ class LedgerCatalogService implements LedgerCatalog {
     private static List<AccountName> named(List<Account> all, Map<UUID, String> typeNames) {
         Map<String, Long> count = all.stream().collect(Collectors.groupingBy(a -> Account.nameKey(a.name()), Collectors.counting()));
         return all.stream().map(a -> {
-            String type = a.customTypeId() == null ? a.type().label() : typeNames.get(a.customTypeId());
-            String label = count.get(Account.nameKey(a.name())) == 1 ? a.name()
-                    : a.name() + " (" + type + " " + a.currency().getCurrencyCode() + ")";
-            return new AccountName(a.id(), a.name(), label, a.currency(), a.archived());
+            boolean alone = count.get(Account.nameKey(a.name())) == 1;
+            return new AccountName(a.id(), a.name(), alone ? a.name() : label(a, typeNames, Language.SPANISH),
+                    alone ? a.name() : label(a, typeNames, Language.ENGLISH), a.currency(), a.archived());
         }).toList();
+    }
+
+    private static String label(Account a, Map<UUID, String> typeNames, Language language) {
+        String type = a.customTypeId() == null ? a.type().label(language) : typeNames.get(a.customTypeId());
+        return a.name() + " (" + type + " " + a.currency().getCurrencyCode() + ")";
     }
 
     @Override

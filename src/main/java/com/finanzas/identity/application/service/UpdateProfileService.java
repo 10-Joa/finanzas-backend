@@ -5,6 +5,7 @@ import com.finanzas.identity.application.port.in.UserView;
 import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.User;
+import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.UserId;
 import org.slf4j.Logger;
@@ -42,6 +43,16 @@ class UpdateProfileService implements UpdateProfileUseCase {
             return users.findById(userId)
                     .switchIfEmpty(Mono.error(() -> new NotFoundException("El usuario")))
                     .flatMap(user -> users.updateAccentColor(userId, color).thenReturn(UserView.from(user.withAccentColor(color))));
+        });
+    }
+
+    @Override
+    public Mono<UserView> updateLanguage(UserId userId, String language) {
+        return Mono.defer(() -> {
+            Language wanted = Language.parse(language);
+            return users.findById(userId)
+                    .switchIfEmpty(Mono.error(() -> new NotFoundException("El usuario")))
+                    .flatMap(user -> users.updateLanguage(userId, wanted).thenReturn(UserView.from(user.withLanguage(wanted))));
         });
     }
 }

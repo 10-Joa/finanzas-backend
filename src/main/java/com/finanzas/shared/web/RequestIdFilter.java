@@ -2,6 +2,7 @@ package com.finanzas.shared.web;
 
 import com.finanzas.shared.application.ClientDevice;
 import com.finanzas.shared.application.RequestIdContext;
+import com.finanzas.shared.application.RequestLanguage;
 import java.util.UUID;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -28,7 +29,8 @@ class RequestIdFilter implements WebFilter {
         String requestId = isUuid(incoming) ? incoming : UUID.randomUUID().toString();
         exchange.getAttributes().put(RequestIdContext.KEY, requestId);
         exchange.getResponse().getHeaders().set(RequestIdContext.HEADER, requestId);
-        return chain.filter(exchange).contextWrite(ctx -> ClientDevice.write(ctx.put(RequestIdContext.KEY, requestId),
+        return chain.filter(exchange).contextWrite(ctx -> ClientDevice.write(
+                RequestLanguage.write(ctx.put(RequestIdContext.KEY, requestId), exchange.getRequest().getHeaders().getFirst(HttpHeaders.ACCEPT_LANGUAGE)),
                 exchange.getRequest().getHeaders().getFirst(HttpHeaders.USER_AGENT)));
     }
 

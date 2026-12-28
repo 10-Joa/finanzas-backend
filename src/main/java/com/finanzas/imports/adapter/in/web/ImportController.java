@@ -6,6 +6,7 @@ import com.finanzas.imports.adapter.in.web.dto.ImportPreviewResponse;
 import com.finanzas.imports.application.port.in.ImportsUseCase;
 import com.finanzas.imports.application.port.in.UploadedFile;
 import com.finanzas.imports.domain.SourceTable;
+import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.web.CurrentWorkspace;
 import com.finanzas.shared.web.Uploads;
 import java.util.UUID;
@@ -43,7 +44,7 @@ class ImportController {
 
     @GetMapping("/{batchId}")
     Mono<ImportPreviewResponse> preview(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID batchId) {
-        return imports.preview(access, batchId).map(ImportPreviewResponse::of);
+        return imports.preview(access, batchId).zipWith(RequestLanguage.current(), ImportPreviewResponse::of);
     }
 
     @PostMapping("/{batchId}/confirm")

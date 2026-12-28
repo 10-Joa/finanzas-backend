@@ -41,8 +41,8 @@ public interface LedgerFacade {
     /** Unidades de {@code to} por 1 de {@code from}: el último tipo de cambio guardado hasta ese día, o vacío si no hay. */
     Mono<BigDecimal> findExchangeRate(WorkspaceAccess access, Currency from, Currency to, LocalDate date);
 
-    /** La categoría de egresos con ese nombre (aunque esté archivada); si no existe, la crea. */
-    Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String name);
+    /** La categoría de egresos con uno de esos nombres (aunque esté archivada); si no existe, la crea en el idioma de la petición. */
+    Mono<UUID> expenseCategoryNamed(WorkspaceAccess access, String spanish, String english);
 
     /** Borra (lógicamente) el movimiento registrado con esa clave de idempotencia; si no existe o ya se borró, nada. */
     Mono<Void> deleteByIdempotencyKey(WorkspaceAccess access, String idempotencyKey);
