@@ -2,3 +2,7 @@
 *.bat text eol=crlf
 *.jar binary
 *.sh text eol=lf
+
+# Se ejecutan dentro de Linux, aunque se descarguen en Windows
+*.sh text eol=lf
+db/usuarios.sql text eol=lf

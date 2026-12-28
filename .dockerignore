@@ -3,5 +3,9 @@ build
 .idea
 .git
 .env
+.env.*
+*.finanzas
+*.dump
+backups
 keys
 **/*.pem

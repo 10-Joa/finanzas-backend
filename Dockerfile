@@ -8,8 +8,10 @@ RUN chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null 2>&1 || t
 COPY src src
 RUN ./gradlew --no-daemon bootJar -x test
 
-FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
-RUN useradd --system --uid 1001 app
+# Alpine trae mucho menos que la imagen normal: menos que actualizar. Aun así se actualiza al crear la imagen
+FROM eclipse-temurin:25-jre-alpine@sha256:69c2a26e9894016e274c880fa542956d005b3755f84db765145185e87405bd89
+# El grupo 1000 es el que puede leer los archivos secretos en Render (/etc/secrets)
+RUN apk upgrade --no-cache && addgroup -g 1000 secretos && adduser -S -D -H -u 1001 -G secretos app
 USER app
 WORKDIR /app
 COPY --from=build /app/build/libs/*.jar app.jar

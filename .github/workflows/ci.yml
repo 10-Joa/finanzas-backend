@@ -15,7 +15,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Los archivos actuales. El historial conserva una clave que ya se eliminó
+        with:
+          fetch-depth: 0
+      # Los archivos actuales, y cada commit desde el paso 31: una clave que se sube y se borra después también queda expuesta
+      - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --log-opts="caf1021..HEAD" --config /repo/.gitleaks.toml --redact=100 --no-banner --verbose
       - run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f dir /repo --config /repo/.gitleaks.toml --redact=100 --no-banner --verbose
   pruebas:
     runs-on: ubuntu-latest
@@ -30,6 +33,10 @@ jobs:
       - run: chmod +x gradlew && ./gradlew build --console=plain
       - name: Dependencias con vulnerabilidades graves ya corregidas
         run: docker run --rm -v "$PWD/build/libs:/libs" ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 rootfs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress /libs
+      - name: La imagen, con su sistema y su Java
+        run: |
+          docker build -t finanzas-api .
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock ghcr.io/aquasecurity/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36 image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress finanzas-api
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -48,4 +55,4 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: chmod +x gradlew && bash postman/run-postman.sh 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19 20 && SKIP_BUILD=1 bash postman/run-postman.sh 16
+      - run: chmod +x gradlew && bash postman/run-postman.sh 1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19 20 21 && SKIP_BUILD=1 bash postman/run-postman.sh 16

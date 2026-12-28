@@ -25,6 +25,7 @@ import org.springframework.security.web.server.header.ReferrerPolicyServerHttpHe
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.reactive.CorsConfigurationSource;
 import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
+import reactor.core.publisher.Mono;
 
 /**
  * Seguridad GLOBAL: todo exige un JWT válido salvo las rutas públicas listadas aquí.
@@ -65,7 +66,7 @@ class SecurityConfig {
     }
 
     @Bean
-    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, @Value("${management.server.port:}") String managementPort) {
+    SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http, IdentityProperties properties, @Value("${management.server.port:}") String managementPort) {
         // Las métricas solo se abren si van por un puerto interno (producción); en el puerto del API esa ruta no existe.
         List<String> publicGet = new ArrayList<>(List.of(PUBLIC_GET));
         if (!managementPort.isBlank()) {
@@ -83,9 +84,15 @@ class SecurityConfig {
                                 "ROLE_INSUFFICIENT"));
         return http
                 .cors(Customizer.withDefaults())
-                // Spring ya envía nosniff, X-Frame-Options: DENY y no-store. HSTS solo sale por HTTPS.
+                // Spring ya envía nosniff, X-Frame-Options: DENY y no-store. HSTS sale si la web es HTTPS: detrás de un proxy
+                // la petición llega siempre por HTTP.
                 .headers(h -> h.referrerPolicy(r -> r.policy(ReferrerPolicy.NO_REFERRER))
-                        .hsts(hsts -> hsts.maxAge(HSTS_MAX_AGE).includeSubdomains(false)))
+                        .hsts(ServerHttpSecurity.HeaderSpec.HstsSpec::disable)
+                        .writer(exchange -> Mono.fromRunnable(() -> {
+                            if (properties.frontendUrl().startsWith("https://")) {
+                                exchange.getResponse().getHeaders().set("Strict-Transport-Security", "max-age=" + HSTS_MAX_AGE.toSeconds());
+                            }
+                        })))
                 .csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
                 .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
