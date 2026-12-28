@@ -1,6 +1,7 @@
 package com.finanzas.identity.adapter.out.persistence;
 
 import com.finanzas.identity.application.port.out.UserRepository;
+import com.finanzas.identity.domain.AccentColor;
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.identity.domain.User;
 import com.finanzas.shared.domain.UserId;
@@ -16,7 +17,7 @@ import reactor.core.publisher.Mono;
 @Repository
 class R2dbcUserRepository implements UserRepository {
 
-    private static final String COLUMNS = "id, email, password_hash, name, locale, disabled_at, email_verified_at, deletion_at";
+    private static final String COLUMNS = "id, email, password_hash, name, locale, disabled_at, email_verified_at, deletion_at, accent_color";
 
     private final DatabaseClient db;
 
@@ -82,6 +83,15 @@ class R2dbcUserRepository implements UserRepository {
     }
 
     @Override
+    public Mono<Void> updateAccentColor(UserId id, AccentColor color) {
+        return db.sql("UPDATE users SET accent_color = :color, version = version + 1 WHERE id = :id")
+                .bind("color", color.name())
+                .bind("id", id.value())
+                .fetch().rowsUpdated()
+                .then();
+    }
+
+    @Override
     public Mono<Void> updatePasswordHash(UserId id, String passwordHash) {
         return db.sql("UPDATE users SET password_hash = :hash, version = version + 1 WHERE id = :id")
                 .bind("hash", passwordHash)
@@ -108,6 +118,7 @@ class R2dbcUserRepository implements UserRepository {
                 row.get("locale", String.class),
                 RowMapping.instant(row.get("disabled_at", OffsetDateTime.class)),
                 RowMapping.instant(row.get("email_verified_at", OffsetDateTime.class)),
-                RowMapping.instant(row.get("deletion_at", OffsetDateTime.class)));
+                RowMapping.instant(row.get("deletion_at", OffsetDateTime.class)),
+                AccentColor.valueOf(row.get("accent_color", String.class)));
     }
 }

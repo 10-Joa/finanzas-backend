@@ -1,6 +1,7 @@
 package com.finanzas.identity.adapter.in.web;
 
 import com.finanzas.identity.adapter.in.web.dto.AccountDeletionRequest;
+import com.finanzas.identity.adapter.in.web.dto.AppearanceRequest;
 import com.finanzas.identity.adapter.in.web.dto.ChangePasswordRequest;
 import com.finanzas.identity.adapter.in.web.dto.EmailSentResponse;
 import com.finanzas.identity.adapter.in.web.dto.ForgotPasswordRequest;
@@ -139,6 +140,11 @@ class AuthController {
     @PutMapping("/me")
     Mono<UserResponse> updateMe(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileRequest body) {
         return updateProfile.update(userId(jwt), body.name()).map(AuthWebMapper::toResponse);
+    }
+
+    @PutMapping("/me/appearance")
+    Mono<UserResponse> updateAppearance(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AppearanceRequest body) {
+        return updateProfile.updateAppearance(userId(jwt), body.accentColor()).map(AuthWebMapper::toResponse);
     }
 
     @PostMapping("/me/deletion")
