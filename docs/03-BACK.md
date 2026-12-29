@@ -1033,7 +1033,7 @@ http.authorizeExchange(ex -> ex
                 "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh",
                         "/api/v1/auth/forgot-password", "/api/v1/auth/reset-password",
                         "/api/v1/invitations/preview", "/api/v1/invitations/decline").permitAll()
-        .pathMatchers("/actuator/health", "/swagger-ui.html", "/swagger-ui/**",
+        .pathMatchers("/actuator/health/liveness", "/actuator/health/readiness", "/swagger-ui.html", "/swagger-ui/**",
                               "/openapi.yaml", "/v3/api-docs/**", "/webjars/**").permitAll()
         .anyExchange().authenticated());
 ```

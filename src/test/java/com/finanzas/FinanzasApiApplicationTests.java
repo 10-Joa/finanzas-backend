@@ -96,7 +96,8 @@ class FinanzasApiApplicationTests {
 
     @Test
     void envia_las_cabeceras_de_seguridad_y_no_expone_la_operacion_interna() {
-        client().get().uri("/actuator/health").exchange().expectStatus().isOk()
+        client().get().uri("/actuator/health").exchange().expectStatus().isUnauthorized();   // consulta la base: la despertaría cualquiera
+        client().get().uri("/actuator/health/readiness").exchange().expectStatus().isOk()
                 .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
                 .expectHeader().valueEquals("X-Frame-Options", "DENY")
                 .expectHeader().valueEquals("Referrer-Policy", "no-referrer");

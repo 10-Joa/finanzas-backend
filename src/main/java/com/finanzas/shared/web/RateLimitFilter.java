@@ -1,6 +1,7 @@
 package com.finanzas.shared.web;
 
 import com.finanzas.shared.application.RequestLimiter;
+import com.finanzas.shared.application.UsageStore;
 import java.net.Inet6Address;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -42,10 +43,10 @@ class RateLimitFilter implements WebFilter {
 
     RateLimitFilter(Clock clock, @Value("${app.rate-limit.max-requests}") int maxRequests, @Value("${app.rate-limit.window}") Duration window,
                     @Value("${app.rate-limit.max-registrations}") int maxRegistrations,
-                    @Value("${app.rate-limit.trusted-proxies}") int trustedProxies) {
+                    @Value("${app.rate-limit.trusted-proxies}") int trustedProxies, UsageStore usage) {
         this.trustedProxies = trustedProxies;
         this.limiter = new RequestLimiter(clock, maxRequests, window);
-        this.registrations = new RequestLimiter(clock, maxRegistrations, Duration.ofHours(1));
+        this.registrations = RequestLimiter.remembered(usage, "registros", clock, maxRegistrations, Duration.ofHours(1));
     }
 
     @Override

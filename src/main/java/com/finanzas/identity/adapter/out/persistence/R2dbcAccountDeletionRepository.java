@@ -112,6 +112,18 @@ class R2dbcAccountDeletionRepository implements AccountDeletionRepository {
                 .all();
     }
 
+    /** Las invitaciones a quedarse con sus espacios duran lo mismo que la cuenta. */
+    @Override
+    public Mono<Long> giveTimeToRemind(Instant now, Instant at) {
+        return db.sql("WITH late AS (UPDATE users SET deletion_at = :at, version = version + 1 WHERE deletion_at <= :now "
+                        + "AND deletion_reminded_at IS NULL AND email_verified_at IS NOT NULL AND disabled_at IS NULL RETURNING id), "
+                        + "promised AS (UPDATE invitations SET expires_at = :at WHERE accepted_at IS NULL AND revoked_at IS NULL AND id IN "
+                        + "(SELECT d.invitation_id FROM account_deletion_spaces d JOIN late ON late.id = d.user_id)) "
+                        + "SELECT count(*) AS n FROM late")
+                .bind("now", RowMapping.timestamp(now)).bind("at", RowMapping.timestamp(at))
+                .map(row -> row.get("n", Long.class)).one();
+    }
+
     @Override
     public Flux<UserId> findToRemind(Instant now, Instant until) {
         return db.sql("SELECT id FROM users WHERE deletion_at > :now AND deletion_at <= :until AND deletion_reminded_at IS NULL "

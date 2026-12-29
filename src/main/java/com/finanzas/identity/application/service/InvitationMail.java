@@ -3,6 +3,7 @@ package com.finanzas.identity.application.service;
 import com.finanzas.identity.application.port.out.SendEmailPort;
 import com.finanzas.identity.application.port.out.SendEmailPort.EmailMessage;
 import com.finanzas.identity.domain.EmailAddress;
+import com.finanzas.shared.application.UsageStore;
 import com.finanzas.shared.domain.Masks;
 import com.finanzas.shared.domain.UserId;
 import java.time.Clock;
@@ -21,8 +22,8 @@ class InvitationMail {
     private final SendEmailPort email;
     private final EmailQuota quota;
 
-    InvitationMail(SendEmailPort email, EmailQuota quota, Clock clock) {
-        this.limits = new SendingLimits(clock);
+    InvitationMail(SendEmailPort email, EmailQuota quota, Clock clock, UsageStore usage) {
+        this.limits = new SendingLimits(clock, usage, "invitaciones");
         this.email = email;
         this.quota = quota;
     }

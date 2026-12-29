@@ -11,6 +11,7 @@ import com.finanzas.savings.application.port.in.GoalsQuery;
 import com.finanzas.savings.application.port.in.ManageGoalsUseCase;
 import com.finanzas.savings.application.port.in.SavingsOverview;
 import com.finanzas.savings.application.port.out.ContributionRepository;
+import com.finanzas.savings.application.port.out.CoverAssetRepository;
 import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.DatePrecision;
 import com.finanzas.savings.domain.GoalDraft;
@@ -47,16 +48,18 @@ class GoalsService implements ManageGoalsUseCase, GoalsQuery {
 
     private final GoalRepository goals;
     private final ContributionRepository contributions;
+    private final CoverAssetRepository covers;
     private final LedgerFacade ledger;
     private final WorkspaceSettingsProvider settings;
     private final TransactionRunner tx;
     private final Clock clock;
     private final ChangeLog changes;
 
-    GoalsService(GoalRepository goals, ContributionRepository contributions, LedgerFacade ledger,
+    GoalsService(GoalRepository goals, ContributionRepository contributions, CoverAssetRepository covers, LedgerFacade ledger,
                  WorkspaceSettingsProvider settings, TransactionRunner tx, Clock clock, ChangeLog changes) {
         this.goals = goals;
         this.contributions = contributions;
+        this.covers = covers;
         this.ledger = ledger;
         this.settings = settings;
         this.tx = tx;
@@ -150,6 +153,8 @@ class GoalsService implements ManageGoalsUseCase, GoalsQuery {
             return tx.inTransaction(goals.findByIdForUpdate(ws, goalId)
                     .switchIfEmpty(notFound())
                     .flatMap(goal -> contributions.markDeletedByGoal(ws, goalId, clock.instant())
+                            // Una meta borrada no vuelve: su foto solo ocuparía sitio
+                            .then(Mono.defer(() -> goal.coverAssetId() == null ? Mono.empty() : covers.remove(goal)))
                             .then(Mono.defer(() -> goals.markDeleted(ws, goalId, clock.instant())))
                             .then(Mono.defer(() -> changes.deleted(access, "goal", goalId, goal)))));
         }).doOnSuccess(done -> log(access, "borrada", goalId));

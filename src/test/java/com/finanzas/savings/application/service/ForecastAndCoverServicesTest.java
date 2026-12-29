@@ -27,6 +27,7 @@ import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
+import com.finanzas.support.AlwaysVerified;
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.Duration;
@@ -53,7 +54,7 @@ class ForecastAndCoverServicesTest {
     private final GoalForecastService forecast = new GoalForecastService(store, store, settings, clock);
     private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
     private final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
-    private final GoalCoverService covers = new GoalCoverService(store, store, tx, changes, clock);
+    private final GoalCoverService covers = new GoalCoverService(store, store, tx, changes, clock, new AlwaysVerified());
     private final ContributionsService contributions = new ContributionsService(store, store, new FakeSavingsLedger(), settings, tx, clock, changes);
     private final WorkspaceAccess editor = as(WorkspaceRole.EDITOR);
     private final WorkspaceAccess viewer = as(WorkspaceRole.VIEWER);

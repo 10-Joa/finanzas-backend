@@ -31,6 +31,12 @@ public interface AccountDeletionRepository {
     /** Los que iban a pasar a quien tiene ese correo si aceptaba la invitación, que sigue sin responder. */
     Flux<PromisedSpace> promisedTo(EmailAddress invited);
 
+    /**
+     * Las que vencieron sin que se les recordara, porque el servidor estaba apagado, pasan a {@code at}: así aún se les avisa.
+     * Solo si hay un correo confirmado al que escribir. Devuelve cuántas.
+     */
+    Mono<Long> giveTimeToRemind(Instant now, Instant at);
+
     /** Las cuentas que se eliminan entre {@code now} y {@code until} y a las que aún no se les recordó. */
     Flux<UserId> findToRemind(Instant now, Instant until);
 

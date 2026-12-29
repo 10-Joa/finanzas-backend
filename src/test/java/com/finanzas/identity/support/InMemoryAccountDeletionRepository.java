@@ -62,6 +62,11 @@ public class InMemoryAccountDeletionRepository implements AccountDeletionReposit
     }
 
     @Override
+    public Mono<Long> giveTimeToRemind(Instant now, Instant at) {
+        return Mono.just(0L);   // se prueba con PostgreSQL
+    }
+
+    @Override
     public Flux<UserId> findToRemind(Instant now, Instant until) {
         return Flux.fromIterable(toRemind).filter(id -> !reminded.contains(id));
     }

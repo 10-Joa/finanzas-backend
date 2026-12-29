@@ -6,6 +6,7 @@ import com.finanzas.backups.application.port.out.BackupStore;
 import com.finanzas.backups.domain.Backup;
 import com.finanzas.backups.domain.BackupTable;
 import com.finanzas.identity.api.RoleGuard;
+import com.finanzas.identity.api.VerifiedEmail;
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceRestoration;
 import com.finanzas.identity.api.WorkspaceRole;
@@ -13,6 +14,7 @@ import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.application.Turns;
+import com.finanzas.shared.application.UsageStore;
 import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
@@ -59,6 +61,7 @@ class BackupService implements BackupUseCase {
     private final Turns receiving = new Turns(RECEIVING, 1, BUSY);
     private final RequestLimiter requests;
     private final RequestLimiter restored;
+    private final VerifiedEmail verified;
     private final BackupStore store;
     private final BackupFiles files;
     private final WorkspaceRestoration spaces;
@@ -66,9 +69,11 @@ class BackupService implements BackupUseCase {
     private final ChangeLog changes;
     private final Clock clock;
 
-    BackupService(BackupStore store, BackupFiles files, WorkspaceRestoration spaces, TransactionRunner tx, ChangeLog changes, Clock clock) {
+    BackupService(BackupStore store, BackupFiles files, WorkspaceRestoration spaces, TransactionRunner tx, ChangeLog changes, Clock clock,
+                  UsageStore usage, VerifiedEmail verified) {
         this.requests = new RequestLimiter(clock, MAX_PER_PERSON, Duration.ofMinutes(10));
-        this.restored = new RequestLimiter(clock, MAX_RESTORED, Duration.ofDays(1));
+        this.restored = RequestLimiter.remembered(usage, "copias-cargadas", clock, MAX_RESTORED, Duration.ofDays(1));
+        this.verified = verified;
         this.store = store;
         this.files = files;
         this.spaces = spaces;
@@ -81,14 +86,18 @@ class BackupService implements BackupUseCase {
     public Mono<BackupFile> download(WorkspaceAccess access) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.OWNER);
-            limit(access.userId());
-            Instant now = clock.instant();
-            return turns.with(access.userId().value().toString(), tx.inTransaction(store.freeze()
+            return verified.toDownload(access.userId()).then(Mono.defer(() -> write(access)));
+        }).doOnSuccess(file -> log.info("Copia descargada user={} workspace={} bytes={}", access.userId().value(),
+                access.workspaceId().value(), file.size()));
+    }
+
+    private Mono<BackupFile> write(WorkspaceAccess access) {
+        limit(access.userId());
+        Instant now = clock.instant();
+        return turns.with(access.userId().value().toString(), tx.inTransaction(store.freeze()
                     .then(Mono.defer(() -> store.describe(access.workspaceId())))
                     .flatMap(space -> files.write(lines(access.workspaceId(), space, now))
                             .map(file -> new BackupFile(fileName(space, now), file.size(), file.content())))));
-        }).doOnSuccess(file -> log.info("Copia descargada user={} workspace={} bytes={}", access.userId().value(),
-                access.workspaceId().value(), file.size()));
     }
 
     private Flux<String> lines(WorkspaceId workspaceId, Map<String, Object> space, Instant now) {
@@ -117,14 +126,14 @@ class BackupService implements BackupUseCase {
     @Override
     public Mono<RestoredSpace> restore(UserId userId, Mono<RestoreCommand> received) {
         String person = userId.value().toString();
-        return Mono.defer(() -> {
+        return verified.toUpload(userId).then(Mono.defer(() -> {
             limit(userId);
             restored.exhausted(person).ifPresent(wait -> {
                 throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
                         "Ya cargaste " + MAX_RESTORED + " copias en un día. Prueba mañana", Math.max(1, wait.toSeconds()));
             });
             return receiving.with(person, received.flatMap(command -> restore(userId, command)));
-        }).doOnSuccess(done -> restored.use(person));
+        })).doOnSuccess(done -> restored.use(person));
     }
 
     private Mono<RestoredSpace> restore(UserId userId, RestoreCommand command) {

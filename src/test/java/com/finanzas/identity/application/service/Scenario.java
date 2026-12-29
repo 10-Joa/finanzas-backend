@@ -18,6 +18,7 @@ import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
 import com.finanzas.shared.application.ChangeLog;
+import com.finanzas.shared.application.UsageStore;
 
 /** Cablea en memoria todo lo necesario para probar los casos de uso de espacios, miembros e invitaciones. */
 class Scenario {
@@ -43,8 +44,8 @@ class Scenario {
     final GetWorkspaceService getWorkspace = new GetWorkspaceService(access, workspaces);
     final InMemoryAccountDeletionRepository deletions = new InMemoryAccountDeletionRepository();
     final LostHeirs lostHeirs = new LostHeirs(deletions, TestProperties.defaults(), clock);
-    final DeletionNotices notices = new DeletionNotices(users, workspaces, emails, new EmailQuota(TestProperties.defaults(), clock),
-            TestProperties.defaults(), clock);
+    final DeletionNotices notices = new DeletionNotices(users, workspaces, emails, new EmailQuota(TestProperties.defaults(), clock, UsageStore.NONE),
+            TestProperties.defaults(), clock, UsageStore.NONE);
     final ManageMembersService members = new ManageMembersService(access, memberships, tx, changes, deletions, lostHeirs, notices);
     final SpaceHandover handover = new SpaceHandover(memberships, workspaces, changes);
     final PasswordConfirmation passwords = new PasswordConfirmation(users, new com.finanzas.identity.support.FakePasswordHasher(), clock);
@@ -61,7 +62,7 @@ class Scenario {
     }
 
     InvitationMail mail(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {
-        return new InvitationMail(emailPort, new EmailQuota(TestProperties.defaults(), clock), clock);
+        return new InvitationMail(emailPort, new EmailQuota(TestProperties.defaults(), clock, UsageStore.NONE), clock, UsageStore.NONE);
     }
 
     HeirInvitations heirs(com.finanzas.identity.application.port.out.SendEmailPort emailPort) {

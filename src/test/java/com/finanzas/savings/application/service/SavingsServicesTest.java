@@ -59,7 +59,7 @@ class SavingsServicesTest {
             ZoneId.of("America/Lima"), DayOfWeek.MONDAY, CardCriterion.ON_PAYMENT));
     private final RecordingEventPublisher changeEvents = new RecordingEventPublisher();
     private final ChangeLog changes = new ChangeLog(changeEvents, tx, clock);
-    private final GoalsService goals = new GoalsService(store, store, ledger, settings, tx, clock, changes);
+    private final GoalsService goals = new GoalsService(store, store, store, ledger, settings, tx, clock, changes);
     private final GoalDetailsService details = new GoalDetailsService(store, tx, clock, changes);
     private final ContributionsService contributions = new ContributionsService(store, store, ledger, settings, tx, clock, changes);
     private final SavingsLedgerHooks hooks = new SavingsLedgerHooks(store, store, ledger, clock);

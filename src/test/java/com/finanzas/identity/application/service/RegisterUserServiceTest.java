@@ -23,6 +23,7 @@ import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
 import com.finanzas.shared.application.RequestLanguage;
+import com.finanzas.shared.application.UsageStore;
 import com.finanzas.shared.domain.ConflictException;
 import com.finanzas.shared.domain.ValidationException;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,7 @@ class RegisterUserServiceTest {
     private final RecordingEventPublisher events = new RecordingEventPublisher();
     private final RecordingEmailPort emails = new RecordingEmailPort();
     private final EmailVerificationSender verification = new EmailVerificationSender(new InMemoryEmailVerificationTokenRepository(),
-            new SequentialOpaqueTokens(), emails, TestProperties.defaults(), new TestClock(), new EmailQuota(TestProperties.defaults(), new TestClock()));
+            new SequentialOpaqueTokens(), emails, TestProperties.defaults(), new TestClock(), new EmailQuota(TestProperties.defaults(), new TestClock(), UsageStore.NONE));
     private final RegisterUserService service = new RegisterUserService(users, workspaces, memberships,
             new FakePasswordHasher(), sessions, new PassThroughTransactionRunner(), TestProperties.defaults(),
             events, new TestClock(), verification);
@@ -114,7 +115,7 @@ class RegisterUserServiceTest {
     void si_el_correo_no_sale_la_cuenta_se_crea_igual() {
         EmailVerificationSender broken = new EmailVerificationSender(new InMemoryEmailVerificationTokenRepository(), new SequentialOpaqueTokens(),
                 message -> Mono.error(new IllegalStateException("sin servidor")), TestProperties.defaults(), new TestClock(),
-                new EmailQuota(TestProperties.defaults(), new TestClock()));
+                new EmailQuota(TestProperties.defaults(), new TestClock(), UsageStore.NONE));
         RegisterUserService unlucky = new RegisterUserService(users, workspaces, memberships, new FakePasswordHasher(), sessions,
                 new PassThroughTransactionRunner(), TestProperties.defaults(), events, new TestClock(), broken);
         assertThat(unlucky.register(command("ana@correo.com", "MiClave2026", null, null)).block().accessToken()).isNotNull();

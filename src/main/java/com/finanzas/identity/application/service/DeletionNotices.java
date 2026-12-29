@@ -11,6 +11,7 @@ import com.finanzas.identity.domain.PromisedSpace;
 import com.finanzas.identity.domain.SpaceDecision;
 import com.finanzas.identity.domain.User;
 import com.finanzas.identity.domain.Workspace;
+import com.finanzas.shared.application.UsageStore;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
@@ -47,8 +48,8 @@ class DeletionNotices {
     private final SendingLimits limits;
 
     DeletionNotices(UserRepository users, WorkspaceRepository workspaces, SendEmailPort email, EmailQuota quota, IdentityProperties properties,
-                    Clock clock) {
-        this.limits = new SendingLimits(clock);
+                    Clock clock, UsageStore usage) {
+        this.limits = new SendingLimits(clock, usage, "avisos");
         this.users = users;
         this.workspaces = workspaces;
         this.email = email;

@@ -2,6 +2,7 @@ package com.finanzas.identity.application.service;
 
 import com.finanzas.identity.domain.EmailAddress;
 import com.finanzas.shared.application.RequestLimiter;
+import com.finanzas.shared.application.UsageStore;
 import java.time.Clock;
 import java.time.Duration;
 
@@ -14,9 +15,9 @@ final class SendingLimits {
     private final RequestLimiter perSender;
     private final RequestLimiter perRecipient;
 
-    SendingLimits(Clock clock) {
-        this.perSender = new RequestLimiter(clock, MAX_PER_SENDER, Duration.ofDays(1));
-        this.perRecipient = new RequestLimiter(clock, MAX_PER_RECIPIENT, Duration.ofDays(1));
+    SendingLimits(Clock clock, UsageStore store, String name) {
+        this.perSender = RequestLimiter.remembered(store, name + "-remitente", clock, MAX_PER_SENDER, Duration.ofDays(1));
+        this.perRecipient = RequestLimiter.remembered(store, name + "-destino", clock, MAX_PER_RECIPIENT, Duration.ofDays(1));
     }
 
     boolean allow(String sender, EmailAddress to) {

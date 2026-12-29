@@ -7,7 +7,7 @@ FILE=${1:?Indica el archivo de la copia}
 : "${PGHOST:?Falta PGHOST}" "${PGDATABASE:?Falta PGDATABASE}" "${PGUSER:?Falta PGUSER}" "${PGPASSWORD:?Falta PGPASSWORD}"
 export PGHOST PGDATABASE PGUSER PGPASSWORD PGPORT="${PGPORT:-5432}" PGSSLMODE="${PGSSLMODE:-verify-full}"
 [ "$PGSSLMODE" != verify-full ] || export PGSSLROOTCERT=system
-postgres() { docker run --rm -i ${RESPALDO_RED:+--network "$RESPALDO_RED"} -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE ${PGSSLROOTCERT:+-e PGSSLROOTCERT} postgres:17-alpine "$@"; }
+postgres() { docker run --rm -i ${RESPALDO_RED:+--network "$RESPALDO_RED"} -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE ${PGSSLROOTCERT:+-e PGSSLROOTCERT} postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 "$@"; }
 
 TABLES=$(postgres psql -tAc "SELECT count(*) FROM pg_tables WHERE schemaname = 'public'" < /dev/null | tr -d '\r')
 [ "$TABLES" = 0 ] || { echo "La base $PGDATABASE no está vacía ($TABLES tablas): no se toca. Crea otra y restaura ahí"; exit 1; }

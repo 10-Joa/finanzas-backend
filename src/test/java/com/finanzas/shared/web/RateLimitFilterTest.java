@@ -8,6 +8,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import com.finanzas.identity.support.TestClock;
+import com.finanzas.shared.application.UsageStore;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,7 @@ import reactor.core.publisher.Mono;
 class RateLimitFilterTest {
 
     private final TestClock clock = new TestClock();
-    private final RateLimitFilter filter = new RateLimitFilter(clock, 2, Duration.ofMinutes(10), 1, 0);
+    private final RateLimitFilter filter = new RateLimitFilter(clock, 2, Duration.ofMinutes(10), 1, 0, UsageStore.NONE);
 
     private int status(URI uri, String ip) {
         return status(MockServerHttpRequest.method(HttpMethod.POST, uri), ip);
@@ -86,7 +87,7 @@ class RateLimitFilterTest {
 
     @Test
     void detras_de_un_proxy_cuenta_la_direccion_que_puso_el_proxy_y_no_la_que_escribe_el_cliente() {
-        RateLimitFilter behind = new RateLimitFilter(clock, 2, Duration.ofMinutes(10), 1, 1);
+        RateLimitFilter behind = new RateLimitFilter(clock, 2, Duration.ofMinutes(10), 1, 1, UsageStore.NONE);
         assertThat(List.of(through(behind, "9.9.9.1, 1.1.1.1"), through(behind, "9.9.9.2, 1.1.1.1"), through(behind, "9.9.9.3, 1.1.1.1")))
                 .containsExactly(200, 200, 429);
         assertThat(through(behind, "9.9.9.3, 2.2.2.2")).isEqualTo(200);

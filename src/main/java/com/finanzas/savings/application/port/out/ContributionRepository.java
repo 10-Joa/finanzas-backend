@@ -1,6 +1,7 @@
 package com.finanzas.savings.application.port.out;
 
 import com.finanzas.savings.domain.Contribution;
+import com.finanzas.savings.domain.GoalTotal;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -25,6 +26,9 @@ public interface ContributionRepository {
 
     /** ¿Algún aporte, también borrado, se registró con ese movimiento? */
     Mono<Boolean> existsForTransaction(WorkspaceId workspaceId, UUID transactionId);
+
+    /** Por meta, sin las borradas ni las que no tuvieron aportes. */
+    Flux<GoalTotal> totals(WorkspaceId workspaceId, LocalDate from, LocalDate to);
 
     /** Aportes menos retiros desde esa fecha; 0 si no hay. */
     Mono<BigDecimal> sumSince(WorkspaceId workspaceId, UUID goalId, LocalDate from);

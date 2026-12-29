@@ -67,10 +67,17 @@ public record User(UserId id, EmailAddress email, String passwordHash, String na
         return emailVerifiedAt != null;
     }
 
-    /** Lo que relaciona a esta persona con otras exige saber que el correo es suyo. Sus propias finanzas, no. */
+    /** Lo que relaciona a esta persona con otras exige saber que el correo es suyo. Sus propias finanzas, no, salvo los archivos. */
     public void requireVerifiedEmail() {
         if (!isEmailVerified()) {
             throw new ForbiddenException("EMAIL_NOT_VERIFIED", "Confirma tu correo para invitar o ver y aceptar invitaciones");
+        }
+    }
+
+    /** Los archivos son lo que más ocupa: con un correo inventado nadie debe poder llenar el servidor. */
+    public void requireVerifiedEmailForFiles() {
+        if (!isEmailVerified()) {
+            throw new ForbiddenException("EMAIL_NOT_VERIFIED", "Confirma tu correo para subir o descargar archivos");
         }
     }
 

@@ -636,7 +636,7 @@ paths:
         después en Ajustes
 
         - Envía un correo para confirmar la dirección. Mientras tanto `emailVerified` es `false`: se pueden usar las
-        finanzas propias, pero no invitar ni ver o aceptar invitaciones
+        finanzas propias, pero no invitar, ver o aceptar invitaciones ni subir o descargar archivos
 
         - Es un endpoint público (no necesita token)
 
@@ -7567,6 +7567,8 @@ paths:
 
         | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 30 fotos en 10 minutos, o varias subiendo a la vez |
 
+        | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar tu correo |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403), `NOT_FOUND` (404).
@@ -7583,6 +7585,7 @@ paths:
       - FILE_TYPE_NOT_ALLOWED
       - FILE_TOO_LARGE
       - AUTH_TOO_MANY_ATTEMPTS
+      - EMAIL_NOT_VERIFIED
     get:
       tags:
       - Savings
@@ -8476,6 +8479,55 @@ paths:
       - Metas
       x-error-codes:
       - GOAL_NO_TARGET
+  /savings/contributions/totals:
+    get:
+      tags:
+      - Savings
+      operationId: contributionTotals
+      summary: Aportado en un mes
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+          example: '2026-12'
+        description: Mes (AAAA-MM).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: Lo aportado a cada meta.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GoalTotal'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+      x-required-role: VIEWER
+      description: 'Lo aportado en el mes a cada meta, menos lo retirado, en la moneda de la meta. No salen las metas sin aportes ese mes.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **VIEWER**.
+
+
+        **Pantalla(s):** Resumen
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403).
+
+        '
   /savings/goals/{goalId}/contributions:
     get:
       tags:
@@ -9498,6 +9550,8 @@ paths:
 
         | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 20 descargas en 10 minutos, o varias a la vez |
 
+        | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar tu correo |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403).
@@ -9510,6 +9564,7 @@ paths:
       - Reportes
       x-error-codes:
       - AUTH_TOO_MANY_ATTEMPTS
+      - EMAIL_NOT_VERIFIED
   /imports:
     post:
       tags:
@@ -9594,6 +9649,8 @@ paths:
 
         | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Más de 20 archivos en 10 minutos |
 
+        | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar tu correo |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
         (403).
@@ -9609,6 +9666,7 @@ paths:
       x-error-codes:
       - FILE_TYPE_NOT_ALLOWED
       - FILE_TOO_LARGE
+      - EMAIL_NOT_VERIFIED
   /imports/{batchId}:
     get:
       tags:
@@ -9866,6 +9924,8 @@ paths:
 
         | `AUTH_TOO_MANY_ATTEMPTS` | 429 | Demasiadas copias seguidas o a la vez |
 
+        | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar tu correo |
+
 
         **Siempre posibles:** `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` (403).
 
@@ -9954,6 +10014,8 @@ paths:
 
         | `TOO_MANY_WORKSPACES` | 422 | Ya eres dueño de 20 espacios |
 
+        | `EMAIL_NOT_VERIFIED` | 403 | Falta confirmar tu correo |
+
 
         **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401).
 
@@ -10018,6 +10080,7 @@ paths:
       - Ajustes
       x-error-codes:
       - TOO_MANY_WORKSPACES
+      - EMAIL_NOT_VERIFIED
   /audit-log:
     get:
       tags:
@@ -12971,6 +13034,20 @@ components:
       - amount
       description: Datos de un aporte a una meta. Con `fromAccountId` y `toAccountId` se crea una transferencia
         real; sin ellos es solo seguimiento. Pantalla «Agregar aporte».
+    GoalTotal:
+      type: object
+      required:
+      - goalId
+      - amount
+      properties:
+        goalId:
+          type: string
+          format: uuid
+          example: 6714a46e-9bc5-52fe-8057-f0264e937b44
+        amount:
+          type: number
+          example: 150.0
+          description: Aportes menos retiros, en la moneda de la meta.
     Contribution:
       type: object
       properties:

@@ -5,6 +5,7 @@ import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.Contribution;
 import com.finanzas.savings.domain.GoalItem;
 import com.finanzas.savings.domain.GoalPlace;
+import com.finanzas.savings.domain.GoalTotal;
 import com.finanzas.savings.domain.GoalStatus;
 import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.shared.domain.WorkspaceId;
@@ -165,6 +166,11 @@ public class InMemoryGoals implements GoalRepository, ContributionRepository, Co
     }
 
     @Override
+    public Flux<GoalTotal> totals(WorkspaceId workspaceId, LocalDate from, LocalDate to) {
+        return Flux.empty();   // se prueba con PostgreSQL
+    }
+
+    @Override
     public Mono<BigDecimal> sumSince(WorkspaceId workspaceId, UUID goalId, LocalDate from) {
         return findByGoal(workspaceId, goalId).filter(c -> !c.date().isBefore(from)).map(Contribution::amount)
                 .reduce(new BigDecimal("0.00"), BigDecimal::add);
@@ -173,6 +179,12 @@ public class InMemoryGoals implements GoalRepository, ContributionRepository, Co
     @Override
     public Mono<CoverAsset> findCover(WorkspaceId workspaceId, UUID goalId) {
         return Mono.fromSupplier(() -> covers.get(coverOf.get(goalId)));
+    }
+
+    @Override
+    public Mono<Long> sizeOfOthers(SavingsGoal goal) {
+        return Mono.fromSupplier(() -> covers.entrySet().stream().filter(e -> !e.getKey().equals(coverOf.get(goal.id())))
+                .mapToLong(e -> e.getValue().content().length).sum());
     }
 
     @Override

@@ -32,7 +32,7 @@ Las colecciones de Postman están en `postman/`. `bash postman/run-postman.sh 6`
 |---|---|
 | Swagger UI (contrato completo) | http://localhost:8080/swagger-ui.html |
 | Contrato OpenAPI | http://localhost:8080/openapi.yaml |
-| Salud | http://localhost:8080/actuator/health |
+| Salud | http://localhost:8080/actuator/health/readiness |
 
 El contrato describe los 131 endpoints, todos implementados. Cómo configurarlo para publicarlo: `docs/07-DESPLIEGUE.md`.
 
