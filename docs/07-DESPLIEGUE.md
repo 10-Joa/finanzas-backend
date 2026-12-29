@@ -52,7 +52,7 @@ openssl pkey -in private.pem -pubout -out public.pem
 - **Poca CPU:** en un contenedor con 0,1 CPU y 512 MB el API tardó 113 segundos en arrancar. Con `JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1 -XX:+UseSerialGC`, 56 segundos.
 - **Mientras duerme** no se generan los fijos ni salen los recordatorios. Se ponen al día al despertar.
 - **Correo:** si el servicio no deja salir SMTP, `MAIL_PROVIDER=brevo`.
-- **Correo sin dominio propio:** Brevo puede cambiar el remitente, o el mensaje caer en spam. Probarlo antes desde el piloto.
+- **Correo sin dominio propio:** Brevo cambia el remitente por uno suyo (`…@….brevosend.com`). Probado desde el piloto: llega a la bandeja principal. Si a alguien le cae en spam, hace falta un dominio.
 - **Copias de la base:** `db/respaldo.sh` y `db/restaurar.sh`. Nunca como archivos de una CI pública.
 
 ## 5. Con qué se comprobó
@@ -67,4 +67,4 @@ La imagen con el perfil `prod`, 512 MB, una CPU, los dos usuarios de la base y c
 | Memoria después | 250 MB de 512 |
 | Copia, restauración en otra base y rechazo de una base con datos | Correcto |
 
-**Sin comprobar hasta publicar:** el cifrado con la base real (`verify-full`), la lectura de los archivos secretos del servicio, el envío real por Brevo y el valor de `TRUSTED_PROXIES`.
+**Sin comprobar hasta publicar:** el cifrado con la base real (`verify-full`), la lectura de los archivos secretos del servicio y el valor de `TRUSTED_PROXIES`.
