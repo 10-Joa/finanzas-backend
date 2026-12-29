@@ -56,7 +56,8 @@ services:
       RECURRING_JOB_INTERVAL: 1m
       JWT_PRIVATE_KEY_LOCATION: /etc/secrets/private.pem
       JWT_PUBLIC_KEY_LOCATION: /etc/secrets/public.pem
-      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp}
+      # No lleva MAIL_ENABLED: con el perfil prod el correo está siempre encendido (application-prod.yaml)
+      MAIL_PROVIDER: ${MAIL_PROVIDER:-smtp} # smtp usa de MAIL_HOST a MAIL_STARTTLS; brevo, solo MAIL_API_KEY
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USER: ${MAIL_USER:-}

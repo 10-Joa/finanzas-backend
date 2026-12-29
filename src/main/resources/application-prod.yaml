@@ -36,9 +36,12 @@ app:
   rate-limit:
     trusted-proxies: ${TRUSTED_PROXIES}
   frontend-url: ${FRONTEND_URL}
-  mail:
-    enabled: true
-    from: ${MAIL_FROM}
+  mail:                                   # las mismas opciones que en application.yaml
+    enabled: true                         # fijo: MAIL_ENABLED no cuenta aquí. Apagado, los enlaces quedarían en el log
+    from: ${MAIL_FROM}                    # obligatorio
+    provider: ${MAIL_PROVIDER:smtp}       # smtp exige MAIL_HOST; brevo exige MAIL_API_KEY
+    api-url: ${MAIL_API_URL:https://api.brevo.com}
+    api-key: ${MAIL_API_KEY:}             # sin ella y con brevo, no arranca (ProductionSettings)
   identity:
     jwt-private-key-location: ${JWT_PRIVATE_KEY_LOCATION}
     jwt-public-key-location: ${JWT_PUBLIC_KEY_LOCATION}

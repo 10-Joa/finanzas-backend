@@ -21,7 +21,7 @@ spring:
     baseline-on-migrate: true             # una base antigua, sin flyway_schema_history, ya tiene de la V1 a la V9
     baseline-version: 9
   mail:
-    host: ${MAIL_HOST:localhost}          # Mailpit en desarrollo (SMTP 1025)
+    host: ${MAIL_HOST:localhost}          # todo este bloque solo se usa con app.mail.provider=smtp. Sin valores, Mailpit (1025)
     port: ${MAIL_PORT:1025}
     username: ${MAIL_USER:}
     password: ${MAIL_PASSWORD:}
@@ -92,11 +92,11 @@ app:
     max-registrations: ${RATE_LIMIT_MAX_REGISTRATIONS:10}   # cuentas nuevas por hora desde una misma dirección IP
   frontend-url: ${FRONTEND_URL:http://localhost:4200}   # base de los enlaces de invitación y recuperación
   mail:
-    enabled: ${MAIL_ENABLED:false}        # false: los correos solo se escriben en el log (desarrollo). true: se envían por SMTP
-    from: ${MAIL_FROM:no-reply@finanzas.local}
-    provider: ${MAIL_PROVIDER:smtp}       # smtp, o brevo: por su API web, donde el servidor no deja salir SMTP
-    api-url: ${MAIL_API_URL:https://api.brevo.com}
-    api-key: ${MAIL_API_KEY:}
+    enabled: ${MAIL_ENABLED:false}        # false: los correos solo se escriben en el log. true: se envían. En prod siempre es true
+    from: ${MAIL_FROM:no-reply@finanzas.local}   # el remitente. En prod es obligatorio; con brevo, verificado en su web
+    provider: ${MAIL_PROVIDER:smtp}       # por dónde salen. smtp: con spring.mail (Gmail, Mailpit). brevo: por su API web, con api-key
+    api-url: ${MAIL_API_URL:https://api.brevo.com}   # solo con brevo. No hace falta cambiarla
+    api-key: ${MAIL_API_KEY:}             # solo con brevo: la clave de su API, no la de SMTP
   identity:
     # JWT firmado con RS256 (RSA 2048). Privada en PKCS#8 ("BEGIN PRIVATE KEY") y pública en X.509 ("BEGIN PUBLIC KEY").
     jwt-private-key-location: ${JWT_PRIVATE_KEY_LOCATION:keys/jwt-private.pem}
