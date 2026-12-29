@@ -26,7 +26,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * así: que las rutas son las del contrato, y las cabeceras y límites que pone el servidor.
  */
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.recurring.job-enabled=false",
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.rate-limit.max-registrations=1000", "app.recurring.job-enabled=false",
         "app.cleanup.job-enabled=false", "app.mail.enabled=false", "app.frontend-url=https://finanzas.ejemplo.pe", "app.rate-limit.max-requests=3"})
 class FinanzasApiApplicationTests {
 

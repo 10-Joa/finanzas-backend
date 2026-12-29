@@ -22,7 +22,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** Cuotas dentro del pago de la tarjeta, por HTTP y con PostgreSQL: saldos, copias antiguas y qué pasa al borrar el pago. */
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.recurring.job-enabled=false",
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.rate-limit.max-registrations=1000", "app.recurring.job-enabled=false",
         "app.cleanup.job-enabled=false", "app.mail.enabled=false", "app.identity.email-verification=false"})
 class MarkInstallmentTest {
 

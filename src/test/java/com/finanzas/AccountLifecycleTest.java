@@ -25,7 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** Archivar, reactivar y borrar una cuenta con sus movimientos, por HTTP y con PostgreSQL: aquí sí se ve si algo queda a medias. */
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.recurring.job-enabled=false",
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.rate-limit.max-registrations=1000", "app.recurring.job-enabled=false",
         "app.cleanup.job-enabled=false", "app.mail.enabled=false", "app.identity.email-verification=false"})
 class AccountLifecycleTest {
 
