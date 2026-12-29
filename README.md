@@ -38,7 +38,7 @@ El contrato describe los 131 endpoints, todos implementados. Cómo configurarlo 
 
 ## Prueba piloto
 
-`bash piloto/piloto.sh` levanta la web, el API y la base como si estuvieran publicados, en http://localhost:8081 y con sus propios datos: `piloto/README.md`.
+`bash piloto/piloto.sh` levanta la web, el API y la base como si estuvieran publicados, en http://localhost:8081 y con sus propios datos: `piloto/README.md`. Sus datos se guardan con `bash piloto/piloto.sh copia` y se recuperan con `bash piloto/piloto.sh restaurar`.
 
 ## Estructura
 

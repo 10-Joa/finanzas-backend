@@ -19,6 +19,7 @@ Con Docker Desktop encendido, los dos repositorios en la misma carpeta y desde *
 | `bash piloto/piloto.sh actualizar` | Le pasa tu código actual, del backend y de la web |
 | `bash piloto/piloto.sh detener` | Lo apaga. Los datos se quedan |
 | `bash piloto/piloto.sh copia` | Guarda una copia de la base |
+| `bash piloto/piloto.sh restaurar` | Vuelve a la última copia |
 | `bash piloto/piloto.sh correo` | Vuelve a tomar los datos del correo del `.env` |
 | `bash piloto/piloto.sh estado` | Qué está encendido |
 | `bash piloto/piloto.sh registro` | Los logs del backend, en vivo |
@@ -36,11 +37,42 @@ En el día a día bastan dos: el primero para encender y `actualizar` cuando hay
 - Es lo mismo que apagar el grupo `finanzas-piloto` en Docker Desktop. También se puede volver a encender desde allí.
 - Si no lo detienes, se enciende solo al abrir Docker Desktop.
 
-### `copia`
+### Guardar y restaurar una copia
 
-- Guarda toda la base en un archivo, en `backups/piloto/`, con la fecha en el nombre. Quedan las 14 últimas y no se suben.
-- `actualizar` ya hace una. A mano, úsala antes de algo delicado: borrar muchos datos o cambiar algo desde DBeaver.
-- Solo guarda: no se carga sola. Cómo cargarla en una base vacía: `db/README.md`.
+En Git Bash, desde `finanzas-backend` y con Docker Desktop abierto.
+
+**1. Guardar** (`copia`), con el piloto encendido:
+
+```bash
+bash piloto/piloto.sh copia
+```
+
+Al terminar dice el nombre del archivo, por ejemplo `backups/piloto/finanzas-20261228-225220.dump`: el día y la hora en que se hizo.
+
+**2. Ver qué copias hay:**
+
+```bash
+ls backups/piloto
+```
+
+**3. Restaurar** (`restaurar`) la última, o la que elijas por su nombre:
+
+```bash
+bash piloto/piloto.sh restaurar
+bash piloto/piloto.sh restaurar finanzas-20261228-225220.dump
+```
+
+Dice qué copia va a usar y pide escribir `si`. Con cualquier otra respuesta no cambia nada. Al terminar muestra `Restaurado:` y el piloto queda encendido.
+
+**Qué hay que saber:**
+
+- Restaurar devuelve **toda** la base a ese momento: lo anotado después deja de verse. No hay que vaciar nada antes.
+- **Para deshacerlo**, ejecuta `restaurar` otra vez, sin nombre: antes de cambiar nada se guarda lo que había, y esa pasa a ser la última copia.
+- Si la copia está dañada o algo falla antes del cambio, los datos se quedan como estaban.
+- Cierra las conexiones que miren la base, como DBeaver. Después hay que volver a conectarse.
+- `actualizar` ya guarda una copia. A mano, hazla antes de algo delicado: borrar muchos datos o cambiar algo desde DBeaver.
+- Quedan las 14 últimas y no se suben. Tienen los datos sin cifrar.
+- El `.dump` no se abre como texto ni en DBeaver: solo sirve para restaurar.
 
 ### `registro`
 
@@ -66,6 +98,8 @@ Aquí siempre hay que confirmar el correo, como en producción. La primera vez, 
 - **Sin ella**, los guarda Mailpit: se leen en http://localhost:8026 y no llegan a nadie.
 
 Si cambias los datos del correo en el `.env`, por ejemplo de Gmail a Brevo, ejecuta `bash piloto/piloto.sh correo`: los copia y reinicia el API. Solo toma las líneas `MAIL_…`; el resto del `.env` no afecta al piloto. Así se prueba Brevo antes de publicar.
+
+No escribas las líneas `MAIL_…` en `piloto/.env`: ese comando las sustituye por las del `.env` del backend. `MAIL_ENABLED` tampoco cuenta aquí: con el perfil `prod` el correo está siempre encendido.
 
 ## Datos
 
