@@ -1,4 +1,5 @@
 package com.finanzas.reports.adapter.in.web;
+import com.finanzas.identity.api.VerifiedEmail;
 
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.reports.adapter.in.web.dto.CategoryReportResponse;
@@ -53,18 +54,21 @@ class ReportController {
     private final GetNetSavingsQuery netSavings;
     private final GetCommitmentsQuery commitments;
     private final ExportTransactionsQuery export;
+    private final VerifiedEmail verified;
     private final RequestLimiter exports;
     /** Cada una ocupa una conexión a la base mientras se escribe. */
     private final Turns exporting = new Turns(2, 1, "Hay varias descargas en curso. Prueba en unos segundos");
 
     ReportController(GetWeeklyReportQuery weekly, GetMonthlyReportQuery monthly, GetCategoryReportQuery categories,
-                     GetNetSavingsQuery netSavings, GetCommitmentsQuery commitments, ExportTransactionsQuery export, Clock clock) {
+                     GetNetSavingsQuery netSavings, GetCommitmentsQuery commitments, ExportTransactionsQuery export, Clock clock,
+                     VerifiedEmail verified) {
         this.weekly = weekly;
         this.monthly = monthly;
         this.categories = categories;
         this.netSavings = netSavings;
         this.commitments = commitments;
         this.export = export;
+        this.verified = verified;
         this.exports = new RequestLimiter(clock, MAX_EXPORTS, Duration.ofMinutes(10));
     }
 
@@ -112,6 +116,10 @@ class ReportController {
     Mono<ResponseEntity<Flux<DataBuffer>>> export(@CurrentWorkspace WorkspaceAccess access,
                                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                               @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return verified.toDownload(access.userId()).then(Mono.defer(() -> csv(access, from, to)));
+    }
+
+    private Mono<ResponseEntity<Flux<DataBuffer>>> csv(WorkspaceAccess access, LocalDate from, LocalDate to) {
         String person = access.userId().value().toString();
         exports.use(person).ifPresent(wait -> {
             throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",

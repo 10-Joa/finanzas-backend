@@ -101,13 +101,14 @@
               }
             ],
             "url": {
-              "raw": "{{serverUrl}}/actuator/health",
+              "raw": "{{serverUrl}}/actuator/health/readiness",
               "host": [
                 "{{serverUrl}}"
               ],
               "path": [
                 "actuator",
-                "health"
+                "health",
+                "readiness"
               ]
             },
             "description": "Público. Comprueba que el servidor y la base están arriba.",

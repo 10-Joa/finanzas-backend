@@ -17,6 +17,7 @@ import com.finanzas.identity.support.RecordingEmailPort;
 import com.finanzas.identity.support.SequentialOpaqueTokens;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.identity.support.TestProperties;
+import com.finanzas.shared.application.UsageStore;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.TooManyRequestsException;
@@ -28,6 +29,7 @@ import reactor.core.publisher.Mono;
 class PasswordRecoveryServiceTest {
 
     private final TestClock clock = new TestClock();
+    private final EmailQuota quota = new EmailQuota(TestProperties.defaults(), clock, UsageStore.NONE);
     private final SequentialOpaqueTokens opaque = new SequentialOpaqueTokens();
     private final InMemoryUserRepository users = new InMemoryUserRepository();
     private final InMemoryRefreshTokenRepository refreshTokens = new InMemoryRefreshTokenRepository();
@@ -35,7 +37,7 @@ class PasswordRecoveryServiceTest {
     private final RecordingEmailPort email = new RecordingEmailPort();
     private final FakePasswordHasher hasher = new FakePasswordHasher();
     private final SessionIssuer sessions = new SessionIssuer(new FakeTokenIssuer(), opaque, refreshTokens, TestProperties.defaults(), clock);
-    private final ForgotPasswordService forgot = new ForgotPasswordService(users, resetTokens, opaque, email, TestProperties.defaults(), clock);
+    private final ForgotPasswordService forgot = new ForgotPasswordService(users, resetTokens, opaque, email, quota, TestProperties.defaults(), clock, UsageStore.NONE);
     private final InMemoryLoginAttemptTracker attempts = new InMemoryLoginAttemptTracker(TestProperties.defaults(), clock);
     private final ResetPasswordService reset = new ResetPasswordService(resetTokens, users, refreshTokens, hasher, opaque,
             new PassThroughTransactionRunner(), clock, attempts);
@@ -85,7 +87,7 @@ class PasswordRecoveryServiceTest {
     @Test
     void forgot_responde_sin_esperar_a_que_salga_el_correo() {
         existingUser();
-        ForgotPasswordService slow = new ForgotPasswordService(users, resetTokens, opaque, message -> Mono.never(), TestProperties.defaults(), clock);
+        ForgotPasswordService slow = new ForgotPasswordService(users, resetTokens, opaque, message -> Mono.never(), quota, TestProperties.defaults(), clock, UsageStore.NONE);
         slow.requestReset("ana@correo.com").block(Duration.ofSeconds(2));
         assertThat(resetTokens.count()).isEqualTo(1);
     }
@@ -94,7 +96,7 @@ class PasswordRecoveryServiceTest {
     void forgot_no_revela_que_el_correo_fallo() {
         existingUser();
         ForgotPasswordService broken = new ForgotPasswordService(users, resetTokens, opaque, message -> Mono.error(new IllegalStateException("smtp caído")),
-                TestProperties.defaults(), clock);
+                quota, TestProperties.defaults(), clock, UsageStore.NONE);
         broken.requestReset("ana@correo.com").block();
         assertThat(resetTokens.count()).isEqualTo(1);
     }
@@ -109,6 +111,26 @@ class PasswordRecoveryServiceTest {
         clock.advance(Duration.ofHours(1));
         forgot.requestReset("ana@correo.com").block();
         assertThat(resetTokens.count()).isEqualTo(6);
+    }
+
+    @Test
+    void forgot_tampoco_en_todo_un_dia() {
+        existingUser();
+        for (int hour = 0; hour < 24; hour++) {
+            forgot.requestReset("ana@correo.com").block();
+            forgot.requestReset("ana@correo.com").block();
+            clock.advance(Duration.ofMinutes(59));
+        }
+        assertThat(resetTokens.count()).isEqualTo(ForgotPasswordService.MAX_PER_EMAIL_DAILY);
+    }
+
+    @Test
+    void entre_todos_no_se_gastan_los_correos_del_proveedor() {
+        for (int i = 0; i < EmailQuota.MAX_RECOVERIES + 5; i++) {
+            users.save(User.register(new EmailAddress("p" + i + "@correo.com"), FakePasswordHasher.hashOf("MiClave2026"), "Persona")).block();
+            forgot.requestReset("p" + i + "@correo.com").block();
+        }
+        assertThat(resetTokens.count()).isEqualTo(EmailQuota.MAX_RECOVERIES);
     }
 
     @Test

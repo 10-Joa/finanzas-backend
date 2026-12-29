@@ -853,6 +853,29 @@ class AccountDeletionTest {
         assertThat(accounts.remindDue().block()).isZero();
     }
 
+    /** Publicado, el servidor duerme si nadie lo usa: la fecha puede pasar con él apagado. */
+    @Test
+    void si_no_se_pudo_recordar_a_tiempo_se_aplaza_y_se_avisa_antes_de_borrar() {
+        request(ana, List.of(delete(ana.space())));
+        sql("UPDATE users SET email_verified_at = now(), deletion_at = now() - interval '1 day' WHERE id = '" + ana.id() + "'");
+        assertThat(accounts.remindDue().block()).isOne();
+        accounts.eraseDue().block();
+        assertThat(count("users", "id = '" + ana.id() + "' AND disabled_at IS NULL AND deletion_reminded_at IS NOT NULL "
+                + "AND deletion_at BETWEEN now() + interval '71 hours' AND now() + interval '73 hours'")).isOne();
+        letTimePass(ana);
+        assertThat(count("users", "id = '" + ana.id() + "' AND disabled_at IS NOT NULL")).isOne();
+    }
+
+    /** Sin un correo confirmado no hay a quién avisar. */
+    @Test
+    void sin_correo_confirmado_se_borra_en_su_fecha() {
+        request(ana, List.of(delete(ana.space())));
+        sql("UPDATE users SET email_verified_at = NULL, deletion_at = now() - interval '1 day' WHERE id = '" + ana.id() + "'");
+        accounts.remindDue().block();
+        accounts.eraseDue().block();
+        assertThat(count("users", "id = '" + ana.id() + "' AND disabled_at IS NOT NULL")).isOne();
+    }
+
     /** Dos cosas a la vez sobre los mismos miembros: pase lo que pase, el espacio conserva un dueño, y uno solo. */
     @Test
     void pasar_un_espacio_a_quien_se_va_en_ese_momento_no_lo_deja_sin_dueno() {

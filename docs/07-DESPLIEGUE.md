@@ -30,6 +30,7 @@ Con `SPRING_PROFILES_ACTIVE=prod`, si falta una obligatoria el API no arranca y 
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD` | Con `smtp` | El servidor de correo |
 | `MAIL_API_KEY` | Con `brevo` | La clave de su API |
 | `PORT` | No | Puerto donde escucha (8080). Algunos servicios la ponen solos |
+| `RECURRING_JOB_INITIAL_DELAY` | No | Cuánto espera tras arrancar para revisar los fijos (20 segundos) |
 | `RECURRING_JOB_INTERVAL` | No | Cada cuánto se revisan los fijos (15 minutos) |
 | `DAILY_EMAILS` | No | Correos al día (70). Por debajo del tope del proveedor |
 
@@ -50,12 +51,14 @@ openssl pkey -in private.pem -pubout -out public.pem
 - **Dónde va cada parte:** web en Vercel, API en Render y base en Neon, los dos últimos en Virginia. La web llama directo al API, sin proxy: por eso `FRONTEND_URL` debe ser exacta (CORS).
 - **A demanda:** Render duerme el API a los 15 minutos sin uso y no se le visita para evitarlo. La web espera en `/actuator/health/liveness`, que por eso acepta llamadas desde `FRONTEND_URL`.
 - **`TRUSTED_PROXIES`:** hay que medirlo en el servicio elegido, porque depende de cuántos intermediarios añaden su dirección. Con un número de menos, todos comparten el límite de intentos; con uno de más, cualquiera puede evitarlo.
-- **Vigilar que está vivo:** `/actuator/health/liveness`. No consulta la base, así que no la despierta. `/actuator/health` sí.
+- **Vigilar que está vivo:** `/actuator/health/liveness`. No consulta la base, así que no la despierta. `/actuator/health` sí la consulta, y exige sesión.
 - **Poca CPU:** en un contenedor con 0,1 CPU y 512 MB el API tardó 113 segundos en arrancar. Con `JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1 -XX:+UseSerialGC`, 56 segundos.
-- **Mientras duerme** no se generan los fijos ni salen los recordatorios. Se ponen al día al despertar.
+- **Mientras duerme** no se generan los fijos ni salen los recordatorios. Los fijos se ponen al día 20 segundos después de arrancar (`RECURRING_JOB_INITIAL_DELAY`). Si la fecha de borrar una cuenta llegó sin haber avisado, se aplaza 3 días y se avisa.
+- **Límites diarios:** correos, registros y copias cargadas se guardan en la base (`usage_counters`), así que reiniciar no los pone a cero.
+- **Correo confirmado:** hace falta para subir fotos, importar, y cargar o descargar copias y reportes (ADR 0045).
 - **Correo:** si el servicio no deja salir SMTP, `MAIL_PROVIDER=brevo`.
 - **Correo sin dominio propio:** Brevo cambia el remitente por uno suyo (`…@….brevosend.com`). Probado desde el piloto: llega a la bandeja principal. Si a alguien le cae en spam, hace falta un dominio.
-- **Copias de la base:** `db/respaldo.sh` y `db/restaurar.sh`. Nunca como archivos de una CI pública.
+- **Copias de la base:** `db/respaldo.sh` y `db/restaurar.sh`. Una por semana y otra antes de publicar una migración. Nunca como archivos de una CI pública.
 
 ## 5. Con qué se comprobó
 

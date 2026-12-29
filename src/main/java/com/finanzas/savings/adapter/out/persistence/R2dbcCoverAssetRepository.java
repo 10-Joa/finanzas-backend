@@ -35,6 +35,16 @@ class R2dbcCoverAssetRepository implements CoverAssetRepository {
     }
 
     @Override
+    public Mono<Long> sizeOfOthers(SavingsGoal goal) {
+        return db.sql("SELECT pg_advisory_xact_lock(hashtext('fotos'), hashtext(:ws))").bind("ws", goal.workspaceId().value().toString())
+                .fetch().rowsUpdated()
+                .then(db.sql("SELECT coalesce(sum(a.size_bytes), 0)::bigint AS n FROM assets a WHERE a.workspace_id = :ws "
+                                + "AND NOT EXISTS (SELECT 1 FROM savings_goals g WHERE g.id = :goal AND g.cover_asset_id = a.id)")
+                        .bind("ws", goal.workspaceId().value()).bind("goal", goal.id())
+                        .map(row -> row.get("n", Long.class)).one());
+    }
+
+    @Override
     public Mono<Void> replace(SavingsGoal goal, CoverAsset cover) {
         UUID ws = goal.workspaceId().value();
         Mono<Long> asset = db.sql("INSERT INTO assets (id, workspace_id, kind, mime, size_bytes) "

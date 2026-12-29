@@ -248,11 +248,19 @@ class DeleteAccountService implements DeleteAccountUseCase, EraseDueAccountsUseC
                 .collect(Collectors.groupingBy(Map.Entry::getValue, LinkedHashMap::new, Collectors.mapping(Map.Entry::getKey, Collectors.toList())));
     }
 
+    /** El servidor pudo estar apagado los últimos días: nadie pierde su cuenta sin el aviso prometido. */
+    private Mono<Void> giveTime() {
+        return deletions.giveTimeToRemind(clock.instant(), clock.instant().plus(REMIND_BEFORE))
+                .filter(late -> late > 0)
+                .doOnNext(late -> log.warn("Eliminaciones aplazadas por no haberse podido recordar a tiempo: {}", late))
+                .then();
+    }
+
     /** Con un plazo más corto que el aviso, basta con el correo de cuando la pidió. */
     @Override
     public Mono<Long> remindDue() {
         return Flux.defer(() -> properties.deletionGrace().compareTo(REMIND_BEFORE) <= 0 ? Flux.<UserId>empty()
-                        : deletions.findToRemind(clock.instant(), clock.instant().plus(REMIND_BEFORE)))
+                        : giveTime().thenMany(Flux.defer(() -> deletions.findToRemind(clock.instant(), clock.instant().plus(REMIND_BEFORE)))))
                 .concatMap(users::findById)
                 .filter(user -> user.deletionAt() != null)
                 .concatMap(user -> notices.remind(user).filter(sent -> sent)

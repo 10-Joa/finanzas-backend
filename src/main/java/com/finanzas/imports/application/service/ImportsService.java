@@ -1,6 +1,7 @@
 package com.finanzas.imports.application.service;
 
 import com.finanzas.identity.api.RoleGuard;
+import com.finanzas.identity.api.VerifiedEmail;
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.imports.application.port.in.CleanUpImportsUseCase;
@@ -60,6 +61,7 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
     /** Los que se están recibiendo: ocupan disco. */
     private final Turns receiving = new Turns(8, 2, BUSY);
     private final RequestLimiter uploads;
+    private final VerifiedEmail verified;
     private final ImportRepository imports;
     private final ImportParser parser;
     private final LedgerCatalog catalog;
@@ -69,8 +71,9 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
     private final Clock clock;
 
     ImportsService(ImportRepository imports, ImportParser parser, LedgerCatalog catalog, TransactionImporter importer,
-                   TransactionRunner tx, ChangeLog changes, Clock clock) {
+                   TransactionRunner tx, ChangeLog changes, Clock clock, VerifiedEmail verified) {
         this.uploads = new RequestLimiter(clock, MAX_UPLOADS, Duration.ofMinutes(10));
+        this.verified = verified;
         this.imports = imports;
         this.parser = parser;
         this.catalog = catalog;
@@ -85,22 +88,26 @@ class ImportsService implements ImportsUseCase, CleanUpImportsUseCase {
     public Mono<ImportBatch> upload(WorkspaceAccess access, Mono<UploadedFile> file) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
-            uploads.use(access.userId().value().toString()).ifPresent(wait -> {
-                throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
-                        "Demasiadas importaciones seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
-            });
-            String person = access.userId().value().toString();
-            // El segundo turno se pide con el archivo ya recibido: así una conexión lenta no lo ocupa
-            return receiving.with(person, file).switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta el archivo")))
-                    .flatMap(uploaded -> inMemory.with(person, uploaded.content()
-                            .flatMap(content -> Mono.fromCallable(() -> parser.parse(content)).subscribeOn(PARSING))
-                            .flatMap(table -> analyze(access, table))
-                            .flatMap(rows -> {
-                                ImportBatch batch = ImportBatch.previewed(access.workspaceId(), uploaded.name(), access.userId(), rows);
-                                return tx.inTransaction(imports.save(batch, rows)).thenReturn(batch);
-                            })));
+            return verified.toUpload(access.userId()).then(Mono.defer(() -> receive(access, file)));
         }).doOnSuccess(batch -> log.info("Archivo analizado user={} workspace={} lote={} filas={} válidas={}",
                 access.userId().value(), access.workspaceId().value(), batch.id(), batch.totalRows(), batch.okRows()));
+    }
+
+    private Mono<ImportBatch> receive(WorkspaceAccess access, Mono<UploadedFile> file) {
+        uploads.use(access.userId().value().toString()).ifPresent(wait -> {
+            throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
+                    "Demasiadas importaciones seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
+        });
+        String person = access.userId().value().toString();
+        // El segundo turno se pide con el archivo ya recibido: así una conexión lenta no lo ocupa
+        return receiving.with(person, file).switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta el archivo")))
+                .flatMap(uploaded -> inMemory.with(person, uploaded.content()
+                        .flatMap(content -> Mono.fromCallable(() -> parser.parse(content)).subscribeOn(PARSING))
+                        .flatMap(table -> analyze(access, table))
+                        .flatMap(rows -> {
+                            ImportBatch batch = ImportBatch.previewed(access.workspaceId(), uploaded.name(), access.userId(), rows);
+                            return tx.inTransaction(imports.save(batch, rows)).thenReturn(batch);
+                        })));
     }
 
     @Override

@@ -10,6 +10,7 @@ import com.finanzas.identity.domain.Workspace;
 import com.finanzas.identity.support.Expect;
 import com.finanzas.identity.support.InMemoryEmailVerificationTokenRepository;
 import com.finanzas.identity.support.TestProperties;
+import com.finanzas.shared.application.UsageStore;
 import com.finanzas.shared.domain.ForbiddenException;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.TooManyRequestsException;
@@ -23,8 +24,8 @@ class VerifyEmailServiceTest {
     private final Scenario s = new Scenario();
     private final InMemoryEmailVerificationTokenRepository links = new InMemoryEmailVerificationTokenRepository();
     private final EmailVerificationSender sender = new EmailVerificationSender(links, s.tokens, s.emails, TestProperties.defaults(), s.clock,
-            new EmailQuota(TestProperties.defaults(), s.clock));
-    private final VerifyEmailService service = new VerifyEmailService(s.users, links, s.tokens, sender, s.tx, s.clock);
+            new EmailQuota(TestProperties.defaults(), s.clock, UsageStore.NONE));
+    private final VerifyEmailService service = new VerifyEmailService(s.users, links, s.tokens, sender, s.tx, s.clock, UsageStore.NONE);
     private final User eva = unverified("eva@correo.com");
 
     private User unverified(String email) {
@@ -91,8 +92,8 @@ class VerifyEmailServiceTest {
     @Test
     void si_el_correo_no_sale_lo_dice() {
         EmailVerificationSender broken = new EmailVerificationSender(links, s.tokens, m -> Mono.error(new IllegalStateException("x")), TestProperties.defaults(), s.clock,
-                new EmailQuota(TestProperties.defaults(), s.clock));
-        assertThat(new VerifyEmailService(s.users, links, s.tokens, broken, s.tx, s.clock).resend(eva.id()).block()).isFalse();
+                new EmailQuota(TestProperties.defaults(), s.clock, UsageStore.NONE));
+        assertThat(new VerifyEmailService(s.users, links, s.tokens, broken, s.tx, s.clock, UsageStore.NONE).resend(eva.id()).block()).isFalse();
     }
 
     @Test

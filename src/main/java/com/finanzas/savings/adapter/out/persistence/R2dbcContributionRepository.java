@@ -2,6 +2,7 @@ package com.finanzas.savings.adapter.out.persistence;
 
 import com.finanzas.savings.application.port.out.ContributionRepository;
 import com.finanzas.savings.domain.Contribution;
+import com.finanzas.savings.domain.GoalTotal;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.WorkspaceId;
 import io.r2dbc.spi.Readable;
@@ -91,6 +92,17 @@ class R2dbcContributionRepository implements ContributionRepository {
                 .bind("transaction", transactionId)
                 .map(row -> row.get("found", Boolean.class))
                 .one();
+    }
+
+    @Override
+    public Flux<GoalTotal> totals(WorkspaceId workspaceId, LocalDate from, LocalDate to) {
+        return db.sql("SELECT c.goal_id, SUM(c.amount) AS total FROM savings_contributions c "
+                        + "JOIN savings_goals g ON g.id = c.goal_id AND g.workspace_id = c.workspace_id AND g.deleted_at IS NULL "
+                        + "WHERE c.workspace_id = :ws AND c.date BETWEEN :from AND :to AND c.deleted_at IS NULL "
+                        + "GROUP BY c.goal_id ORDER BY c.goal_id")
+                .bind("ws", workspaceId.value()).bind("from", from).bind("to", to)
+                .map(row -> new GoalTotal(row.get("goal_id", UUID.class), row.get("total", BigDecimal.class)))
+                .all();
     }
 
     @Override

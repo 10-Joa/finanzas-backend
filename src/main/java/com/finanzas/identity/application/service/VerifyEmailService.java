@@ -7,6 +7,7 @@ import com.finanzas.identity.application.port.out.UserRepository;
 import com.finanzas.identity.domain.User;
 import com.finanzas.shared.application.RequestLimiter;
 import com.finanzas.shared.application.TransactionRunner;
+import com.finanzas.shared.application.UsageStore;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UserId;
@@ -39,14 +40,14 @@ class VerifyEmailService implements VerifyEmailUseCase {
     private final RequestLimiter perUser;
 
     VerifyEmailService(UserRepository users, EmailVerificationTokenRepository tokens, OpaqueTokens opaqueTokens,
-                       EmailVerificationSender sender, TransactionRunner tx, Clock clock) {
+                       EmailVerificationSender sender, TransactionRunner tx, Clock clock, UsageStore usage) {
         this.users = users;
         this.tokens = tokens;
         this.opaqueTokens = opaqueTokens;
         this.sender = sender;
         this.tx = tx;
         this.clock = clock;
-        this.perUser = new RequestLimiter(clock, MAX_PER_DAY, Duration.ofDays(1));
+        this.perUser = RequestLimiter.remembered(usage, "confirmaciones", clock, MAX_PER_DAY, Duration.ofDays(1));
     }
 
     @Override

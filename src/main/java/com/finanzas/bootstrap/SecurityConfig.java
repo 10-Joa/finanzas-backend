@@ -42,7 +42,8 @@ class SecurityConfig {
         "/api/v1/invitations/preview", "/api/v1/invitations/decline"
     };
     private static final String[] PUBLIC_GET = {
-        "/actuator/health", "/actuator/health/**",
+        // Sin /actuator/health: consulta la base, y visitarla la mantendría despierta gastando sus horas
+        "/actuator/health/liveness", "/actuator/health/readiness",
         "/swagger-ui.html", "/swagger-ui/**", "/openapi.yaml", "/v3/api-docs/**", "/webjars/**"
     };
 

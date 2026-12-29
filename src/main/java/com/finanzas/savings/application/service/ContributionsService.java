@@ -12,12 +12,14 @@ import com.finanzas.savings.application.port.in.ContributionsUseCase;
 import com.finanzas.savings.application.port.out.ContributionRepository;
 import com.finanzas.savings.application.port.out.GoalRepository;
 import com.finanzas.savings.domain.Contribution;
+import com.finanzas.savings.domain.GoalTotal;
 import com.finanzas.savings.domain.SavingsGoal;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.application.RequestLanguage;
 import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ConflictException;
+import com.finanzas.shared.domain.DateRange;
 import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.Money;
 import com.finanzas.shared.domain.NotFoundException;
@@ -27,6 +29,8 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,6 +72,23 @@ class ContributionsService implements ContributionsUseCase {
             return goals.findById(access.workspaceId(), goalId).switchIfEmpty(notFound())
                     .flatMapMany(goal -> contributions.findByGoal(access.workspaceId(), goalId));
         });
+    }
+
+    @Override
+    public Flux<GoalTotal> totals(WorkspaceAccess access, String month) {
+        return Flux.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.VIEWER);
+            DateRange range = DateRange.ofMonth(parse(month));
+            return contributions.totals(access.workspaceId(), range.from(), range.to());
+        });
+    }
+
+    private static YearMonth parse(String month) {
+        try {
+            return YearMonth.parse(month == null ? "" : month);
+        } catch (DateTimeParseException e) {
+            throw new ValidationException("month", "Indica el mes como AAAA-MM, por ejemplo 2026-12");
+        }
     }
 
     /**

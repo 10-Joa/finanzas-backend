@@ -28,8 +28,11 @@ class RecurringTransactionsJob {
         this.generate = generate;
     }
 
-    /** Bloquea el hilo de tareas (no uno de WebFlux): así una ejecución nunca se cruza con la siguiente. */
-    @Scheduled(fixedDelayString = "${app.recurring.job-interval}", initialDelayString = "${app.recurring.job-interval}")
+    /**
+     * Empieza al poco de arrancar: publicado, el servidor duerme y esperar un intervalo entero dejaría los fijos sin anotar.
+     * Bloquea el hilo de tareas (no uno de WebFlux): así una ejecución nunca se cruza con la siguiente.
+     */
+    @Scheduled(fixedDelayString = "${app.recurring.job-interval}", initialDelayString = "${app.recurring.initial-delay}")
     void run() {
         String requestId = UUID.randomUUID().toString();
         try {

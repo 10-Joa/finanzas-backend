@@ -1,5 +1,5 @@
 -- =====================================================================
--- finanzas-schema.sql : crea TODA la base de Finanzas Personales, de la V1 a la V19, sin arrancar el backend.
+-- finanzas-schema.sql : crea TODA la base de Finanzas Personales, de la V1 a la V20, sin arrancar el backend.
 -- Lo escribe db/generar.py a partir de las migraciones: no lo edites a mano.
 --
 -- Necesita una base vacía. Cómo crearla y ejecutar esto, paso a paso: db/README.md
@@ -788,5 +788,30 @@ ALTER TABLE users ADD COLUMN deletion_reminded_at timestamptz;
 
 INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
 SELECT coalesce(max(installed_rank), 0) + 1, '19', 'installments limit and deletion reminder', 'SQL', 'V19__installments_limit_and_deletion_reminder.sql', -924527689, current_user, 0, true FROM flyway_schema_history;
+
+
+-- ---------------------------------------------------------------------
+-- V20__usage_counters_and_goal_photos.sql
+-- ---------------------------------------------------------------------
+-- Lo usado de los límites diarios (correos, cargas de copias): sin esto, cada reinicio del servidor los pondría a cero.
+CREATE TABLE usage_counters (
+    limiter      varchar(40)  NOT NULL,
+    key_hash     varchar(64)  NOT NULL,   -- nunca el correo ni la dirección IP: solo su huella
+    window_start timestamptz  NOT NULL,
+    uses         integer      NOT NULL,
+    PRIMARY KEY (limiter, key_hash)
+);
+
+-- Las fotos de metas ya borradas, que no se ven en ningún sitio y ocupan espacio. Desde ahora se van con la meta.
+WITH gone AS (
+    UPDATE savings_goals SET cover_asset_id = NULL
+    WHERE deleted_at IS NOT NULL AND cover_asset_id IS NOT NULL
+    RETURNING id
+)
+SELECT count(*) FROM gone;
+DELETE FROM assets a WHERE a.kind = 'GOAL_COVER' AND NOT EXISTS (SELECT 1 FROM savings_goals g WHERE g.cover_asset_id = a.id);
+
+INSERT INTO flyway_schema_history (installed_rank, version, description, type, script, checksum, installed_by, execution_time, success)
+SELECT coalesce(max(installed_rank), 0) + 1, '20', 'usage counters and goal photos', 'SQL', 'V20__usage_counters_and_goal_photos.sql', -1272407297, current_user, 0, true FROM flyway_schema_history;
 
 COMMIT;

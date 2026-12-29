@@ -11,6 +11,9 @@ public interface CoverAssetRepository {
 
     Mono<CoverAsset> findCover(WorkspaceId workspaceId, UUID goalId);
 
+    /** Lo que ocupan las fotos del espacio, sin contar la de {@code goal}. Una subida a la vez por espacio hasta el final de la transacción. */
+    Mono<Long> sizeOfOthers(SavingsGoal goal);
+
     /** Guarda la foto, la pone en la meta y borra la que tenía {@code goal}. Debe ir dentro de una transacción. */
     Mono<Void> replace(SavingsGoal goal, CoverAsset cover);
 

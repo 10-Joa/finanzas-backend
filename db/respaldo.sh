@@ -11,7 +11,7 @@ export PGHOST PGDATABASE PGUSER PGPASSWORD PGPORT="${PGPORT:-5432}" PGSSLMODE="$
 [ "$PGSSLMODE" != verify-full ] || export PGSSLROOTCERT=system
 DIR=${RESPALDO_DIR:-backups}; KEEP=${RESPALDO_GUARDAR:-14}
 [[ $KEEP =~ ^[1-9][0-9]*$ ]] || { echo "RESPALDO_GUARDAR debe ser un número mayor que cero"; exit 1; }
-postgres() { docker run --rm -i ${RESPALDO_RED:+--network "$RESPALDO_RED"} -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE ${PGSSLROOTCERT:+-e PGSSLROOTCERT} postgres:17-alpine "$@"; }
+postgres() { docker run --rm -i ${RESPALDO_RED:+--network "$RESPALDO_RED"} -e PGHOST -e PGPORT -e PGDATABASE -e PGUSER -e PGPASSWORD -e PGSSLMODE ${PGSSLROOTCERT:+-e PGSSLROOTCERT} postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 "$@"; }
 
 umask 077   # tiene los datos de todos: solo la lee quien la crea
 mkdir -p "$DIR"

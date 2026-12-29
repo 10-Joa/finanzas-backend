@@ -31,6 +31,7 @@ import com.finanzas.shared.domain.TooManyRequestsException;
 import com.finanzas.shared.domain.UserId;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
+import com.finanzas.support.AlwaysVerified;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -75,7 +76,7 @@ class ImportsServiceTest {
     private boolean excel;
     private final ImportsService service = new ImportsService(repository, content -> new SourceTable(
             List.of("fecha", "tipo", "monto", "cuenta", "categoria", "nota", "moneda", "cuenta destino"), List.copyOf(file), excel),
-            ledger, ledger, tx, new ChangeLog(events, tx, clock), clock);
+            ledger, ledger, tx, new ChangeLog(events, tx, clock), clock, new AlwaysVerified());
 
     /** El libro mayor de mentira: un monto 666 no se puede registrar; lo registrado con la misma nota es duplicado. */
     private static final class Ledger implements LedgerCatalog, TransactionImporter {

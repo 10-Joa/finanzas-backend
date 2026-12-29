@@ -49,7 +49,7 @@ class BackupTest {
     private static final Pattern UUIDS = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
     /** Lo que no se copia: lo pone el servidor, o solo servía donde estaba. */
     private static final Set<String> NOT_COPIED = Set.of("workspace_id", "created_by", "version", "transactions.metadata", "assets.storage_key");
-    private static final Set<String> OTHER_TABLES = Set.of("users", "workspaces", "memberships", "invitations", "refresh_tokens",
+    private static final Set<String> OTHER_TABLES = Set.of("usage_counters", "users", "workspaces", "memberships", "invitations", "refresh_tokens",
             "password_reset_tokens", "email_verification_tokens", "account_deletion_spaces", "import_batches", "import_rows", "audit_log",
             "flyway_schema_history");
 
@@ -387,6 +387,76 @@ class BackupTest {
                 422, "BACKUP_INVALID");
         assertThat(count("workspaces", "true")).isEqualTo(before);
         assertThat(spaces(ana)).hasSize(1).noneMatch(s -> s.containsKey("deletionAt"));
+    }
+
+    /** Es lo que más ocupa: con un correo inventado nadie debe poder llenar la base. Lo demás se usa sin confirmar. */
+    @Test
+    void los_archivos_exigen_el_correo_confirmado_y_lo_demas_no() {
+        fill(ana.space(), ana.id());
+        String file = download(ana, ana.space());
+        sql("UPDATE users SET email_verified_at = NULL WHERE id = '" + ana.id() + "'");
+        rejected(restore(ana, file, Map.of()), 403, "EMAIL_NOT_VERIFIED");
+        rejected(upload("/imports", "fecha,monto,cuenta\n2026-12-01,5,Efectivo".getBytes(StandardCharsets.UTF_8)), 403, "EMAIL_NOT_VERIFIED");
+        rejected(upload(cover(), PNG), 403, "EMAIL_NOT_VERIFIED");
+        rejected(call(ana, ana.space(), HttpMethod.GET, "/backups").exchange(), 403, "EMAIL_NOT_VERIFIED");
+        rejected(call(ana, ana.space(), HttpMethod.GET, "/reports/export.csv").exchange(), 403, "EMAIL_NOT_VERIFIED");
+        call(ana, ana.space(), HttpMethod.GET, "/savings/goals").exchange().expectStatus().isOk();
+        call(ana, ana.space(), HttpMethod.GET, "/transactions").exchange().expectStatus().isOk();
+        // Quien ya se va siempre puede llevarse sus datos
+        sql("UPDATE users SET deletion_at = now() + interval '5 days' WHERE id = '" + ana.id() + "'");
+        download(ana, ana.space());
+    }
+
+    @Test
+    void las_fotos_tienen_un_tope_por_espacio_y_se_van_con_su_meta() {
+        fill(ana.space(), ana.id());
+        String others = "workspace_id = '" + ana.space() + "' AND kind = 'GOAL_COVER'";
+        sql("INSERT INTO assets (id, workspace_id, kind, mime, size_bytes, created_at) VALUES ('" + UUID.randomUUID() + "', '" + ana.space()
+                + "', 'GOAL_COVER', 'image/png', " + 100 * 1024 * 1024 + ", now())");
+        rejected(upload(cover(), PNG), 422, "FILE_TOO_LARGE");
+        sql("DELETE FROM assets WHERE size_bytes > 50000000 AND " + others);
+        upload(cover(), PNG).expectStatus().isOk();
+        assertThat(count("assets", others)).isOne();
+        call(ana, ana.space(), HttpMethod.DELETE, "/savings/goals/" + ids.get("cusco")).exchange().expectStatus().isNoContent();
+        assertThat(count("assets", others)).isZero();
+        restored(ana, download(ana, ana.space()), Map.of());
+    }
+
+    @Test
+    void lo_aportado_en_un_mes_sale_por_meta_sin_lo_borrado() {
+        fill(ana.space(), ana.id());
+        call(ana, ana.space(), HttpMethod.GET, "/savings/contributions/totals?month=2026-12").exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.length()").isEqualTo(1)
+                .jsonPath("$[0].goalId").isEqualTo(ids.get("cusco"))
+                .jsonPath("$[0].amount").isEqualTo(375.20);
+        call(ana, ana.space(), HttpMethod.GET, "/savings/contributions/totals?month=2026-11").exchange().expectStatus().isOk().expectBody()
+                .jsonPath("$.length()").isEqualTo(0);
+        rejected(call(ana, ana.space(), HttpMethod.GET, "/savings/contributions/totals?month=hoy").exchange(), 400, "VALIDATION_ERROR");
+        rejected(call(beto, ana.space(), HttpMethod.GET, "/savings/contributions/totals?month=2026-12").exchange(), 403, "NOT_A_MEMBER");
+    }
+
+    /** El servidor se duerme a menudo: el límite del día no puede volver a cero. */
+    @Test
+    void las_copias_cargadas_se_recuerdan_en_la_base() throws Exception {
+        String mine = "limiter = 'copias-cargadas' AND uses = 1 AND key_hash = encode(sha256('" + ana.id() + "'::bytea), 'hex')";
+        fill(ana.space(), ana.id());
+        restored(ana, download(ana, ana.space()), Map.of());
+        for (int i = 0; i < 50 && count("usage_counters", mine) == 0; i++) {
+            Thread.sleep(100);   // se guarda en segundo plano
+        }
+        assertThat(count("usage_counters", mine)).isOne();
+    }
+
+    private static final byte[] PNG = {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0};
+
+    private String cover() {
+        return "/savings/goals/" + ids.get("cusco") + "/cover";
+    }
+
+    private WebTestClient.ResponseSpec upload(String path, byte[] content) {
+        MultipartBodyBuilder form = new MultipartBodyBuilder();
+        form.part("file", new ByteArrayResource(content)).filename("archivo");
+        return call(ana, ana.space(), HttpMethod.POST, path).bodyValue(form.build()).exchange();
     }
 
     @Test

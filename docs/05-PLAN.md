@@ -52,6 +52,7 @@ Plantilla de mensaje:
 | 30 | Mensajes y correos en inglés, y el idioma en la cuenta | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G41 y `docs/adr/0042` |
 | 31 | Límites de uso, correcciones de la revisión y perfil de producción | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G42, `docs/adr/0043` y `07-DESPLIEGUE.md` |
 | 32 | Prueba piloto en Docker: web, API y base, como publicadas | **Hecho**. Detalle en `03-BACK.md` G43, `docs/adr/0044` y `piloto/README.md` |
+| 33 | Correcciones de la revisión final: correo confirmado para los archivos, límites que se recuerdan y fijos al despertar | **Hecho**. Detalle en `docs/adr/0045` |
 
 Endpoints del contrato: **131** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22, uno en el 23, uno en el 26, dos en el 27, tres en el 28, uno en el 29 y uno en el 30); **todos implementados**.
 

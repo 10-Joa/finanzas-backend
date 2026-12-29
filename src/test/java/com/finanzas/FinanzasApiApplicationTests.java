@@ -26,7 +26,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  * así: que las rutas son las del contrato, y las cabeceras y límites que pone el servidor.
  */
 @Testcontainers(disabledWithoutDocker = true)
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.recurring.job-enabled=false",
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {"app.rate-limit.max-registrations=1000", "app.recurring.job-enabled=false",
         "app.cleanup.job-enabled=false", "app.mail.enabled=false", "app.frontend-url=https://finanzas.ejemplo.pe", "app.rate-limit.max-requests=3"})
 class FinanzasApiApplicationTests {
 
@@ -96,7 +96,8 @@ class FinanzasApiApplicationTests {
 
     @Test
     void envia_las_cabeceras_de_seguridad_y_no_expone_la_operacion_interna() {
-        client().get().uri("/actuator/health").exchange().expectStatus().isOk()
+        client().get().uri("/actuator/health").exchange().expectStatus().isUnauthorized();   // consulta la base: la despertaría cualquiera
+        client().get().uri("/actuator/health/readiness").exchange().expectStatus().isOk()
                 .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
                 .expectHeader().valueEquals("X-Frame-Options", "DENY")
                 .expectHeader().valueEquals("Referrer-Policy", "no-referrer");

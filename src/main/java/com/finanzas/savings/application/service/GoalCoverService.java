@@ -1,6 +1,7 @@
 package com.finanzas.savings.application.service;
 
 import com.finanzas.identity.api.RoleGuard;
+import com.finanzas.identity.api.VerifiedEmail;
 import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.savings.application.port.in.GoalCoverUseCase;
@@ -34,13 +35,15 @@ class GoalCoverService implements GoalCoverUseCase {
 
     private final RequestLimiter uploads;
     private final Turns receiving = new Turns(6, 2, "Hay varias fotos subiendo. Prueba en unos segundos");
+    private final VerifiedEmail verified;
     private final GoalRepository goals;
     private final CoverAssetRepository covers;
     private final TransactionRunner tx;
     private final ChangeLog changes;
 
-    GoalCoverService(GoalRepository goals, CoverAssetRepository covers, TransactionRunner tx, ChangeLog changes, Clock clock) {
+    GoalCoverService(GoalRepository goals, CoverAssetRepository covers, TransactionRunner tx, ChangeLog changes, Clock clock, VerifiedEmail verified) {
         this.uploads = new RequestLimiter(clock, MAX_UPLOADS, Duration.ofMinutes(10));
+        this.verified = verified;
         this.goals = goals;
         this.covers = covers;
         this.tx = tx;
@@ -54,19 +57,24 @@ class GoalCoverService implements GoalCoverUseCase {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             WorkspaceId ws = access.workspaceId();
             String person = access.userId().value().toString();
-            uploads.use(person).ifPresent(wait -> {
-                throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
-                        "Demasiadas fotos seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
-            });
-            return goals.findById(ws, goalId).switchIfEmpty(notFound())
-                    .then(receiving.with(person, content).switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta la foto"))))
-                    .map(CoverAsset::of)
-                    .flatMap(cover -> tx.inTransaction(goals.findByIdForUpdate(ws, goalId).switchIfEmpty(notFound())
-                            .flatMap(goal -> covers.replace(goal, cover).then(Mono.defer(() -> changes.record(ws, access.userId(), "goal",
-                                    goalId, ChangeLog.UPDATE, Map.of("cover", Map.of("after", cover.mime()))))))
-                            .then(Mono.defer(() -> goals.findById(ws, goalId)))));
+            return verified.toUpload(access.userId()).then(Mono.defer(() -> receive(access, ws, person, goalId, content)));
         }).doOnSuccess(goal -> log.info("Foto de meta actualizada user={} workspace={} meta={}",
                 access.userId().value(), access.workspaceId().value(), goalId));
+    }
+
+    private Mono<SavingsGoal> receive(WorkspaceAccess access, WorkspaceId ws, String person, UUID goalId, Mono<byte[]> content) {
+        uploads.use(person).ifPresent(wait -> {
+            throw new TooManyRequestsException("AUTH_TOO_MANY_ATTEMPTS",
+                    "Demasiadas fotos seguidas. Espera un momento antes de volver a intentar", Math.max(1, wait.toSeconds()));
+        });
+        return goals.findById(ws, goalId).switchIfEmpty(notFound())
+                .then(receiving.with(person, content).switchIfEmpty(Mono.error(() -> new ValidationException("file", "Falta la foto"))))
+                .map(CoverAsset::of)
+                .flatMap(cover -> tx.inTransaction(goals.findByIdForUpdate(ws, goalId).switchIfEmpty(notFound())
+                        .flatMap(goal -> covers.sizeOfOthers(goal).doOnNext(cover::requireRoom)
+                                .then(Mono.defer(() -> covers.replace(goal, cover))).then(Mono.defer(() -> changes.record(ws, access.userId(), "goal",
+                                goalId, ChangeLog.UPDATE, Map.of("cover", Map.of("after", cover.mime()))))))
+                        .then(Mono.defer(() -> goals.findById(ws, goalId)))));
     }
 
     @Override

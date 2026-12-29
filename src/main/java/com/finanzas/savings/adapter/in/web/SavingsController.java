@@ -10,6 +10,7 @@ import com.finanzas.savings.adapter.in.web.dto.GoalPlaceResponse;
 import com.finanzas.savings.adapter.in.web.dto.GoalProfileRequest;
 import com.finanzas.savings.adapter.in.web.dto.GoalRequest;
 import com.finanzas.savings.adapter.in.web.dto.GoalResponse;
+import com.finanzas.savings.adapter.in.web.dto.GoalTotalResponse;
 import com.finanzas.savings.adapter.in.web.dto.SavingsSummaryResponse;
 import com.finanzas.savings.application.port.in.ContributionCommand;
 import com.finanzas.savings.application.port.in.ContributionsUseCase;
@@ -143,6 +144,11 @@ class SavingsController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     Mono<Void> deleteItem(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID goalId, @PathVariable UUID itemId) {
         return details.deleteItem(access, goalId, itemId);
+    }
+
+    @GetMapping("/contributions/totals")
+    Flux<GoalTotalResponse> totals(@CurrentWorkspace WorkspaceAccess access, @RequestParam(required = false) String month) {
+        return contributions.totals(access, month).map(GoalTotalResponse::of);
     }
 
     @GetMapping("/goals/{goalId}/contributions")

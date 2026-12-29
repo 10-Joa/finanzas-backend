@@ -39,7 +39,7 @@ def server(n, label, method, path, tests, headers=None):
 def header(name, value): return "\npm.test('%s', () => pm.expect(pm.response.headers.get('%s')).to.eql('%s'));" % (name, name, value)
 PREFLIGHT = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "authorization,x-workspace-id"}
 security = {"name": "03 · Seguridad del servidor", "item": [
-    server(1, "Salud y cabeceras de seguridad", "GET", "actuator/health", status(200) + header("X-Content-Type-Options", "nosniff") + header("X-Frame-Options", "DENY") + header("Referrer-Policy", "no-referrer")),
+    server(1, "Salud y cabeceras de seguridad", "GET", "actuator/health/readiness", status(200) + header("X-Content-Type-Options", "nosniff") + header("X-Frame-Options", "DENY") + header("Referrer-Policy", "no-referrer")),
     server(2, "Las métricas no son públicas", "GET", "actuator/prometheus", status(401)),
     server(3, "El frontend puede llamar al API", "OPTIONS", "api/v1/transactions", status(200) + header("Access-Control-Allow-Origin", "http://localhost:4200"), {"Origin": "http://localhost:4200", **PREFLIGHT}),
     server(4, "Otra página web no", "OPTIONS", "api/v1/transactions", status(403), {"Origin": "https://otra-pagina.com", **PREFLIGHT}),

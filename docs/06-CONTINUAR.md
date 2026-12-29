@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 32 (prueba piloto en Docker) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 33 (correcciones de la revisión final) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -41,6 +41,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 30 | Mensajes y correos en inglés, y el idioma en la cuenta | Hecho (G41, ADR 0042) |
 | 31 | Límites de uso, correcciones de la revisión y perfil de producción | Hecho (G42, ADR 0043) |
 | 32 | Prueba piloto en Docker: web, API y base, como publicadas | Hecho (G43, ADR 0044) |
+| 33 | Correcciones de la revisión final: correo confirmado para los archivos, límites que se recuerdan y fijos al despertar | Hecho (ADR 0045) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
