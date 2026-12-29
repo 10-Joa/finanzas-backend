@@ -47,6 +47,8 @@ openssl pkey -in private.pem -pubout -out public.pem
 
 ## 4. Antes de publicar, comprobar
 
+- **Dónde va cada parte:** web en Vercel, API en Render y base en Neon, los dos últimos en Virginia. La web llama directo al API, sin proxy: por eso `FRONTEND_URL` debe ser exacta (CORS).
+- **A demanda:** Render duerme el API a los 15 minutos sin uso y no se le visita para evitarlo. La web espera en `/actuator/health/liveness`, que por eso acepta llamadas desde `FRONTEND_URL`.
 - **`TRUSTED_PROXIES`:** hay que medirlo en el servicio elegido, porque depende de cuántos intermediarios añaden su dirección. Con un número de menos, todos comparten el límite de intentos; con uno de más, cualquiera puede evitarlo.
 - **Vigilar que está vivo:** `/actuator/health/liveness`. No consulta la base, así que no la despierta. `/actuator/health` sí.
 - **Poca CPU:** en un contenedor con 0,1 CPU y 512 MB el API tardó 113 segundos en arrancar. Con `JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=1 -XX:+UseSerialGC`, 56 segundos.
@@ -67,4 +69,6 @@ La imagen con el perfil `prod`, 512 MB, una CPU, los dos usuarios de la base y c
 | Memoria después | 250 MB de 512 |
 | Copia, restauración en otra base y rechazo de una base con datos | Correcto |
 
-**Sin comprobar hasta publicar:** el cifrado con la base real (`verify-full`), la lectura de los archivos secretos del servicio y el valor de `TRUSTED_PROXIES`.
+**Certificado de Neon:** comprobado con `psql` y `verify-full`, y su autoridad está entre las de confianza de la imagen de Java.
+
+**Sin comprobar hasta publicar:** el API conectado a la base real, la lectura de los archivos secretos del servicio y el valor de `TRUSTED_PROXIES`.

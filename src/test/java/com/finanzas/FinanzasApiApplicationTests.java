@@ -86,6 +86,15 @@ class FinanzasApiApplicationTests {
     }
 
     @Test
+    void la_web_puede_preguntar_si_el_servidor_ya_desperto() {
+        client().get().uri("/actuator/health/liveness").header("Origin", "https://finanzas.ejemplo.pe").exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals("Access-Control-Allow-Origin", "https://finanzas.ejemplo.pe");
+        client().get().uri("/actuator/health/liveness").header("Origin", "https://otra.pe").exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
     void envia_las_cabeceras_de_seguridad_y_no_expone_la_operacion_interna() {
         client().get().uri("/actuator/health").exchange().expectStatus().isOk()
                 .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")

@@ -62,6 +62,7 @@ class SecurityConfig {
         cors.setMaxAge(Duration.ofHours(1));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/api/**", cors);
+        source.registerCorsConfiguration("/actuator/health/liveness", cors); // la web espera aquí a que el servidor despierte
         return source;
     }
 
