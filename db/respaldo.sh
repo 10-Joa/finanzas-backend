@@ -18,8 +18,8 @@ mkdir -p "$DIR"
 FILE="$DIR/finanzas-$(date +%Y%m%d-%H%M%S).dump"
 trap 'rm -f "$FILE.parcial"' EXIT
 postgres pg_dump --format=custom --no-owner --no-acl > "$FILE.parcial"
-# Una copia que no se puede leer no cuenta, y no debe desplazar a una buena
-postgres pg_restore --list < "$FILE.parcial" | grep -q "TABLE DATA public users" || { echo "La copia no es válida: se descarta"; exit 1; }
+# Una copia que no se puede leer no cuenta, y no debe desplazar a una buena. Sin grep -q: corta la lectura y daría por mala una buena
+postgres pg_restore --list < "$FILE.parcial" | grep "TABLE DATA public users" > /dev/null || { echo "La copia no es válida: se descarta"; exit 1; }
 mv "$FILE.parcial" "$FILE"
 echo "Copia guardada: $FILE ($(du -h "$FILE" | cut -f1))"
 ls -1 "$DIR"/finanzas-*.dump | sort -r | tail -n +$((KEEP + 1)) | while read -r old; do rm -f "$old"; echo "Copia antigua borrada: $old"; done
