@@ -69,7 +69,9 @@ class LedgerScenario {
     final ManageAccountTypesService manageTypes = new ManageAccountTypesService(accountTypes, tx, clock, changes);
     final LedgerCatalogService catalog = new LedgerCatalogService(accounts, accountTypes, categories);
     final AccountQueryService accountQuery = new AccountQueryService(accounts);
-    final ManageStatementsService manageStatements = new ManageStatementsService(accounts, statements, changes);
+    final CardFinder cards = new CardFinder(accounts);
+    final ManageStatementsService manageStatements = new ManageStatementsService(accounts, cards, statements, changes);
+    final ManageExtraCurrencyService extraCurrency = new ManageExtraCurrencyService(accounts, cards, tx, changes);
     final ListCategoriesService listCategories = new ListCategoriesService(categories);
     final ManageCategoriesService manageCategories = new ManageCategoriesService(categories,
             new CategoryUsageGuard(usage, categoryContributors), tx, clock, changes);
@@ -85,7 +87,8 @@ class LedgerScenario {
     final DeleteTransactionService delete = new DeleteTransactionService(remover, tx);
     final PurgeAccountService purge = new PurgeAccountService(accounts, transactions, remover, guard, tx, clock, changes);
     final ConfirmTransactionService confirm = new ConfirmTransactionService(context, transactions, tx, events, clock, changes);
-    final TransactionQueryService transactionQuery = new TransactionQueryService(transactions);
+    final TransactionQueryService transactionQuery = new TransactionQueryService(transactions, accounts);
+    final PayCardService payCard = new PayCardService(cards, accounts, statements, register, tx);
     final AccountBalancesService balances = new AccountBalancesService(context, balanceQuery, lookup);
     final ExchangeRatesService exchangeRates = new ExchangeRatesService(rates, changes);
     final LedgerFacadeService facade = new LedgerFacadeService(register, assembler, accounts, lookup, listCategories,

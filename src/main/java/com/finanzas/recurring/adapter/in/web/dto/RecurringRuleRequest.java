@@ -10,14 +10,15 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** Cuerpo de POST y PUT /recurring-rules. El tipo, las fechas y que el monto sea mayor que cero los valida el dominio. */
+/** Cuerpo de POST y PUT /recurring-rules. El tipo, el día, las fechas y que el monto sea mayor que cero los valida el dominio. */
 public record RecurringRuleRequest(
         @NotBlank @Size(max = 80) String name,
         @NotBlank @Size(max = 20) String type,
         @NotNull @Digits(integer = 12, fraction = 2) BigDecimal amount,
         @NotNull UUID accountId,
         @NotNull UUID categoryId,
-        @NotNull @Min(1) @Max(31) Integer dayOfMonth,
+        @Min(1) @Max(31) Integer dayOfMonth,
+        @Size(max = 20) String dayOfWeek,
         @NotNull LocalDate startDate,
         LocalDate endDate,
         Boolean isEstimated,

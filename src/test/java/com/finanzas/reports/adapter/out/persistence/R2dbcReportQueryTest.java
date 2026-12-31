@@ -14,6 +14,7 @@ import com.finanzas.shared.domain.Language;
 import com.finanzas.shared.domain.WorkspaceId;
 import com.finanzas.support.PostgresDatabase;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.Currency;
 import java.util.List;
@@ -281,7 +282,7 @@ class R2dbcReportQueryTest {
         UUID rule = UUID.randomUUID();
         rule("EXPENSE", "90", cash, 28, "2026-12-28", null, true, rule);
         UUID generated = insert(ws.value(), "2026-12-28", "EXPENSE", "PLANNED", "95", cash, null, expense, null, null);
-        String key = new RecurringRule(rule, ws, "Regla", RuleType.EXPENSE, new BigDecimal("90"), true, cash, expense, 28,
+        String key = new RecurringRule(rule, ws, "Regla", RuleType.EXPENSE, new BigDecimal("90"), true, cash, expense, 28, null,
                 d("2026-01-01"), null, true, d("2026-12-28")).idempotencyKey();   // si cambia su formato, esta prueba avisa
         run("UPDATE transactions SET idempotency_key = '" + key + "' WHERE id = '" + generated + "'");
 
@@ -451,5 +452,20 @@ class R2dbcReportQueryTest {
 
     private void run(String sql) {
         db.sql(sql).fetch().rowsUpdated().block();
+    }
+
+    @Test
+    void una_regla_semanal_cuenta_las_semanas_que_trae_cada_mes() {
+        UUID rule = UUID.randomUUID();
+        rule("EXPENSE", "400", cash, 1, "2026-12-14", null, true, rule);
+        run("UPDATE recurring_rules SET day_of_month = NULL, day_of_week = 1, end_date = '2027-02-15' WHERE id = '" + rule + "'");
+        // Lunes: 14, 21 y 28 de diciembre; 4, 11, 18 y 25 de enero; 1, 8 y 15 de febrero (la última)
+        assertThat(commitments()).containsExactly("1 RECURRING PEN 1600", "12 RECURRING PEN 1200", "2 RECURRING PEN 1200");
+
+        UUID generated = insert(ws.value(), "2026-12-14", "EXPENSE", "PLANNED", "410", cash, null, expense, null, null);
+        String key = new RecurringRule(rule, ws, "Regla", RuleType.EXPENSE, new BigDecimal("400"), true, cash, expense, null,
+                DayOfWeek.MONDAY, d("2026-01-01"), null, true, d("2026-12-14")).idempotencyKey();
+        run("UPDATE transactions SET idempotency_key = '" + key + "' WHERE id = '" + generated + "'");
+        assertThat(commitments()).contains("12 PLANNED null 410", "12 RECURRING PEN 800");
     }
 }

@@ -7,13 +7,11 @@ import com.finanzas.ledger.application.port.in.ManageStatementsUseCase;
 import com.finanzas.ledger.application.port.in.StatementCommand;
 import com.finanzas.ledger.application.port.out.AccountRepository;
 import com.finanzas.ledger.application.port.out.CardStatementRepository;
-import com.finanzas.ledger.domain.Account;
 import com.finanzas.ledger.domain.CardStatement;
 import com.finanzas.ledger.domain.StatementPeriod;
 import com.finanzas.shared.application.ChangeLog;
 import com.finanzas.shared.domain.ChangeSet;
-import com.finanzas.shared.domain.BusinessRuleException;
-import com.finanzas.shared.domain.NotFoundException;
+import com.finanzas.shared.domain.ValidationException;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Map;
@@ -30,11 +28,13 @@ class ManageStatementsService implements ManageStatementsUseCase {
     private static final Logger log = LoggerFactory.getLogger(ManageStatementsService.class);
 
     private final AccountRepository accounts;
+    private final CardFinder cards;
     private final CardStatementRepository statements;
     private final ChangeLog changes;
 
-    ManageStatementsService(AccountRepository accounts, CardStatementRepository statements, ChangeLog changes) {
+    ManageStatementsService(AccountRepository accounts, CardFinder cards, CardStatementRepository statements, ChangeLog changes) {
         this.accounts = accounts;
+        this.cards = cards;
         this.statements = statements;
         this.changes = changes;
     }
@@ -43,7 +43,7 @@ class ManageStatementsService implements ManageStatementsUseCase {
     public Flux<CardStatement> list(WorkspaceAccess access, UUID accountId) {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.VIEWER);
-            return requireCard(access, accountId);
+            return cards.require(access.workspaceId(), accountId);
         }).flatMapMany(card -> statements.findByAccount(access.workspaceId(), accountId));
     }
 
@@ -52,14 +52,15 @@ class ManageStatementsService implements ManageStatementsUseCase {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             StatementPeriod parsed = StatementPeriod.parse(period);
-            return requireCard(access, accountId).flatMap(card ->
+            return cards.require(access.workspaceId(), accountId).flatMap(card -> requireExtra(access, accountId, command).then(Mono.defer(() ->
                     statements.find(access.workspaceId(), accountId, parsed)
                             .map(Optional::of)
                             .defaultIfEmpty(Optional.<CardStatement>empty())
                             .flatMap(existing -> statements.upsert(access.workspaceId(), CardStatement.of(card, parsed,
                                             command.closingDate(), command.dueDate(), command.statementAmount(),
-                                            command.minimumPayment(), existing.map(CardStatement::paidAt).orElse(null)))
-                                    .flatMap(saved -> announce(access, existing.orElse(null), saved).thenReturn(saved))))
+                                            command.minimumPayment(), existing.map(CardStatement::paidAt).orElse(null))
+                                            .withExtra(command.extraAmount(), command.totalAmount(), card.currency()))
+                                    .flatMap(saved -> announce(access, existing.orElse(null), saved).thenReturn(saved))))))
                     .doOnSuccess(saved -> log.info("Estado de cuenta guardado user={} workspace={} cuenta={} periodo={}",
                             access.userId().value(), access.workspaceId().value(), accountId, parsed));
         });
@@ -76,13 +77,9 @@ class ManageStatementsService implements ManageStatementsUseCase {
                 before == null ? ChangeLog.CREATE : ChangeLog.UPDATE, fields);
     }
 
-    /** La cuenta debe existir en el espacio y ser una tarjeta de crédito. */
-    private Mono<Account> requireCard(WorkspaceAccess access, UUID accountId) {
-        return accounts.findById(access.workspaceId(), accountId)
-                .switchIfEmpty(Mono.error(() -> new NotFoundException("La cuenta")))
-                .flatMap(account -> account.isCreditCard()
-                        ? Mono.just(account)
-                        : Mono.<Account>error(new BusinessRuleException("NOT_A_CREDIT_CARD",
-                        "Solo las tarjetas de crédito tienen estados de cuenta")));
+    private Mono<Void> requireExtra(WorkspaceAccess access, UUID cardId, StatementCommand command) {
+        return command.extraAmount() == null ? Mono.empty() : accounts.findExtraOf(access.workspaceId(), cardId)
+                .switchIfEmpty(Mono.error(() -> new ValidationException("extraAmount", "Esta tarjeta no acepta otra moneda")))
+                .then();
     }
 }

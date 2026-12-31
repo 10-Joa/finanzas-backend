@@ -11,5 +11,7 @@ public record StatementRequest(
         @NotNull LocalDate closingDate,
         @NotNull LocalDate dueDate,
         @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal statementAmount,
-        @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal minimumPayment) {
+        @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal minimumPayment,
+        @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal extraAmount,
+        @DecimalMin("0") @Digits(integer = 12, fraction = 2) BigDecimal totalAmount) {
 }

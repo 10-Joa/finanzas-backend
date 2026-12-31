@@ -4,22 +4,22 @@ import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Un gasto o ingreso que se repite cada mes (gimnasio, luz, sueldo). Es inmutable. {@code amount} está en la moneda de
+ * Un gasto o ingreso que se repite cada mes (gimnasio, luz, sueldo) o cada semana (medicinas). Es inmutable. {@code amount} está en la moneda de
  * la cuenta. {@code pending} es la próxima fecha sin generar; se conserva aunque la regla esté en pausa o haya
  * terminado. Lo que se muestra es {@link #nextRun()}.
  *
- * <p>Cada mes se genera una sola vez: lo garantiza {@link #idempotencyKey()}, aunque {@code pending} no
+ * <p>Cada mes, o cada semana, se genera una sola vez: lo garantiza {@link #idempotencyKey()}, aunque {@code pending} no
  * se llegue a guardar.
  */
 public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleType type, BigDecimal amount, boolean estimated,
-                            UUID accountId, UUID categoryId, int dayOfMonth, LocalDate startDate, LocalDate endDate,
-                            boolean active, LocalDate pending) {
+                            UUID accountId, UUID categoryId, Integer dayOfMonth, DayOfWeek dayOfWeek, LocalDate startDate,
+                            LocalDate endDate, boolean active, LocalDate pending) {
 
     public static final int MAX_NAME_LENGTH = 80;
     /** Los de una casa no llegan a unas decenas. El mismo tope que en una copia ({@code BackupTable}). */
@@ -40,25 +40,32 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
     }
 
     /**
-     * Una regla nueva empieza, como pronto, en el mes en curso: una fecha de inicio antigua no llena el historial de
+     * Una regla nueva empieza, como pronto, en el mes o la semana en curso: una fecha de inicio antigua no llena el historial de
      * movimientos de años anteriores. {@code today} es «hoy» en el calendario del espacio.
      */
     public static RecurringRule create(WorkspaceId workspaceId, RuleDraft draft, LocalDate today) {
-        return build(UUID.randomUUID(), workspaceId, draft, YearMonth.from(today));
+        return build(UUID.randomUUID(), workspaceId, draft, today);
     }
 
     /**
      * Reemplaza los datos editables; solo afecta a lo que falta generar. Al reactivarla sigue desde el mes en curso: los
      * meses en pausa no se recuperan. Adelantar un inicio que estaba en el futuro también vuelve al mes en curso. Si ese
-     * mes ya se generó, sigue en el próximo.
+     * mes ya se generó, sigue en el próximo. Con una semanal es igual, por semanas.
+     *
+     * <p>Al pasar de mensual a semanal, o al revés, sigue desde hoy: lo que ya pasó quedó anotado con el ritmo anterior. Si ese
+     * mes ya se generó entero, las semanas empiezan en el siguiente.
      */
     public RecurringRule revise(RuleDraft draft, LocalDate today) {
-        YearMonth current = YearMonth.from(today);
-        YearMonth month = YearMonth.from(pending);
-        RecurringRule revised = build(id, workspaceId, draft, month);
-        boolean ahead = month.isAfter(current);
-        boolean currentAlreadyGenerated = ahead
-                && YearMonth.from(NextRunCalculator.firstFrom(current, startDate, dayOfMonth)).equals(current);
+        Schedule schedule = schedule();
+        LocalDate current = schedule.periodOf(today);
+        LocalDate period = schedule.periodOf(pending);
+        boolean ahead = period.isAfter(current);
+        boolean currentAlreadyGenerated = ahead && schedule.periodOf(schedule.firstFrom(current, startDate)).equals(current);
+        if (schedule.weekly() != draft.schedule().weekly()) {
+            LocalDate from = currentAlreadyGenerated && !schedule.weekly() ? period : today;
+            return build(id, workspaceId, draft, from, from);
+        }
+        RecurringRule revised = build(id, workspaceId, draft, period);
         if (currentAlreadyGenerated) {
             return revised;
         }
@@ -75,16 +82,19 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
         return nextRun() != null && !nextRun().isAfter(today);
     }
 
-    /** La misma regla con el mes pendiente ya generado. */
-    public RecurringRule advanced() {
-        LocalDate next = NextRunCalculator.occurrenceIn(YearMonth.from(pending).plusMonths(1), dayOfMonth);
-        return new RecurringRule(id, workspaceId, name, type, amount, estimated, accountId, categoryId, dayOfMonth, startDate,
-                endDate, active, next);
+    public Schedule schedule() {
+        return new Schedule(dayOfMonth, dayOfWeek);
     }
 
-    /** Una por regla y mes. */
+    /** La misma regla con el mes o la semana pendiente ya generados. */
+    public RecurringRule advanced() {
+        return new RecurringRule(id, workspaceId, name, type, amount, estimated, accountId, categoryId, dayOfMonth, dayOfWeek,
+                startDate, endDate, active, schedule().after(pending));
+    }
+
+    /** Una por regla y mes, o por regla y semana. */
     public String idempotencyKey() {
-        return "rule:" + id + ":" + YearMonth.from(pending);
+        return "rule:" + id + ":" + schedule().periodKey(pending);
     }
 
     public static void requireRoom(long existing) {
@@ -93,7 +103,12 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
         }
     }
 
-    private static RecurringRule build(UUID id, WorkspaceId workspaceId, RuleDraft d, YearMonth from) {
+    private static RecurringRule build(UUID id, WorkspaceId workspaceId, RuleDraft d, LocalDate from) {
+        return build(id, workspaceId, d, from, LocalDate.MIN);
+    }
+
+    /** {@code notBefore}: la próxima fecha no puede ser anterior, aunque caiga en el mismo mes o semana. */
+    private static RecurringRule build(UUID id, WorkspaceId workspaceId, RuleDraft d, LocalDate from, LocalDate notBefore) {
         String name = cleanName(d.name());
         if (d.amount() == null) {
             throw new ValidationException("amount", "El monto es obligatorio");
@@ -104,9 +119,7 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
         if (d.amount().compareTo(MAX_AMOUNT) > 0) {
             throw new ValidationException("amount", "El monto es demasiado grande");
         }
-        if (d.dayOfMonth() == null || d.dayOfMonth() < 1 || d.dayOfMonth() > 31) {
-            throw new ValidationException("dayOfMonth", "El día del mes debe estar entre 1 y 31");
-        }
+        Schedule schedule = d.schedule();
         if (d.startDate() == null) {
             throw new ValidationException("startDate", "La fecha de inicio es obligatoria");
         }
@@ -117,9 +130,9 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
                 throw new ValidationException("endDate", "La fecha de fin no puede ser anterior a la de inicio");
             }
         }
+        LocalDate earliest = d.startDate().isBefore(notBefore) ? notBefore : d.startDate();
         return new RecurringRule(id, workspaceId, name, d.type(), d.amount(), d.estimated(), d.accountId(), d.categoryId(),
-                d.dayOfMonth(), d.startDate(), d.endDate(), d.active(),
-                NextRunCalculator.firstFrom(from, d.startDate(), d.dayOfMonth()));
+                d.dayOfMonth(), d.dayOfWeek(), d.startDate(), d.endDate(), d.active(), schedule.firstFrom(from, earliest));
     }
 
     private static void requireYear(LocalDate date, String field) {

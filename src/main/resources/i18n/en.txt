@@ -234,6 +234,8 @@ La regla recurrente no existe => We can’t find that recurring transaction
 El nombre de la regla es obligatorio => Enter a name for the recurring transaction
 El tipo es obligatorio (INCOME o EXPENSE) => Choose a type: INCOME or EXPENSE
 El día del mes debe estar entre 1 y 31 => The day of the month must be between 1 and 31
+El día de la semana no es válido => That’s not a valid day of the week
+Elige un día del mes o un día de la semana, no los dos => Choose a day of the month or a day of the week, not both
 La fecha de inicio es obligatoria => Enter a start date
 La fecha de fin no puede ser anterior a la de inicio => The end date can’t be before the start date
 Indica qué fecha de la regla se registra => Choose which date to add
@@ -375,3 +377,14 @@ La cuenta «{}» está repetida; escribe cuál es, por ejemplo «{t}» => More t
 La categoría «{}» no existe en ese tipo de movimiento => There’s no category named “{}” for that type of transaction
 La categoría «{}» está archivada => The category “{}” is archived
 La categoría «{}» está repetida; si es una subcategoría, escribe «Categoría > Subcategoría» => More than one category is named “{}”. If it’s a subcategory, enter “Category > Subcategory”
+
+# Tarjetas en dos monedas
+Elige una moneda distinta de la de la tarjeta => Choose a different currency from the card’s
+Esta tarjeta ya acepta otra moneda => This card already accepts another currency
+Esta tarjeta no acepta otra moneda => This card doesn’t accept another currency
+Es la otra moneda de una tarjeta: edítala desde la tarjeta => This is a card’s other currency. Edit it from the card
+Quita antes la segunda moneda de la tarjeta => Remove the card’s other currency first
+Reactiva antes la tarjeta => Restore the card first
+Indica cuánto se paga en la otra moneda y cuánto cuesta => Enter how much you’re paying in the other currency and what it costs
+Los intereses son parte de lo que se paga: no pueden ser más => Interest is part of the payment, so it can’t be more than that
+Paga desde una cuenta en la moneda de la tarjeta, que no sea otra tarjeta => Pay from an account in the card’s currency that isn’t another card

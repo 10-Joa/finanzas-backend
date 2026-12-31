@@ -7,6 +7,7 @@ import com.finanzas.shared.domain.WorkspaceId;
 import io.r2dbc.spi.Readable;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -25,7 +26,7 @@ import reactor.core.publisher.Mono;
 class R2dbcRecurringRuleRepository implements RecurringRuleRepository {
 
     private static final String SELECT = "SELECT id, workspace_id, name, type, amount, is_estimated, account_id, category_id, "
-            + "day_of_month, start_date, end_date, active, next_run FROM recurring_rules WHERE deleted_at IS NULL ";
+            + "day_of_month, day_of_week, start_date, end_date, active, next_run FROM recurring_rules WHERE deleted_at IS NULL ";
 
     /** Aún genera movimientos: activa y sin haber pasado su fecha de fin. */
     private static final String RUNNING = "AND active AND (end_date IS NULL OR next_run <= end_date) ";
@@ -39,15 +40,15 @@ class R2dbcRecurringRuleRepository implements RecurringRuleRepository {
     @Override
     public Mono<RecurringRule> save(RecurringRule rule) {
         return bindFields(db.sql("INSERT INTO recurring_rules (id, workspace_id, name, type, amount, is_estimated, account_id, "
-                + "category_id, day_of_month, start_date, end_date, active, next_run) VALUES (:id, :ws, :name, :type, :amount, "
-                + ":estimated, :account, :category, :day, :start, :end, :active, :next)"), rule)
+                + "category_id, day_of_month, day_of_week, start_date, end_date, active, next_run) VALUES (:id, :ws, :name, :type, :amount, "
+                + ":estimated, :account, :category, :day, :weekday, :start, :end, :active, :next)"), rule)
                 .fetch().rowsUpdated().thenReturn(rule);
     }
 
     @Override
     public Mono<RecurringRule> update(RecurringRule rule) {
         return bindFields(db.sql("UPDATE recurring_rules SET name = :name, type = :type, amount = :amount, "
-                + "is_estimated = :estimated, account_id = :account, category_id = :category, day_of_month = :day, "
+                + "is_estimated = :estimated, account_id = :account, category_id = :category, day_of_month = :day, day_of_week = :weekday, "
                 + "start_date = :start, end_date = :end, active = :active, next_run = :next, updated_at = now(), "
                 + "version = version + 1 WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL"), rule)
                 .fetch().rowsUpdated().thenReturn(rule);
@@ -158,14 +159,16 @@ class R2dbcRecurringRuleRepository implements RecurringRuleRepository {
                 .bind("estimated", r.estimated())
                 .bind("account", r.accountId())
                 .bind("category", r.categoryId())
-                .bind("day", r.dayOfMonth())
                 .bind("start", r.startDate())
                 .bind("active", r.active())
                 .bind("next", r.pending());
+        bound = r.dayOfMonth() == null ? bound.bindNull("day", Integer.class) : bound.bind("day", r.dayOfMonth());
+        bound = r.dayOfWeek() == null ? bound.bindNull("weekday", Integer.class) : bound.bind("weekday", r.dayOfWeek().getValue());
         return r.endDate() == null ? bound.bindNull("end", LocalDate.class) : bound.bind("end", r.endDate());
     }
 
     private static RecurringRule toRule(Readable row) {
+        Integer weekday = row.get("day_of_week", Integer.class);
         return new RecurringRule(
                 row.get("id", UUID.class),
                 new WorkspaceId(row.get("workspace_id", UUID.class)),
@@ -176,6 +179,7 @@ class R2dbcRecurringRuleRepository implements RecurringRuleRepository {
                 row.get("account_id", UUID.class),
                 row.get("category_id", UUID.class),
                 row.get("day_of_month", Integer.class),
+                weekday == null ? null : DayOfWeek.of(weekday),
                 row.get("start_date", LocalDate.class),
                 row.get("end_date", LocalDate.class),
                 Boolean.TRUE.equals(row.get("active", Boolean.class)),

@@ -6,6 +6,7 @@ import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.ledger.application.port.in.ListTransactionsQuery;
 import com.finanzas.ledger.application.port.in.TransactionPage;
 import com.finanzas.ledger.application.port.in.TransactionQuery;
+import com.finanzas.ledger.application.port.out.AccountRepository;
 import com.finanzas.ledger.application.port.out.TransactionRepository;
 import com.finanzas.ledger.domain.Transaction;
 import com.finanzas.ledger.domain.TransactionCursor;
@@ -16,6 +17,7 @@ import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Function;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 
@@ -23,9 +25,11 @@ import reactor.core.publisher.Mono;
 class TransactionQueryService implements ListTransactionsQuery {
 
     private final TransactionRepository transactions;
+    private final AccountRepository accounts;
 
-    TransactionQueryService(TransactionRepository transactions) {
+    TransactionQueryService(TransactionRepository transactions, AccountRepository accounts) {
         this.transactions = transactions;
+        this.accounts = accounts;
     }
 
     /** Pide uno de más para saber si hay otra página sin hacer otra consulta. */
@@ -34,12 +38,15 @@ class TransactionQueryService implements ListTransactionsQuery {
         return Mono.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.VIEWER);
             int limit = limit(query.limit());
-            TransactionFilter filter = new TransactionFilter(query.from(), query.to(), query.accountId(),
+            Function<UUID, TransactionFilter> filter = extra -> new TransactionFilter(query.from(), query.to(), query.accountId(), extra,
                     query.categoryId(), query.projectId(), TransactionType.parseOptional(query.type(), "type"),
                     TransactionStatus.parseOptional(query.status(), "status"));
+            TransactionFilter plain = filter.apply(null);
             TransactionCursor after = query.cursor() == null || query.cursor().isBlank()
                     ? null : TransactionCursor.decode(query.cursor());
-            return transactions.findPage(access.workspaceId(), filter, after, limit + 1).collectList().map(found -> {
+            Mono<TransactionFilter> complete = query.accountId() == null ? Mono.just(plain)
+                    : accounts.findExtraOf(access.workspaceId(), query.accountId()).map(extra -> filter.apply(extra.id())).defaultIfEmpty(plain);
+            return complete.flatMapMany(f -> transactions.findPage(access.workspaceId(), f, after, limit + 1)).collectList().map(found -> {
                 if (found.size() <= limit) {
                     return new TransactionPage(found, null);
                 }

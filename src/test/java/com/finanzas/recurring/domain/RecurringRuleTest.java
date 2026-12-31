@@ -7,6 +7,7 @@ import com.finanzas.shared.domain.BusinessRuleException;
 import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -19,7 +20,7 @@ class RecurringRuleTest {
     private final UUID category = UUID.randomUUID();
 
     private RuleDraft draft(String name, String amount, Integer day, String start, String end, boolean active) {
-        return new RuleDraft(name, RuleType.EXPENSE, amount == null ? null : new BigDecimal(amount), false, account, category, day,
+        return new RuleDraft(name, RuleType.EXPENSE, amount == null ? null : new BigDecimal(amount), false, account, category, day, null,
                 start == null ? null : LocalDate.parse(start), end == null ? null : LocalDate.parse(end), active);
     }
 
@@ -121,5 +122,45 @@ class RecurringRuleTest {
         RecurringRule wrong = create(on(5, "2027-12-01", null, true));
         assertThat(wrong.nextRun()).isEqualTo("2027-12-05");
         assertThat(wrong.revise(on(5, "2026-12-01", null, true), TODAY).nextRun()).isEqualTo("2026-12-05");
+    }
+
+    private RuleDraft weekly(DayOfWeek day, String start, boolean active) {
+        return new RuleDraft("Medicinas", RuleType.EXPENSE, new BigDecimal("400"), false, account, category, null, day,
+                LocalDate.parse(start), null, active);
+    }
+
+    /** Hoy es martes 22 de diciembre de 2026. */
+    @Test
+    void una_semanal_empieza_como_pronto_en_la_semana_en_curso_y_avanza_por_semanas() {
+        RecurringRule rule = create(weekly(DayOfWeek.MONDAY, "2020-01-01", true));
+        assertThat(rule.nextRun()).isEqualTo("2026-12-21");
+        assertThat(rule.advanced().nextRun()).isEqualTo("2026-12-28");
+        assertThat(rule.advanced().idempotencyKey()).isEqualTo("rule:" + rule.id() + ":2026-W53");
+        assertThat(create(weekly(DayOfWeek.MONDAY, "2026-12-22", true)).nextRun()).isEqualTo("2026-12-28");
+    }
+
+    @Test
+    void cambiar_el_dia_no_repite_la_semana_ya_generada() {
+        RecurringRule done = create(weekly(DayOfWeek.MONDAY, "2026-12-01", true)).advanced();
+        assertThat(done.revise(weekly(DayOfWeek.THURSDAY, "2026-12-01", true), TODAY).nextRun()).isEqualTo("2026-12-31");
+        RecurringRule pending = create(weekly(DayOfWeek.FRIDAY, "2026-12-01", true));
+        assertThat(pending.revise(weekly(DayOfWeek.WEDNESDAY, "2026-12-01", true), TODAY).nextRun()).isEqualTo("2026-12-23");
+    }
+
+    @Test
+    void una_semanal_en_pausa_no_recupera_las_semanas_pasadas() {
+        RecurringRule paused = RecurringRule.create(ws, weekly(DayOfWeek.FRIDAY, "2026-06-01", false), LocalDate.parse("2026-06-01"));
+        assertThat(paused.revise(weekly(DayOfWeek.FRIDAY, "2026-06-01", true), TODAY).nextRun()).isEqualTo("2026-12-25");
+    }
+
+    @Test
+    void pasar_de_mensual_a_semanal_o_al_reves_no_anota_lo_que_ya_paso() {
+        RecurringRule monthly = create(on(28, "2026-12-01", null, true));
+        assertThat(monthly.revise(weekly(DayOfWeek.MONDAY, "2026-12-01", true), TODAY).nextRun()).isEqualTo("2026-12-28");
+        // Diciembre ya se anotó entero: las semanas empiezan en enero
+        assertThat(monthly.advanced().revise(weekly(DayOfWeek.MONDAY, "2026-12-01", true), TODAY).nextRun()).isEqualTo("2027-01-04");
+        RecurringRule weekly = create(weekly(DayOfWeek.MONDAY, "2026-12-01", true)).advanced();
+        assertThat(weekly.revise(on(5, "2026-12-01", null, true), TODAY).nextRun()).isEqualTo("2027-01-05");
+        assertThat(weekly.revise(on(30, "2026-12-01", null, true), TODAY).nextRun()).isEqualTo("2026-12-30");
     }
 }

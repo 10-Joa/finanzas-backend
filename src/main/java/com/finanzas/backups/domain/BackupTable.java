@@ -29,10 +29,10 @@ import java.util.function.UnaryOperator;
  */
 public enum BackupTable {
     ACCOUNT_TYPES(of(ID, "id"), of(NAME, 40, "name"), saved()),
-    ACCOUNTS(of(ID, "id", "custom_type_id"), of(NAME, 80, "name"), of(TEXT, "type"), of(CURRENCY, "currency"), of(BOOLEAN, "archived"),
+    ACCOUNTS(of(ID, "id", "custom_type_id", "main_card_id"), of(NAME, 80, "name"), of(TEXT, "type"), of(CURRENCY, "currency"), of(BOOLEAN, "archived"),
             of(URL, 500, "payment_url"), of(NUMBER, "opening_balance", "closing_day", "due_day", "credit_limit"), saved()),
     CARD_STATEMENTS(of(ID, "id", "account_id"), of(TEXT, "period"), of(DATE, "closing_date", "due_date"),
-            of(NUMBER, "statement_amount", "minimum_payment"), of(INSTANT, "paid_at", "created_at", "updated_at")),
+            of(NUMBER, "statement_amount", "minimum_payment", "extra_amount", "total_amount"), of(INSTANT, "paid_at", "created_at", "updated_at")),
     CATEGORIES(of(ID, "id", "parent_id"), of(NAME, 80, "name"), of(TEXT, "kind"), of(BOOLEAN, "archived"), saved()),
     PROJECTS(of(ID, "id"), of(NAME, "name"), of(TEXT, "status", "location", "responsible", "note"), of(NUMBER, "budget_total"),
             of(DATE, "start_date", "end_date"), saved()),
@@ -44,7 +44,7 @@ public enum BackupTable {
             of(KEY, "idempotency_key"), saved()),
     EXCHANGE_RATES(of(ID, "id"), of(CURRENCY, "from_currency", "to_currency"), of(DATE, "date"), of(NUMBER, "rate"),
             of(TEXT, "source"), of(INSTANT, "created_at")),
-    RECURRING_RULES(of(ID, "id", "account_id", "category_id"), of(NAME, 80, "name"), of(TEXT, "type"), of(NUMBER, "amount", "day_of_month"),
+    RECURRING_RULES(of(ID, "id", "account_id", "category_id"), of(NAME, 80, "name"), of(TEXT, "type"), of(NUMBER, "amount", "day_of_month", "day_of_week"),
             of(BOOLEAN, "is_estimated", "active"), of(DATE, "start_date", "end_date", "next_run"), saved()),
     INSTALLMENT_PLANS(of(ID, "id", "card_account_id", "purchase_transaction_id"), of(NAME, "description"),
             of(NUMBER, "principal_amount", "installments_count", "annual_rate"), of(TEXT, "interest_type", "status"),

@@ -20,11 +20,13 @@ import com.finanzas.shared.domain.ValidationException;
 import com.finanzas.shared.domain.WorkspaceId;
 import java.time.Clock;
 import java.util.Currency;
+import java.util.List;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Service
@@ -82,6 +84,10 @@ class ManageAccountsService implements ManageAccountsUseCase {
             return tx.inTransaction(accounts.findByIdForUpdate(workspaceId, accountId)
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("La cuenta")))
                             .flatMap(current -> {
+                                if (current.mainCardId() != null) {
+                                    return Mono.<Account>error(new ValidationException("mainCardId",
+                                            "Es la otra moneda de una tarjeta: edítala desde la tarjeta"));
+                                }
                                 Money opening = new Money(command.openingBalance() == null
                                         ? current.openingBalance().amount() : command.openingBalance(), currency);
                                 Account updated = current.withChanges(command.name(), type, command.customTypeId(),
@@ -91,7 +97,8 @@ class ManageAccountsService implements ManageAccountsUseCase {
                                         ? usage.hasTransactions(workspaceId, accountId) : Mono.just(false);
                                 Mono<Boolean> inUse = current.changesCurrencyOrCard(updated)
                                         ? usageGuard.isInUse(workspaceId, accountId) : Mono.just(false);
-                                return requireType(updated).then(inUse).flatMap(used -> used
+                                return requireType(updated).then(Mono.defer(() -> followCard(access, current, updated)))
+                                        .then(inUse).flatMap(used -> used
                                                 ? Mono.<Boolean>error(new ConflictException("ACCOUNT_IN_USE",
                                                 "No se puede cambiar la moneda, ni que sea tarjeta, de una cuenta con reglas recurrentes, planes de cuotas o metas activos"))
                                                 : hasMovements)
@@ -115,14 +122,13 @@ class ManageAccountsService implements ManageAccountsUseCase {
             WorkspaceId workspaceId = access.workspaceId();
             return tx.inTransaction(accounts.findByIdForUpdate(workspaceId, accountId)
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("La cuenta")))
-                            .flatMap(account -> usageGuard.isInUse(workspaceId, accountId).flatMap(inUse -> inUse
-                                    ? Mono.<Void>error(new ConflictException("ACCOUNT_IN_USE",
+                            .flatMap(this::withExtra)
+                            .flatMap(all -> Flux.fromIterable(all).concatMap(a -> usageGuard.isInUse(workspaceId, a.id())).any(used -> used)
+                                    .flatMap(inUse -> inUse
+                                    ? Mono.<Boolean>error(new ConflictException("ACCOUNT_IN_USE",
                                     "La cuenta se usa en reglas recurrentes, planes de cuotas o metas activos"))
-                                    : usage.hasTransactions(workspaceId, accountId).flatMap(has -> has
-                                    ? accounts.update(account.archive())
-                                            .flatMap(archived -> changes.updated(access, "account", accountId, account, archived))
-                                    : accounts.markDeleted(workspaceId, accountId, clock.instant())
-                                            .then(Mono.defer(() -> changes.deleted(access, "account", accountId, account)))))))
+                                    : Flux.fromIterable(all).concatMap(a -> usage.hasTransactions(workspaceId, a.id())).any(has -> has))
+                                    .flatMap(has -> Flux.fromIterable(all).concatMap(a -> has ? archive(access, a) : markDeleted(access, a)).then())))
                     .doOnSuccess(done -> log.info("Cuenta borrada o archivada user={} workspace={} cuenta={}",
                             access.userId().value(), workspaceId.value(), accountId));
         });
@@ -134,12 +140,50 @@ class ManageAccountsService implements ManageAccountsUseCase {
             RoleGuard.require(access, WorkspaceRole.EDITOR);
             return tx.inTransaction(accounts.findByIdForUpdate(access.workspaceId(), accountId)
                             .switchIfEmpty(Mono.error(() -> new NotFoundException("La cuenta")))
-                            .flatMap(account -> !account.archived() ? Mono.just(account)
-                                    : accounts.update(account.reactivate())
-                                            .flatMap(active -> changes.updated(access, "account", accountId, account, active)
-                                                    .thenReturn(active))))
+                            .flatMap(account -> requireActiveCard(account).then(Mono.defer(() -> withExtra(account))))
+                            .flatMap(all -> Flux.fromIterable(all).concatMap(a -> reactivate(access, a)).last()))
                     .doOnSuccess(done -> log.info("Cuenta reactivada user={} workspace={} cuenta={}",
                             access.userId().value(), access.workspaceId().value(), accountId));
+        });
+    }
+
+    /** Una tarjeta con su segunda moneda, que va primero: se archivan, borran y reactivan juntas. */
+    private Mono<List<Account>> withExtra(Account account) {
+        return accounts.findExtraOf(account.workspaceId(), account.id()).map(extra -> List.of(extra, account))
+                .defaultIfEmpty(List.of(account));
+    }
+
+    private Mono<Void> archive(WorkspaceAccess access, Account account) {
+        return account.archived() ? Mono.empty() : accounts.update(account.archive())
+                .flatMap(archived -> changes.updated(access, "account", account.id(), account, archived));
+    }
+
+    private Mono<Void> markDeleted(WorkspaceAccess access, Account account) {
+        return accounts.markDeleted(account.workspaceId(), account.id(), clock.instant())
+                .then(Mono.defer(() -> changes.deleted(access, "account", account.id(), account)));
+    }
+
+    private Mono<Account> reactivate(WorkspaceAccess access, Account account) {
+        return !account.archived() ? Mono.just(account) : accounts.update(account.reactivate())
+                .flatMap(active -> changes.updated(access, "account", account.id(), account, active).thenReturn(active));
+    }
+
+    /** La segunda moneda no vuelve sola si su tarjeta sigue archivada. */
+    private Mono<Void> requireActiveCard(Account account) {
+        return account.mainCardId() == null ? Mono.empty() : accounts.findById(account.workspaceId(), account.mainCardId())
+                .flatMap(card -> card.archived() ? Mono.error(new ValidationException("mainCardId", "Reactiva antes la tarjeta")) : Mono.empty());
+    }
+
+    /** La segunda moneda toma el nombre de la tarjeta; con ella, la tarjeta no puede cambiar de moneda ni dejar de serlo. */
+    private Mono<Void> followCard(WorkspaceAccess access, Account current, Account updated) {
+        return accounts.findExtraOf(current.workspaceId(), current.id()).flatMap(extra -> {
+            if (current.changesCurrencyOrCard(updated)) {
+                return Mono.<Void>error(new ValidationException("currency", "Quita antes la segunda moneda de la tarjeta"));
+            }
+            Account renamed = extra.named(updated.name());
+            return renamed.equals(extra) ? Mono.<Void>empty() : accounts.existsLike(renamed)
+                    .flatMap(taken -> taken ? Mono.<Account>error(nameTaken()) : accounts.update(renamed))
+                    .flatMap(saved -> changes.updated(access, "account", extra.id(), extra, saved));
         });
     }
 

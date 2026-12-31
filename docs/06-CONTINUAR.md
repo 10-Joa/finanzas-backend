@@ -1,6 +1,6 @@
 # Cómo retomar el proyecto (léelo primero)
 
-> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 33 (correcciones de la revisión final) hecho; backend completo.
+> Este documento existe para que cualquier sesión de trabajo —tuya o de una IA con la conversación vacía— pueda continuar la implementación sin perder contexto. Se actualiza **al cerrar cada paso**. Última actualización: paso 34 (fijos semanales y tarjeta en dos monedas) hecho; backend completo.
 
 ## 1. Qué es y en qué punto está
 
@@ -42,6 +42,7 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 | 31 | Límites de uso, correcciones de la revisión y perfil de producción | Hecho (G42, ADR 0043) |
 | 32 | Prueba piloto en Docker: web, API y base, como publicadas | Hecho (G43, ADR 0044) |
 | 33 | Correcciones de la revisión final: correo confirmado para los archivos, límites que se recuerdan y fijos al despertar | Hecho (ADR 0045) |
+| 34 | Fijos semanales y tarjeta en dos monedas | Hecho (G44, ADR 0046) |
 | F0 | Frontend: fundación de `finanzas-web` | Hecho |
 | F1 | Frontend: acceso y sesión | Hecho |
 | F2 | Frontend: espacios y ajustes | Hecho |
@@ -150,8 +151,8 @@ Servicio de **finanzas personales** (backend Spring Boot WebFlux + R2DBC + Postg
 
 | Archivo | Uso |
 |---|---|
-| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19 20 21`; la 16 va sola) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
-| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14,16,17,18,19}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
+| `run-postman.sh` | `bash postman/run-postman.sh 10` (o `1 2 3 4 5 6 7 8 9a 9b 10 11 12 13 14 17 18 19 20 21 22`; la 16 va sola) → compila, levanta PostgreSQL y Mailpit temporales y el API en otro puerto, ejecuta las colecciones con newman y limpia todo. Para ejecutar varias a la vez, cambiar `PG_PORT`, `API_PORT`, `SMTP_PORT` y `MAIL_UI_PORT`, y usar `SKIP_BUILD=1` tras un `./gradlew bootJar` |
+| `generadores/gen_paso{2,3,4,5,6,7,8,9a,9b,10,11,12,13,14,16,17,18,19,20,21,22}.py` | Generan las colecciones: `cd postman && python generadores/gen_paso13.py`. Desde el 11 comparten `comun.py`. Copiar el último como base del paso siguiente. La colección 1 no tiene generador: se edita el JSON |
 
 La colección 1 lee el token de recuperación desde **Mailpit** (`mailUrl`, http://localhost:8025) y necesita el API con `MAIL_ENABLED=true`; sin Mailpit omite solo ese paso.
 

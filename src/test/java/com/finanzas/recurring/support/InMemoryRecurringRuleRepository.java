@@ -93,7 +93,7 @@ public class InMemoryRecurringRuleRepository implements RecurringRuleRepository 
         }
         rules.put(from.id(), new RecurringRule(current.id(), current.workspaceId(), current.name(), current.type(),
                 current.amount(), current.estimated(), current.accountId(), current.categoryId(), current.dayOfMonth(),
-                current.startDate(), current.endDate(), current.active(), newPending));
+                current.dayOfWeek(), current.startDate(), current.endDate(), current.active(), newPending));
         return Mono.just(true);
     }
 

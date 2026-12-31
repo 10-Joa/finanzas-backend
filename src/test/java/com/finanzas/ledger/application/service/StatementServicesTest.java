@@ -25,7 +25,7 @@ class StatementServicesTest {
     private final Account card = s.createAccount(s.editor(), s.card("Crédito BCP"));
 
     private static StatementCommand december() {
-        return new StatementCommand(LocalDate.of(2026, 12, 20), LocalDate.of(2027, 1, 15), new BigDecimal("850"), new BigDecimal("120"));
+        return new StatementCommand(LocalDate.of(2026, 12, 20), LocalDate.of(2027, 1, 15), new BigDecimal("850"), new BigDecimal("120"), null, null);
     }
 
     @Test
@@ -45,7 +45,7 @@ class StatementServicesTest {
     void es_idempotente_por_mes_si_existe_se_actualiza() {
         s.manageStatements.upsert(s.editor(), card.id(), "2026-12", december()).block();
         s.manageStatements.upsert(s.editor(), card.id(), "2026-12",
-                new StatementCommand(LocalDate.of(2026, 12, 22), LocalDate.of(2027, 1, 17), new BigDecimal("900"), null)).block();
+                new StatementCommand(LocalDate.of(2026, 12, 22), LocalDate.of(2027, 1, 17), new BigDecimal("900"), null, null, null)).block();
 
         assertThat(s.statements.all()).hasSize(1);
         CardStatement st = s.statements.all().get(0);
@@ -68,7 +68,7 @@ class StatementServicesTest {
 
     @Test
     void lista_los_estados_el_mas_reciente_primero_y_un_visualizador_puede_verlos() {
-        s.manageStatements.upsert(s.editor(), card.id(), "2026-11", new StatementCommand(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 15), null, null)).block();
+        s.manageStatements.upsert(s.editor(), card.id(), "2026-11", new StatementCommand(LocalDate.of(2026, 11, 20), LocalDate.of(2026, 12, 15), null, null, null, null)).block();
         s.manageStatements.upsert(s.editor(), card.id(), "2026-12", december()).block();
 
         List<CardStatement> list = s.manageStatements.list(s.viewer(), card.id()).collectList().block();
@@ -92,9 +92,9 @@ class StatementServicesTest {
         assertThat(Expect.thrown(ValidationException.class, () -> s.manageStatements.upsert(s.editor(), card.id(), "diciembre", december()).block()).field())
                 .isEqualTo("period");
         assertThat(Expect.thrown(ValidationException.class, () -> s.manageStatements.upsert(s.editor(), card.id(), "2026-12",
-                new StatementCommand(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 10), null, null)).block()).field()).isEqualTo("dueDate");
+                new StatementCommand(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 10), null, null, null, null)).block()).field()).isEqualTo("dueDate");
         assertThat(Expect.thrown(ValidationException.class, () -> s.manageStatements.upsert(s.editor(), card.id(), "2026-12",
-                new StatementCommand(null, LocalDate.of(2027, 1, 15), null, null)).block()).field()).isEqualTo("closingDate");
+                new StatementCommand(null, LocalDate.of(2027, 1, 15), null, null, null, null)).block()).field()).isEqualTo("closingDate");
         assertThat(s.statements.all()).isEmpty();
     }
 

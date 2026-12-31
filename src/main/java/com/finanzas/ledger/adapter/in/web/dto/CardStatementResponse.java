@@ -7,5 +7,5 @@ import java.time.LocalDate;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record CardStatementResponse(String period, LocalDate closingDate, LocalDate dueDate, BigDecimal statementAmount,
-                                    BigDecimal minimumPayment, Instant paidAt) {
+                                    BigDecimal minimumPayment, Instant paidAt, BigDecimal extraAmount, BigDecimal totalAmount) {
 }

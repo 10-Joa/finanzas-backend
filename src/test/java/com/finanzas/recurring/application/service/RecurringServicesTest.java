@@ -64,7 +64,7 @@ class RecurringServicesTest {
     }
 
     private RecurringRuleCommand command(String amount, int day, String start, Boolean estimated, Boolean active) {
-        return new RecurringRuleCommand("Gimnasio", "EXPENSE", new BigDecimal(amount), account, category, day,
+        return new RecurringRuleCommand("Gimnasio", "EXPENSE", new BigDecimal(amount), account, category, day, null,
                 LocalDate.parse(start), null, estimated, active);
     }
 
@@ -173,7 +173,7 @@ class RecurringServicesTest {
         RecurringRule failing = create(4, "2026-12-01");
         ledger.failingAccounts.add(account);
         UUID other = UUID.randomUUID();
-        service.create(as(WorkspaceRole.EDITOR), new RecurringRuleCommand("Sueldo", "INCOME", BigDecimal.TEN, other, category, 5,
+        service.create(as(WorkspaceRole.EDITOR), new RecurringRuleCommand("Sueldo", "INCOME", BigDecimal.TEN, other, category, 5, null,
                 LocalDate.parse("2026-12-01"), null, null, null)).block();
 
         assertThat(run()).isEqualTo(1);
@@ -319,9 +319,9 @@ class RecurringServicesTest {
 
     @Test
     void valida_tipo_cuenta_y_categoria() {
-        assertThat(field(new RecurringRuleCommand("x", "TRANSFER", BigDecimal.TEN, account, category, 5, LocalDate.EPOCH, null, null, null))).isEqualTo("type");
-        assertThat(field(new RecurringRuleCommand("x", "EXPENSE", BigDecimal.TEN, null, category, 5, LocalDate.EPOCH, null, null, null))).isEqualTo("accountId");
-        assertThat(field(new RecurringRuleCommand("x", "EXPENSE", BigDecimal.TEN, account, null, 5, LocalDate.EPOCH, null, null, null))).isEqualTo("categoryId");
+        assertThat(field(new RecurringRuleCommand("x", "TRANSFER", BigDecimal.TEN, account, category, 5, null, LocalDate.EPOCH, null, null, null))).isEqualTo("type");
+        assertThat(field(new RecurringRuleCommand("x", "EXPENSE", BigDecimal.TEN, null, category, 5, null, LocalDate.EPOCH, null, null, null))).isEqualTo("accountId");
+        assertThat(field(new RecurringRuleCommand("x", "EXPENSE", BigDecimal.TEN, account, null, 5, null, LocalDate.EPOCH, null, null, null))).isEqualTo("categoryId");
     }
 
     private String field(RecurringRuleCommand command) {
@@ -363,10 +363,10 @@ class RecurringServicesTest {
         zones.put(other, "America/Lima");
         service.create(new WorkspaceAccess(other, ownerId, WorkspaceRole.OWNER), command("70", 6, "2026-12-01", null, null)).block();
 
-        assertThat(run()).isEqualTo(GenerateDueTransactionsService.MAX_MONTHS_PER_RULE + 1);
+        assertThat(run()).isEqualTo(GenerateDueTransactionsService.MAX_PERIODS_PER_RULE + 1);
         assertThat(ledger.movements()).extracting(NewTransaction::amount).contains(new BigDecimal("70"));
         assertThat(rules.get(old.id()).nextRun()).isEqualTo("1901-01-05");
-        assertThat(run()).isEqualTo(GenerateDueTransactionsService.MAX_MONTHS_PER_RULE);   // lo demás sigue después
+        assertThat(run()).isEqualTo(GenerateDueTransactionsService.MAX_PERIODS_PER_RULE);   // lo demás sigue después
     }
 
     @Test
@@ -375,5 +375,19 @@ class RecurringServicesTest {
             create(5, "2026-12-01");
         }
         assertThat(Expect.thrown(BusinessRuleException.class, () -> create(5, "2026-12-01")).code()).isEqualTo("TOO_MANY_RULES");
+    }
+
+    @Test
+    void una_semanal_anota_cada_semana_y_el_dia_llega_como_texto() {
+        RecurringRuleCommand weekly = new RecurringRuleCommand("Medicinas", "EXPENSE", new BigDecimal("400"), account, category, null,
+                "monday", LocalDate.parse("2026-12-01"), null, null, null);
+        RecurringRule rule = service.create(as(WorkspaceRole.EDITOR), weekly).block();
+        rules.advance(rule, LocalDate.parse("2026-11-30")).block();
+
+        run();
+        run();
+        assertThat(ledger.movements()).extracting(m -> m.date().toString()).containsExactly("2026-11-30", "2026-12-07");
+        assertThat(field(new RecurringRuleCommand("x", "EXPENSE", BigDecimal.TEN, account, category, null, "LUNES", LocalDate.EPOCH, null,
+                null, null))).isEqualTo("dayOfWeek");
     }
 }

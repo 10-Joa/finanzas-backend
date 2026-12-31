@@ -225,6 +225,7 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 
 ### Notas del paso 6 (gastos recurrentes)
 
+- Una regla lleva `dayOfMonth` (cada mes) o `dayOfWeek` (cada semana, `MONDAY` a `SUNDAY`), nunca los dos: 400 si faltan o sobran.
 - `nextRun` falta si la regla está en pausa o ya terminó: muestra «En pausa» (`active: false`) o «Terminada».
 - `PUT` reemplaza la regla: envía todos los campos. Si no mandas `isEstimated` o `active`, se conservan; si no mandas `endDate`, la regla deja de tener fin.
 - Al crear una regla que ya tocaba este mes (o que toca hoy), su movimiento aparece en menos de un minuto, no en la respuesta: refresca la lista de movimientos.
@@ -258,6 +259,13 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - `POST …/payment-plan` guarda todos los pagos o ninguno (máximo 60). No acepta `Idempotency-Key`: desactiva el botón mientras responde.
 - `PUT` reemplaza los datos: lo que no envíes se borra, menos el estado del proyecto y `sortOrder`, que se conservan.
 - Un proyecto con pagos, aunque solo sean programados, no se borra (409 `PROJECT_HAS_PAYMENTS`): ofrece cancelarlo.
+
+### Notas del paso 34 (tarjeta en dos monedas)
+
+- `PUT /accounts/{id}/extra-currency` activa la segunda moneda. `GET /accounts` trae las dos cuentas: la segunda lleva `mainCardId`. Muéstralas como una sola tarjeta.
+- Una compra en dólares usa el id de la segunda cuenta en `accountId`; lo demás de la tarjeta (corte, estado de cuenta, historial, pago), siempre el de la principal.
+- `GET /transactions?accountId=` con la principal trae los movimientos de las dos.
+- `POST /accounts/{id}/card-payments` paga las dos deudas y anota los intereses, con `Idempotency-Key` de 91 caracteres como mucho. Responde `payment` y, si hubo, `extraPayment`.
 
 ### Notas del paso 9A (metas de ahorro y aportes)
 

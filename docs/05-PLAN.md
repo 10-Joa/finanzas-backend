@@ -53,6 +53,7 @@ Plantilla de mensaje:
 | 31 | Límites de uso, correcciones de la revisión y perfil de producción | **Hecho; probado con Postman**. Detalle en `03-BACK.md` G42, `docs/adr/0043` y `07-DESPLIEGUE.md` |
 | 32 | Prueba piloto en Docker: web, API y base, como publicadas | **Hecho**. Detalle en `03-BACK.md` G43, `docs/adr/0044` y `piloto/README.md` |
 | 33 | Correcciones de la revisión final: correo confirmado para los archivos, límites que se recuerdan y fijos al despertar | **Hecho**. Detalle en `docs/adr/0045` |
+| 34 | Fijos semanales y tarjeta en dos monedas. En la web, el paso F11 | **Hecho**. Detalle en `docs/adr/0046` |
 
 Endpoints del contrato: **131** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22, uno en el 23, uno en el 26, dos en el 27, tres en el 28, uno en el 29 y uno en el 30); **todos implementados**.
 
@@ -424,14 +425,14 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 - `dayOfMonth` de 1 a 31; si el mes es más corto se usa el último día; `endDate` no antes de `startDate`
 - `isEstimated=true`: el movimiento nace `PLANNED` y se confirma con el monto real
-- `nextRun` lo calcula el servidor (`NextRunCalculator`, dominio puro)
+- `nextRun` lo calcula el servidor (`Schedule`, dominio puro)
 - **Job diario** en `adapter/in/job` (`@Scheduled`): para cada regla activa con `next_run <= hoy` (hoy según la zona de **cada espacio**) (se revisa cada minuto, configurable) crea el movimiento con la clave de idempotencia `rule:{id}:{yyyy-MM}` y avanza `next_run`. Si el servidor estuvo apagado, **se pone al día** los meses pendientes
 - Con varias instancias no hace falta bloquear: la clave de idempotencia impide duplicar y el avance de `next_run` solo se guarda si nadie lo movió (ADR 0012)
 - Editar una regla afecta solo a los movimientos futuros; borrarla no borra los ya generados; implementa `AccountUsageContributor` (una cuenta con reglas activas no se puede borrar)
 
 **Piezas a crear:**
 
-- Dominio: `RecurringRule`, `NextRunCalculator`
+- Dominio: `RecurringRule`, `Schedule`
 - Puertos: `ManageRecurringRulesUseCase`, `ListRecurringRulesQuery`, `GenerateDueTransactionsUseCase`, `RecurringRuleRepository`
 - Adaptadores: `RecurringRuleController`, `RecurringTransactionsJob`, repositorio R2DBC
 
@@ -443,7 +444,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 **Pruebas a escribir:**
 
-- `NextRunCalculator` (día 31, febrero, años bisiestos, fin de regla)
+- `Schedule` (día 31, febrero, años bisiestos, fin de regla)
 - Job con fakes: ejecutarlo dos veces el mismo día no duplica; se pone al día tras días de ausencia
 
 **Criterios de aceptación** (se comprueban con la colección de Postman):
