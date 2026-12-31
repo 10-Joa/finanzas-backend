@@ -25,7 +25,7 @@ import reactor.core.publisher.Mono;
 class R2dbcCardStatementRepository implements CardStatementRepository {
 
     private static final String SELECT = "SELECT s.account_id, s.period, s.closing_date, s.due_date, s.statement_amount, "
-            + "s.minimum_payment, s.paid_at, a.currency FROM card_statements s "
+            + "s.minimum_payment, s.paid_at, s.extra_amount, s.total_amount, a.currency FROM card_statements s "
             + "JOIN accounts a ON a.id = s.account_id AND a.workspace_id = s.workspace_id "
             + "WHERE s.workspace_id = :ws AND s.account_id = :account";
 
@@ -57,11 +57,12 @@ class R2dbcCardStatementRepository implements CardStatementRepository {
     @Override
     public Mono<CardStatement> upsert(WorkspaceId workspaceId, CardStatement statement) {
         GenericExecuteSpec spec = db.sql("INSERT INTO card_statements (workspace_id, account_id, period, closing_date, "
-                        + "due_date, statement_amount, minimum_payment) "
-                        + "VALUES (:ws, :account, :period, :closing, :due, :amount, :minimum) "
+                        + "due_date, statement_amount, minimum_payment, extra_amount, total_amount) "
+                        + "VALUES (:ws, :account, :period, :closing, :due, :amount, :minimum, :extra, :total) "
                         + "ON CONFLICT (account_id, period) DO UPDATE SET closing_date = EXCLUDED.closing_date, "
                         + "due_date = EXCLUDED.due_date, statement_amount = EXCLUDED.statement_amount, "
-                        + "minimum_payment = EXCLUDED.minimum_payment, updated_at = now()")
+                        + "minimum_payment = EXCLUDED.minimum_payment, extra_amount = EXCLUDED.extra_amount, "
+                        + "total_amount = EXCLUDED.total_amount, updated_at = now()")
                 .bind("ws", workspaceId.value())
                 .bind("account", statement.accountId())
                 .bind("period", statement.period().toString())
@@ -69,6 +70,8 @@ class R2dbcCardStatementRepository implements CardStatementRepository {
                 .bind("due", statement.dueDate());
         spec = Sql.bind(spec, "amount", statement.statementAmount() == null ? null : statement.statementAmount().amount(), BigDecimal.class);
         spec = Sql.bind(spec, "minimum", statement.minimumPayment() == null ? null : statement.minimumPayment().amount(), BigDecimal.class);
+        spec = Sql.bind(spec, "extra", statement.extraAmount(), BigDecimal.class);
+        spec = Sql.bind(spec, "total", statement.totalAmount() == null ? null : statement.totalAmount().amount(), BigDecimal.class);
         return spec.fetch().rowsUpdated().thenReturn(statement);
     }
 
@@ -76,6 +79,7 @@ class R2dbcCardStatementRepository implements CardStatementRepository {
         Currency currency = Currency.getInstance(row.get("currency", String.class).strip());
         BigDecimal amount = row.get("statement_amount", BigDecimal.class);
         BigDecimal minimum = row.get("minimum_payment", BigDecimal.class);
+        BigDecimal total = row.get("total_amount", BigDecimal.class);
         return new CardStatement(
                 row.get("account_id", UUID.class),
                 StatementPeriod.parse(row.get("period", String.class)),
@@ -83,6 +87,8 @@ class R2dbcCardStatementRepository implements CardStatementRepository {
                 row.get("due_date", LocalDate.class),
                 amount == null ? null : new Money(amount, currency),
                 minimum == null ? null : new Money(minimum, currency),
-                Sql.instant(row.get("paid_at", OffsetDateTime.class)));
+                Sql.instant(row.get("paid_at", OffsetDateTime.class)),
+                row.get("extra_amount", BigDecimal.class),
+                total == null ? null : new Money(total, currency));
     }
 }

@@ -184,7 +184,7 @@ class R2dbcTransactionRepository implements TransactionRepository {
             sql.append(" AND t.date <= :to");
         }
         if (f.accountId() != null) {
-            sql.append(" AND (t.account_id = :account OR t.to_account_id = :account2)");
+            sql.append(" AND (t.account_id = ANY(:accounts) OR t.to_account_id = ANY(:accounts2))");
         }
         if (f.categoryId() != null) {
             sql.append(" AND t.category_id = :category");
@@ -211,7 +211,8 @@ class R2dbcTransactionRepository implements TransactionRepository {
             spec = spec.bind("to", f.to());
         }
         if (f.accountId() != null) {
-            spec = spec.bind("account", f.accountId()).bind("account2", f.accountId());
+            UUID[] accounts = f.extraAccountId() == null ? new UUID[] {f.accountId()} : new UUID[] {f.accountId(), f.extraAccountId()};
+            spec = spec.bind("accounts", accounts).bind("accounts2", accounts);
         }
         if (f.categoryId() != null) {
             spec = spec.bind("category", f.categoryId());

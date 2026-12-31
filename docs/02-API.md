@@ -5,7 +5,7 @@
 
 ## 1. Estado actual
 
-- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **92 rutas, 131 operaciones, 107 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
+- **Hecho:** contrato **contract-first** en `finanzas-api/src/main/resources/static/openapi.yaml` (OpenAPI 3.0.3, validado): **96 rutas, 135 operaciones, 111 esquemas**. Swagger UI lo muestra en `http://localhost:8080/swagger-ui.html`. Cada operación documenta qué hace, qué pantallas la usan, sus reglas de negocio, sus errores y cómo probarla; cada campo tiene descripción y ejemplo; hay un catálogo de errores de negocio (sección 8).
 - **Implementado completo.** Una prueba (`FinanzasApiApplicationTests`) compara las rutas del código con las del contrato: si se separan, falla.
 - **Fuente de verdad:** el YAML. El frontend genera sus clientes y tipos desde él; todo cambio de API se hace primero en el contrato.
 
@@ -28,7 +28,7 @@
 - **Paginación:** por cursor (`cursor`, `limit`) en listados grandes como `/transactions`.
 - **Un movimiento, varias vistas:** pagos de proyecto, aportes y cuotas crean el mismo tipo de movimiento; no se duplican entre Semana, Resumen, Proyectos y Reportes.
 
-## 3. Endpoints (131 operaciones)
+## 3. Endpoints (135 operaciones)
 
 "sesión" = requiere login pero no espacio; "público" = sin login.
 

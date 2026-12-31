@@ -72,6 +72,7 @@ class R2dbcBackupStore implements BackupStore {
                 .collect(Collectors.joining(", "));
         String order = switch (table) {
             case CATEGORIES -> "parent_id NULLS FIRST, created_at, id";   // la madre antes que sus subcategorías
+            case ACCOUNTS -> "main_card_id NULLS FIRST, created_at, id";   // la tarjeta antes que su segunda moneda
             case ASSET_CONTENTS -> "asset_id";
             default -> "created_at, id";
         };

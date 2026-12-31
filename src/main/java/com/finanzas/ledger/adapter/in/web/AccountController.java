@@ -5,10 +5,18 @@ import com.finanzas.ledger.adapter.in.web.dto.AccountBalanceResponse;
 import com.finanzas.ledger.adapter.in.web.dto.AccountDeletionPreviewResponse;
 import com.finanzas.ledger.adapter.in.web.dto.AccountRequest;
 import com.finanzas.ledger.adapter.in.web.dto.AccountResponse;
+import com.finanzas.ledger.adapter.in.web.dto.CardMonthResponse;
+import com.finanzas.ledger.adapter.in.web.dto.CardPaymentRequest;
+import com.finanzas.ledger.adapter.in.web.dto.CardPaymentResponse;
 import com.finanzas.ledger.adapter.in.web.dto.CardStatementResponse;
+import com.finanzas.ledger.adapter.in.web.dto.ExtraCurrencyRequest;
 import com.finanzas.ledger.adapter.in.web.dto.StatementRequest;
 import com.finanzas.ledger.adapter.in.web.mapper.LedgerWebMapper;
 import com.finanzas.ledger.application.port.in.AccountCommand;
+import com.finanzas.ledger.application.port.in.CardMonthsQuery;
+import com.finanzas.ledger.application.port.in.CardPaymentCommand;
+import com.finanzas.ledger.application.port.in.ManageExtraCurrencyUseCase;
+import com.finanzas.ledger.application.port.in.PayCardUseCase;
 import com.finanzas.ledger.application.port.in.GetAccountBalancesQuery;
 import com.finanzas.ledger.application.port.in.ListAccountsQuery;
 import com.finanzas.ledger.application.port.in.ManageAccountsUseCase;
@@ -17,6 +25,7 @@ import com.finanzas.ledger.application.port.in.PurgeAccountUseCase;
 import com.finanzas.ledger.application.port.in.StatementCommand;
 import com.finanzas.shared.web.CurrentWorkspace;
 import jakarta.validation.Valid;
+import com.finanzas.shared.web.IdempotencyKeys;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -25,6 +34,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -45,14 +55,21 @@ class AccountController {
     private final ManageStatementsUseCase statements;
     private final GetAccountBalancesQuery balances;
     private final PurgeAccountUseCase purge;
+    private final ManageExtraCurrencyUseCase extraCurrency;
+    private final CardMonthsQuery cardMonths;
+    private final PayCardUseCase payCard;
 
     AccountController(ManageAccountsUseCase manage, ListAccountsQuery query, ManageStatementsUseCase statements,
-                      GetAccountBalancesQuery balances, PurgeAccountUseCase purge) {
+                      GetAccountBalancesQuery balances, PurgeAccountUseCase purge, ManageExtraCurrencyUseCase extraCurrency,
+                      CardMonthsQuery cardMonths, PayCardUseCase payCard) {
         this.manage = manage;
         this.query = query;
         this.statements = statements;
         this.balances = balances;
         this.purge = purge;
+        this.extraCurrency = extraCurrency;
+        this.cardMonths = cardMonths;
+        this.payCard = payCard;
     }
 
     @GetMapping
@@ -110,7 +127,29 @@ class AccountController {
     Mono<CardStatementResponse> upsertStatement(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID accountId,
                                                 @PathVariable String period, @Valid @RequestBody StatementRequest body) {
         return statements.upsert(access, accountId, period, new StatementCommand(body.closingDate(), body.dueDate(),
-                        body.statementAmount(), body.minimumPayment()))
+                        body.statementAmount(), body.minimumPayment(), body.extraAmount(), body.totalAmount()))
+                .map(LedgerWebMapper::toResponse);
+    }
+
+    @PutMapping("/{accountId}/extra-currency")
+    Mono<AccountResponse> enableExtraCurrency(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID accountId,
+                                              @Valid @RequestBody ExtraCurrencyRequest body) {
+        return extraCurrency.enable(access, accountId, body.currency(), body.openingBalance()).map(LedgerWebMapper::toResponse);
+    }
+
+    @GetMapping("/{accountId}/card-months")
+    Flux<CardMonthResponse> listCardMonths(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID accountId) {
+        return cardMonths.months(access, accountId).map(LedgerWebMapper::toResponse);
+    }
+
+    /** {@code Idempotency-Key} (opcional): como al registrar un movimiento, un reintento no paga dos veces. */
+    @PostMapping("/{accountId}/card-payments")
+    @ResponseStatus(HttpStatus.CREATED)
+    Mono<CardPaymentResponse> payCard(@CurrentWorkspace WorkspaceAccess access, @PathVariable UUID accountId,
+                                      @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+                                      @Valid @RequestBody CardPaymentRequest b) {
+        return payCard.pay(access, accountId, new CardPaymentCommand(b.fromAccountId(), b.date(), b.amount(), b.extraAmount(), b.extraCost(),
+                b.interest(), b.interestCategoryId(), b.interestNote(), b.note()), IdempotencyKeys.fromClient(idempotencyKey))
                 .map(LedgerWebMapper::toResponse);
     }
 

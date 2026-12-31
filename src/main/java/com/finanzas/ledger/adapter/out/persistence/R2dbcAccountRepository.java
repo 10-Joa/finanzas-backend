@@ -21,7 +21,7 @@ import reactor.core.publisher.Mono;
 class R2dbcAccountRepository implements AccountRepository {
 
     private static final String COLUMNS = "id, name, type, custom_type_id, currency, opening_balance, archived, payment_url, "
-            + "closing_day, due_day, credit_limit";
+            + "closing_day, due_day, credit_limit, main_card_id";
 
     private final DatabaseClient db;
 
@@ -32,10 +32,11 @@ class R2dbcAccountRepository implements AccountRepository {
     @Override
     public Mono<Account> save(Account account) {
         GenericExecuteSpec spec = db.sql("INSERT INTO accounts (id, workspace_id, name, type, custom_type_id, currency, opening_balance, "
-                        + "archived, payment_url, closing_day, due_day, credit_limit) "
-                        + "VALUES (:id, :ws, :name, :type, :customType, :currency, :opening, :archived, :url, :closing, :due, :limit)")
+                        + "archived, payment_url, closing_day, due_day, credit_limit, main_card_id) "
+                        + "VALUES (:id, :ws, :name, :type, :customType, :currency, :opening, :archived, :url, :closing, :due, :limit, :mainCard)")
                 .bind("id", account.id())
                 .bind("ws", account.workspaceId().value());
+        spec = Sql.bind(spec, "mainCard", account.mainCardId(), UUID.class);
         return bindFields(spec, account).fetch().rowsUpdated().thenReturn(account);
     }
 
@@ -68,6 +69,15 @@ class R2dbcAccountRepository implements AccountRepository {
     private Mono<Account> find(WorkspaceId workspaceId, UUID id, String lock) {
         return db.sql("SELECT " + COLUMNS + " FROM accounts WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL" + lock)
                 .bind("id", id)
+                .bind("ws", workspaceId.value())
+                .map((row, metadata) -> toAccount(workspaceId, row))
+                .one();
+    }
+
+    @Override
+    public Mono<Account> findExtraOf(WorkspaceId workspaceId, UUID cardId) {
+        return db.sql("SELECT " + COLUMNS + " FROM accounts WHERE main_card_id = :card AND workspace_id = :ws AND deleted_at IS NULL")
+                .bind("card", cardId)
                 .bind("ws", workspaceId.value())
                 .map((row, metadata) -> toAccount(workspaceId, row))
                 .one();
@@ -136,6 +146,7 @@ class R2dbcAccountRepository implements AccountRepository {
                 row.get("payment_url", String.class),
                 closing,
                 due,
-                limit == null ? null : new Money(limit, currency));
+                limit == null ? null : new Money(limit, currency),
+                row.get("main_card_id", UUID.class));
     }
 }

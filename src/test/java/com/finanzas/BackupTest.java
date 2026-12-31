@@ -143,10 +143,11 @@ class BackupTest {
                 INSERT INTO accounts (id, workspace_id, name, type, currency, opening_balance, archived, payment_url, created_at, updated_at, custom_type_id)
                   VALUES (#coop, #ws, 'Coop «Ñandú»', 'CUSTOM', 'PEN', 1500.50, false, 'https://banco.example.com/x', @, @, #tipo),
                          (#efectivo, #ws, 'Efectivo', 'CASH', 'USD', 0, true, NULL, @, @, NULL);
-                INSERT INTO accounts (id, workspace_id, name, type, currency, closing_day, due_day, credit_limit, created_at, updated_at, deleted_at)
-                  VALUES (#tarjeta, #ws, 'Visa', 'CREDIT_CARD', 'PEN', 20, 5, 3000, @, @, NULL), (#vieja, #ws, 'Vieja', 'CREDIT_CARD', 'PEN', 1, 2, 3, @, @, @);
-                INSERT INTO card_statements (id, workspace_id, account_id, period, closing_date, due_date, statement_amount, minimum_payment, paid_at, created_at, updated_at)
-                  VALUES (#estado, #ws, #tarjeta, '2026-12', '2026-12-20', '2027-01-05', 250, 25, @, @, @);
+                INSERT INTO accounts (id, workspace_id, name, type, currency, closing_day, due_day, credit_limit, created_at, updated_at, deleted_at, main_card_id)
+                  VALUES (#tarjetaUsd, #ws, 'Visa', 'CREDIT_CARD', 'USD', NULL, NULL, NULL, @, @, NULL, #tarjeta),
+                         (#tarjeta, #ws, 'Visa', 'CREDIT_CARD', 'PEN', 20, 5, 3000, @, @, NULL, NULL), (#vieja, #ws, 'Vieja', 'CREDIT_CARD', 'PEN', 1, 2, 3, @, @, @, NULL);
+                INSERT INTO card_statements (id, workspace_id, account_id, period, closing_date, due_date, statement_amount, minimum_payment, paid_at, created_at, updated_at, extra_amount, total_amount)
+                  VALUES (#estado, #ws, #tarjeta, '2026-12', '2026-12-20', '2027-01-05', 250, 25, @, @, @, 40, 400.50);
                 INSERT INTO categories (id, workspace_id, name, kind, archived, created_at, updated_at, deleted_at)
                   VALUES (#sub, #ws, 'Mercado', 'EXPENSE', false, @, @, NULL), (#comida, #ws, 'Comida', 'EXPENSE', false, @, @, NULL),
                          (#quitada, #ws, 'Quitada', 'INCOME', true, @, @, @);
@@ -165,8 +166,8 @@ class BackupTest {
                          (#interes, #ws, '2026-12-03', 'EXPENSE', 'PLANNED', 5, #coop, NULL, NULL, NULL, NULL, #comida, NULL, NULL, NULL, 'installment-interest:' || #cuota1, '{}', #autor, @, @, NULL),
                          (#fijo, #ws, '2026-12-05', 'EXPENSE', 'POSTED', 50, #coop, NULL, NULL, NULL, NULL, #comida, NULL, NULL, NULL, 'rule:' || #regla || ':2026-12', '{}', #autor, @, @, @);
                 INSERT INTO exchange_rates (id, workspace_id, from_currency, to_currency, date, rate, source, created_at) VALUES (#tasa, #ws, 'USD', 'PEN', '2026-12-02', 3.752, 'MANUAL', @);
-                INSERT INTO recurring_rules (id, workspace_id, name, type, amount, is_estimated, account_id, category_id, day_of_month, start_date, end_date, active, next_run, created_at, updated_at, deleted_at)
-                  VALUES (#regla, #ws, 'Luz', 'EXPENSE', 50, true, #coop, #comida, 5, '2026-01-05', '2027-12-05', true, '2027-01-05', @, @, NULL), (#regla2, #ws, 'Quitada', 'EXPENSE', 1, false, #coop, #comida, 5, '2026-01-05', NULL, false, NULL, @, @, @);
+                INSERT INTO recurring_rules (id, workspace_id, name, type, amount, is_estimated, account_id, category_id, day_of_month, day_of_week, start_date, end_date, active, next_run, created_at, updated_at, deleted_at)
+                  VALUES (#regla, #ws, 'Luz', 'EXPENSE', 50, true, #coop, #comida, 5, NULL, '2026-01-05', '2027-12-05', true, '2027-01-05', @, @, NULL), (#regla2, #ws, 'Quitada', 'EXPENSE', 1, false, #coop, #comida, NULL, 3, '2026-01-05', NULL, false, NULL, @, @, @);
                 INSERT INTO installment_plans (id, workspace_id, card_account_id, description, purchase_transaction_id, principal_amount, installments_count, interest_type, annual_rate, first_due_date, status, created_at, updated_at, deleted_at)
                   VALUES (#plan, #ws, #tarjeta, 'Horno', #compra, 600, 3, 'RATE', 0.25, '2026-12-05', 'ACTIVE', @, @, NULL), (#plan2, #ws, #tarjeta, 'Quitado', NULL, 1, 1, 'NONE', NULL, '2026-12-05', 'DONE', @, @, @);
                 INSERT INTO installments (id, workspace_id, plan_id, number, due_date, estimated_amount, actual_amount, payment_transaction_id, interest_transaction_id, status, created_at, updated_at)
@@ -323,7 +324,7 @@ class BackupTest {
                 .valueMatches("Content-Disposition", "attachment; filename=\"copia-mi-ano-nuevo-\\d{4}-\\d\\d-\\d\\d\\.finanzas\"")
                 .expectBody().returnResult();
         assertThat(download(ana, ana.space()).lines().findFirst().orElseThrow())
-                .contains("\"name\":\"¡Mi Año \\\"nuevo\\\"!\"", "\"accounts\":3", "\"transactions\":4", "\"goals\":1", "\"projects\":1", "\"recurringRules\":1", "\"installmentPlans\":1");
+                .contains("\"name\":\"¡Mi Año \\\"nuevo\\\"!\"", "\"accounts\":4", "\"transactions\":4", "\"goals\":1", "\"projects\":1", "\"recurringRules\":1", "\"installmentPlans\":1");
     }
 
     @Test

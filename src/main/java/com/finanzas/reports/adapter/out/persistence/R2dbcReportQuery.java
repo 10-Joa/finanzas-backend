@@ -89,15 +89,22 @@ class R2dbcReportQuery implements ReportQueryPort {
               AND (t.type = 'EXPENSE' OR (t.type = 'TRANSFER' AND ta.type = 'CREDIT_CARD' AND a.type <> 'CREDIT_CARD'))
             GROUP BY 1
             UNION ALL
-            SELECT CAST(m.month AS date), 'RECURRING', a.currency, SUM(r.amount)
+            SELECT CAST(date_trunc('month', CAST(o.due AS timestamp)) AS date), 'RECURRING', a.currency, SUM(r.amount)
             FROM p JOIN recurring_rules r ON r.workspace_id = p.ws AND r.active AND r.deleted_at IS NULL AND r.type = 'EXPENSE'
             JOIN accounts a ON a.id = r.account_id AND a.workspace_id = r.workspace_id
-            CROSS JOIN LATERAL generate_series(CAST(p.first_day AS timestamp), CAST(p.last_day AS timestamp), INTERVAL '1 month') AS m(month)
-            WHERE m.month >= date_trunc('month', CAST(r.next_run AS timestamp))
-              AND (r.end_date IS NULL OR r.end_date >= LEAST(CAST(m.month AS date) + r.day_of_month - 1,
-                                                             CAST(m.month + INTERVAL '1 month' AS date) - 1))
+            CROSS JOIN LATERAL (
+                SELECT LEAST(CAST(m.month AS date) + r.day_of_month - 1, CAST(m.month + INTERVAL '1 month' AS date) - 1) AS due,
+                       to_char(m.month, 'YYYY-MM') AS period
+                FROM generate_series(CAST(p.first_day AS timestamp), CAST(p.last_day AS timestamp), INTERVAL '1 month') AS m(month)
+                WHERE r.day_of_month IS NOT NULL AND m.month >= date_trunc('month', CAST(r.next_run AS timestamp))
+                UNION ALL
+                SELECT CAST(w.week AS date) + r.day_of_week - 1, to_char(w.week, 'IYYY-"W"IW')
+                FROM generate_series(date_trunc('week', CAST(p.first_day AS timestamp)), CAST(p.last_day AS timestamp), INTERVAL '1 week') AS w(week)
+                WHERE r.day_of_week IS NOT NULL AND w.week >= date_trunc('week', CAST(r.next_run AS timestamp))
+            ) AS o
+            WHERE o.due BETWEEN p.first_day AND p.last_day AND (r.end_date IS NULL OR r.end_date >= o.due)
               AND NOT EXISTS (SELECT 1 FROM transactions g WHERE g.workspace_id = r.workspace_id
-                              AND g.idempotency_key = 'rule:' || r.id || ':' || to_char(m.month, 'YYYY-MM'))
+                              AND g.idempotency_key = 'rule:' || r.id || ':' || o.period)
             GROUP BY 1, 3""";
 
     /** El más reciente, directo o invertido; con la misma fecha, el directo (como al registrar un movimiento). */

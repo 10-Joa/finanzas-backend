@@ -240,7 +240,8 @@ info:
     | Crear proyecto o meta | `POST /projects`, `POST /savings/goals` |
 
     | Cuentas | `GET /accounts`, `GET /accounts/balances`, `GET /accounts/{accountId}`, `PUT /accounts/{accountId}`,
-    `DELETE /accounts/{accountId}`, `GET /accounts/{accountId}/statements`, `GET /transactions`, `GET /account-types`,
+    `DELETE /accounts/{accountId}`, `GET /accounts/{accountId}/statements`, `PUT /accounts/{accountId}/extra-currency`,
+    `GET /accounts/{accountId}/card-months`, `POST /accounts/{accountId}/card-payments`, `GET /transactions`, `GET /account-types`,
     `PUT /account-types/{typeId}`, `DELETE /account-types/{typeId}` |
 
     | Cuotas | `GET /installment-plans`, `GET /installment-plans/{planId}`, `DELETE /installment-plans/{planId}`,
@@ -253,8 +254,8 @@ info:
     | Editar movimiento | `GET /transactions/{transactionId}`, `PUT /transactions/{transactionId}`, `DELETE /transactions/{transactionId}`,
     `POST /transactions/{transactionId}/restore` |
 
-    | Estado de cuenta de tarjeta | `GET /accounts/{accountId}/statements`, `PUT /accounts/{accountId}/statements/{period}`
-    |
+    | Estado de cuenta de tarjeta | `GET /accounts/{accountId}/statements`, `PUT /accounts/{accountId}/statements/{period}`,
+    `GET /accounts/{accountId}/card-months`, `POST /accounts/{accountId}/card-payments` |
 
     | Estados vacíos | `GET /projects`, `GET /savings/goals` |
 
@@ -3632,6 +3633,8 @@ paths:
 
         - `dueDate` no puede ser anterior a `closingDate`; los montos son opcionales y no negativos
 
+        - `extraAmount` solo si la tarjeta acepta otra moneda
+
 
         **Errores de negocio:**
 
@@ -3656,6 +3659,278 @@ paths:
       - Estado de cuenta de tarjeta
       x-error-codes:
       - NOT_A_CREDIT_CARD
+  /accounts/{accountId}/extra-currency:
+    put:
+      tags:
+      - Accounts
+      operationId: enableExtraCurrency
+      summary: Aceptar otra moneda en una tarjeta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la tarjeta (de `GET /accounts`).
+      - $ref: '#/components/parameters/Workspace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExtraCurrencyInput'
+        description: La otra moneda y, si ya se debía algo, su saldo inicial.
+      responses:
+        '200':
+          description: Cuenta de la segunda moneda.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Hace que una tarjeta acepte también compras en otra moneda, con su propia deuda.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Cuentas
+
+
+        **Reglas de negocio:**
+
+        - Crea una cuenta con el nombre de la tarjeta y `mainCardId`; las compras en esa moneda van en ella
+
+        - Si ya la tenía, la reactiva; una tarjeta admite una sola moneda más
+
+        - Se archiva, reactiva y borra con la tarjeta, y toma su nombre
+
+        - `GET /transactions?accountId=` con la tarjeta trae los movimientos de las dos
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `ACCOUNT_NAME_TAKEN` | 409 | Ya hay otra tarjeta con ese nombre y esa moneda |
+
+        | `NOT_A_CREDIT_CARD` | 422 | La cuenta no es una tarjeta, o es la segunda moneda de una |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Usa el `id` de una tarjeta en PEN con `currency` USD
+
+        2. Mira `GET /accounts`: aparece otra con `mainCardId`'
+      x-screens:
+      - Cuentas
+      x-error-codes:
+      - ACCOUNT_NAME_TAKEN
+      - NOT_A_CREDIT_CARD
+  /accounts/{accountId}/card-months:
+    get:
+      tags:
+      - Accounts
+      operationId: listCardMonths
+      summary: Historial por mes de una tarjeta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la tarjeta (de `GET /accounts`).
+      - $ref: '#/components/parameters/Workspace'
+      responses:
+        '200':
+          description: Periodos de la tarjeta, el más reciente primero.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CardMonth'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: VIEWER
+      description: 'Lo gastado y lo pagado con una tarjeta en sus últimos 13 periodos, incluido el que está abierto.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **VIEWER**.
+
+
+        **Pantalla(s):** Cuentas, Estado de cuenta de tarjeta
+
+
+        **Reglas de negocio:**
+
+        - Solo cuentan los movimientos ya registrados (POSTED)
+
+        - Un pago es del último periodo ya cerrado; si en ese no había nada que pagar, del que está abierto
+
+        - Pasar deuda de una moneda a la otra no es un pago
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `NOT_A_CREDIT_CARD` | 422 | La cuenta no es una tarjeta, o es la segunda moneda de una |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Usa el `id` de una tarjeta con compras'
+      x-screens:
+      - Cuentas
+      - Estado de cuenta de tarjeta
+      x-error-codes:
+      - NOT_A_CREDIT_CARD
+  /accounts/{accountId}/card-payments:
+    post:
+      tags:
+      - Accounts
+      operationId: payCard
+      summary: Pagar una tarjeta
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        description: Id de la tarjeta (de `GET /accounts`).
+      - $ref: '#/components/parameters/Workspace'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardPaymentInput'
+        description: Cuánto se paga, desde qué cuenta y qué día.
+      responses:
+        '201':
+          description: Los pagos registrados.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardPayment'
+          headers:
+            X-Request-Id: *id001
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/Unprocessable'
+      x-required-role: EDITOR
+      description: 'Paga una tarjeta y, a la vez, su deuda en la segunda moneda y los intereses. Se registra todo o nada.
+
+
+        **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
+        (`GET /workspaces`). Rol mínimo: **EDITOR**.
+
+
+        **Pantalla(s):** Cuentas, Estado de cuenta de tarjeta
+
+
+        **Reglas de negocio:**
+
+        - `amount` es una transferencia a la tarjeta; `extraCost` y `extraAmount`, otra a su segunda moneda
+
+        - `interest` se anota antes como una compra de la tarjeta, con la fecha del último corte
+
+        - Con la cabecera `Idempotency-Key` un reintento no paga dos veces; aquí admite hasta 91 caracteres
+
+
+        **Errores de negocio:**
+
+
+        | Código | HTTP | Cuándo |
+
+        |---|---|---|
+
+        | `AMOUNT_MUST_BE_POSITIVE` | 422 | Un monto es cero o negativo |
+
+        | `IDEMPOTENCY_KEY_REUSED` | 409 | La clave ya se usó con un cuerpo distinto |
+
+        | `NOT_A_CREDIT_CARD` | 422 | La cuenta no es una tarjeta, o es la segunda moneda de una |
+
+        | `CATEGORY_KIND_MISMATCH` | 422 | La categoría de los intereses no es de egresos |
+
+
+        **Siempre posibles:** `VALIDATION_ERROR` (400), `AUTH_TOKEN_INVALID` (401), `NOT_A_MEMBER` / `ROLE_INSUFFICIENT`
+        (403), `NOT_FOUND` (404).
+
+
+        **Cómo probarlo en Swagger UI:**
+
+        1. Usa el `id` de una tarjeta y una cuenta de ahorro en su moneda
+
+        2. Mira `GET /accounts/balances`'
+      x-screens:
+      - Cuentas
+      - Estado de cuenta de tarjeta
+      x-error-codes:
+      - AMOUNT_MUST_BE_POSITIVE
+      - IDEMPOTENCY_KEY_REUSED
+      - NOT_A_CREDIT_CARD
+      - CATEGORY_KIND_MISMATCH
   /account-types:
     get:
       tags:
@@ -5272,7 +5547,7 @@ paths:
         '422':
           $ref: '#/components/responses/Unprocessable'
       x-required-role: EDITOR
-      description: 'Crea una regla que genera un movimiento cada mes (gimnasio, luz, sueldo).
+      description: 'Crea una regla que genera un movimiento cada mes (gimnasio, luz, sueldo) o cada semana (mercado).
 
 
         **Requisito previo:** estar autorizado (botón **Authorize**) y enviar `X-Workspace-Id` con el id de tu espacio
@@ -5284,11 +5559,12 @@ paths:
 
         **Reglas de negocio:**
 
-        - `dayOfMonth` de 1 a 31 (si el mes es más corto, el último día)
+        - `dayOfMonth` de 1 a 31 (si el mes es más corto, el último día) o `dayOfWeek` si es cada semana: uno de los dos,
+        nunca ambos
 
         - Con `isEstimated=true` los movimientos nacen PLANNED y se confirman con el monto real
 
-        - Un job genera el movimiento del mes sin duplicarlo, con el nombre de la regla como nota; si ya tocaba, aparece
+        - Un job genera el movimiento del mes, o de la semana, sin duplicarlo, con el nombre de la regla como nota; si ya tocaba, aparece
         en un minuto
 
         - `nextRun` lo calcula el servidor; no viene si la regla está en pausa o ya terminó
@@ -11410,6 +11686,12 @@ components:
           type: number
           description: Límite de crédito de la tarjeta. Solo tarjetas.
           example: 3000
+        mainCardId:
+          type: string
+          format: uuid
+          description: Solo en la segunda moneda de una tarjeta, el id de la tarjeta. Su nombre, sus fechas y su límite son
+            los de ella.
+          example: 5b0f3c1e-2a6d-5f0b-8c11-3a4e6d7f9b20
       required:
       - id
       - name
@@ -11606,6 +11888,14 @@ components:
           type: number
           description: Pago mínimo del estado de cuenta (opcional).
           example: 120
+        extraAmount:
+          type: number
+          description: La parte del estado de cuenta en la segunda moneda de la tarjeta (opcional).
+          example: 40
+        totalAmount:
+          type: number
+          description: Lo que cobra el banco por todo, intereses incluidos, en la moneda de la tarjeta (opcional).
+          example: 1010
         paidAt:
           type: string
           format: date-time
@@ -11635,10 +11925,146 @@ components:
           type: number
           description: Pago mínimo del estado de cuenta (opcional).
           example: 120
+        extraAmount:
+          type: number
+          description: La parte del estado de cuenta en la segunda moneda de la tarjeta (opcional).
+          example: 40
+        totalAmount:
+          type: number
+          description: Lo que cobra el banco por todo, intereses incluidos, en la moneda de la tarjeta (opcional).
+          example: 1010
       required:
       - closingDate
       - dueDate
       description: Fechas y montos del estado de cuenta de un mes.
+    ExtraCurrencyInput:
+      type: object
+      properties:
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          example: USD
+          description: La otra moneda (ISO 4217), distinta de la de la tarjeta.
+        openingBalance:
+          type: number
+          description: Saldo inicial en esa moneda; negativo si ya se debía algo. Por defecto 0, o el que tenía.
+          example: -25
+      required:
+      - currency
+      description: La otra moneda en la que una tarjeta acepta compras.
+    CardMonth:
+      type: object
+      properties:
+        period:
+          type: string
+          pattern: ^[0-9]{4}-(0[1-9]|1[0-2])$
+          example: 2026-12
+          description: Mes del periodo (YYYY-MM), el de su corte.
+        closingDate:
+          type: string
+          format: date
+          description: Fecha de corte. La del estado de cuenta, o la que sale del día de corte; sin él, el último día del mes.
+          example: '2026-12-20'
+        dueDate:
+          type: string
+          format: date
+          description: Fecha límite de pago. No viene si la tarjeta no tiene día de pago.
+          example: '2027-01-15'
+        spent:
+          type: number
+          description: Gastado en la moneda de la tarjeta hasta el corte. Una devolución resta.
+          example: 850
+        extraSpent:
+          type: number
+          description: Gastado en la segunda moneda hasta el corte.
+          example: 40
+        paid:
+          type: number
+          description: Pagado por este periodo en la moneda de la tarjeta, con lo que costó pagar la segunda.
+          example: 1010
+        extraPaid:
+          type: number
+          description: Pagado por este periodo desde cuentas en la segunda moneda.
+          example: 0
+        statementAmount:
+          type: number
+          description: Monto del estado de cuenta, si se anotó.
+          example: 850
+        extraAmount:
+          type: number
+          description: Su parte en la segunda moneda, si se anotó.
+          example: 40
+        totalAmount:
+          type: number
+          description: Lo que cobró el banco por todo, si se anotó.
+          example: 1010
+      required:
+      - period
+      - closingDate
+      - spent
+      - extraSpent
+      - paid
+      - extraPaid
+      description: Lo gastado y lo pagado con una tarjeta en un periodo.
+    CardPayment:
+      type: object
+      properties:
+        payment:
+          $ref: '#/components/schemas/Transaction'
+        extraPayment:
+          $ref: '#/components/schemas/Transaction'
+      required:
+      - payment
+      description: Los movimientos de un pago de tarjeta. `extraPayment` es el de su segunda moneda y no viene si no se pagó.
+    CardPaymentInput:
+      type: object
+      properties:
+        fromAccountId:
+          type: string
+          format: uuid
+          description: Cuenta de donde sale el dinero. En la moneda de la tarjeta, y que no sea otra tarjeta.
+          example: de0049b3-3d73-588d-90c5-77100784a0ad
+        date:
+          type: string
+          format: date
+          description: Fecha del pago (YYYY-MM-DD).
+          example: '2027-01-10'
+        amount:
+          type: number
+          description: Lo que se paga de la deuda en la moneda de la tarjeta, con los intereses.
+          example: 870
+        extraAmount:
+          type: number
+          description: Lo que se paga de la deuda en la segunda moneda. Va junto con `extraCost`.
+          example: 40
+        extraCost:
+          type: number
+          description: Lo que costó `extraAmount`, en la moneda de la tarjeta.
+          example: 140
+        interest:
+          type: number
+          description: La parte de `amount` que son intereses o comisiones. Se anota como una compra más de la tarjeta.
+          example: 20
+        interestCategoryId:
+          type: string
+          format: uuid
+          description: Categoría de los intereses. Obligatoria con `interest`.
+          example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
+        interestNote:
+          type: string
+          maxLength: 500
+          description: Nota del movimiento de los intereses.
+          example: Intereses de diciembre
+        note:
+          type: string
+          maxLength: 500
+          description: Nota del pago.
+          example: Pago de la tarjeta
+      required:
+      - fromAccountId
+      - date
+      - amount
+      description: Pago de una tarjeta, con su segunda moneda y sus intereses.
     Category:
       type: object
       properties:
@@ -11994,8 +12420,19 @@ components:
           example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
         dayOfMonth:
           type: integer
-          description: Día del mes en que ocurre (1 a 31). Si el mes es más corto, se usa su último día.
+          description: Día del mes en que ocurre (1 a 31), si es cada mes. Si el mes es más corto, se usa su último día.
           example: 5
+        dayOfWeek:
+          type: string
+          enum:
+          - MONDAY
+          - TUESDAY
+          - WEDNESDAY
+          - THURSDAY
+          - FRIDAY
+          - SATURDAY
+          - SUNDAY
+          description: Día de la semana en que ocurre, si es cada semana. Va este o `dayOfMonth`, nunca los dos.
         startDate:
           type: string
           format: date
@@ -12023,10 +12460,9 @@ components:
       - isEstimated
       - accountId
       - categoryId
-      - dayOfMonth
       - startDate
       - active
-      description: Regla de un gasto o ingreso que se repite cada mes (gimnasio, luz, sueldo).
+      description: Regla de un gasto o ingreso que se repite cada mes (gimnasio, luz, sueldo) o cada semana (mercado).
     RecurringRuleInput:
       type: object
       properties:
@@ -12058,8 +12494,19 @@ components:
           example: 9dc83b85-aa83-55fb-8b7d-0e30eda5f4e1
         dayOfMonth:
           type: integer
-          description: Día del mes en que ocurre (1 a 31). Si el mes es más corto, se usa su último día.
+          description: Día del mes en que ocurre (1 a 31), si es cada mes. Si el mes es más corto, se usa su último día.
           example: 5
+        dayOfWeek:
+          type: string
+          enum:
+          - MONDAY
+          - TUESDAY
+          - WEDNESDAY
+          - THURSDAY
+          - FRIDAY
+          - SATURDAY
+          - SUNDAY
+          description: Día de la semana en que ocurre, si es cada semana. Va este o `dayOfMonth`, nunca los dos.
         startDate:
           type: string
           format: date
@@ -12085,7 +12532,6 @@ components:
       - amount
       - accountId
       - categoryId
-      - dayOfMonth
       - startDate
       description: Datos para crear o editar una regla recurrente.
     Installment:

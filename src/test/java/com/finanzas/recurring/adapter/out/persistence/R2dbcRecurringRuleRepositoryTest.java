@@ -10,6 +10,7 @@ import com.finanzas.support.PostgresDatabase;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -52,7 +53,7 @@ class R2dbcRecurringRuleRepositoryTest {
     }
 
     private RuleDraft draft(String name, int day, String end, boolean active) {
-        return new RuleDraft(name, RuleType.EXPENSE, new BigDecimal("50.25"), true, account, category, day,
+        return new RuleDraft(name, RuleType.EXPENSE, new BigDecimal("50.25"), true, account, category, day, null,
                 LocalDate.parse("2026-12-01"), end == null ? null : LocalDate.parse(end), active);
     }
 
@@ -128,5 +129,13 @@ class R2dbcRecurringRuleRepositoryTest {
         repository.advance(rule, rule.advanced().pending()).block();   // pasó su fecha de fin
         assertThat(repository.existsRunningWithAccount(ws, account).block()).isFalse();
         assertThat(repository.existsWithCategory(ws, category).block()).isTrue();
+    }
+
+    @Test
+    void guarda_y_lee_una_semanal() {
+        RuleDraft weekly = new RuleDraft("Medicinas", RuleType.EXPENSE, new BigDecimal("400.00"), false, account, category, null,
+                DayOfWeek.SUNDAY, TODAY, null, true);
+        RecurringRule saved = repository.save(RecurringRule.create(ws, weekly, TODAY)).block();
+        assertThat(repository.findById(ws, saved.id()).block()).isEqualTo(saved);
     }
 }

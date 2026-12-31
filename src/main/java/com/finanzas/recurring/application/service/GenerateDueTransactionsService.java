@@ -26,7 +26,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * Registra en ledger los movimientos de las reglas que ya tocan. No necesita bloqueos: la clave de idempotencia (una por
- * regla y mes, con índice único) impide duplicar aunque corran dos instancias o el proceso se corte entre registrar el
+ * regla y mes o semana, con índice único) impide duplicar aunque corran dos instancias o el proceso se corte entre registrar el
  * movimiento y guardar el avance; y el avance solo se guarda si nadie más lo movió.
  *
  * <p>Va espacio por espacio y con topes, para que uno con mucho atraso no deje a los demás sin sus gastos fijos. Lo que no
@@ -37,7 +37,7 @@ class GenerateDueTransactionsService implements GenerateDueTransactionsUseCase {
 
     private static final Logger log = LoggerFactory.getLogger(GenerateDueTransactionsService.class);
 
-    static final int MAX_MONTHS_PER_RULE = 12;
+    static final int MAX_PERIODS_PER_RULE = 12;
     private static final int SPACES_AT_ONCE = 100;
 
     private final RecurringRuleRepository rules;
@@ -95,13 +95,13 @@ class GenerateDueTransactionsService implements GenerateDueTransactionsUseCase {
                 });
     }
 
-    /** Un movimiento por cada mes atrasado, en orden, hasta llegar a hoy o al tope de esta ejecución. */
+    /** Un movimiento por cada mes o semana de atraso, en orden, hasta llegar a hoy o al tope de esta ejecución. */
     private Mono<Integer> catchUp(WorkspaceAccess owner, RecurringRule rule, LocalDate today, int done) {
         if (!rule.isDue(today)) {
             reported.remove(rule.id());
             return Mono.just(done);
         }
-        if (done >= MAX_MONTHS_PER_RULE) {
+        if (done >= MAX_PERIODS_PER_RULE) {
             return Mono.just(done);
         }
         RecurringRule next = rule.advanced();

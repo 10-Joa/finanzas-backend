@@ -14,7 +14,7 @@ Lo que ya existe:
 | Pieza | Archivo | Estado |
 |---|---|---|
 | Tablas de la base de datos | `finanzas-schema.sql` (consolidado, 27 tablas) y `finanzas-reset.sql` | Probado en PostgreSQL 16 desde cero, con pruebas de restricciones |
-| Contrato del API | `openapi.yaml` (92 rutas, 131 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 53 códigos de error | Validado como OpenAPI 3.0.3 |
+| Contrato del API | `openapi.yaml` (96 rutas, 135 operaciones) con descripción de cada campo, regla de negocio, error y cómo probarla, y un catálogo de 53 códigos de error | Validado como OpenAPI 3.0.3 |
 | Scripts de estructura | `crear-estructura.sh` y `crear-estructura.ps1` | El de bash se probó; el de PowerShell no se pudo ejecutar donde se preparó |
 | Repositorio | https://github.com/10-Joa/finanzas-backend | Cascarón subido y revisado: 109 paquetes, contrato, Boot 4.2.0, Java 25 |
 | Referencia opcional | `finanzas-fase0.zip` (cascarón de ejemplo: `Money`, manejo de errores, `ArchitectureTest`, `application.yml`, `Dockerfile`; usa Java 21 y Boot 4.1.3, tu proyecto usará Boot 4.2.0 y Java 25) | Su build de Gradle nunca se ejecutó |
@@ -424,7 +424,7 @@ src/main/java/com/finanzas/
 │   ├── api/                                    Puerta pública del módulo
 │   ├── domain/                                 Reglas de negocio (Java puro)
 │   │   ├── RecurringRule.java
-│   │   └── NextRunCalculator.java
+│   │   └── Schedule.java
 │   ├── application/                          
 │   │   ├── port/                             
 │   │   │   ├── in/                             Casos de uso (interfaces)
@@ -1364,7 +1364,7 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 
 | Pieza | Decisión |
 |---|---|
-| Fecha que toca | `NextRunCalculator`: el día pedido o el último del mes si es más corto; después de febrero vuelve al 31 |
+| Fecha que toca | `Schedule`: el día de la semana, o el día del mes pedido o el último del mes si es más corto; después de febrero vuelve al 31 |
 | Regla nueva | Empieza como pronto en el mes en curso; no genera meses pasados aunque `startDate` sea antigua. Si el día ya pasó este mes, genera el de este mes |
 | Job | Cada minuto (`app.recurring.job-interval`, `RECURRING_JOB_INTERVAL`); se apaga con `RECURRING_JOB_ENABLED=false`. «Hoy» es el de cada espacio. Cada ejecución lleva su `requestId` |
 | No duplicar | Clave `rule:{id}:{yyyy-MM}` en `Idempotency-Key` del movimiento; el avance de `next_run` se guarda solo si nadie lo movió |
@@ -1379,7 +1379,7 @@ ledgerFacade.registerTransfer(access, date, amount, fromAccountId, goalAccountId
 
 | Capa | Clases |
 |---|---|
-| `recurring/domain` | `RecurringRule`, `RuleDraft`, `RuleType`, `NextRunCalculator` |
+| `recurring/domain` | `RecurringRule`, `RuleDraft`, `RuleType`, `Schedule` |
 | `recurring/application` | `ManageRecurringRulesUseCase`, `ListRecurringRulesQuery`, `GenerateDueTransactionsUseCase`, `RecurringRuleRepository`; `RecurringRulesService`, `GenerateDueTransactionsService`, `RecurringUsage` |
 | `recurring/adapter` | `RecurringRuleController` y DTOs, `RecurringTransactionsJob`, `R2dbcRecurringRuleRepository` |
 | `ledger.api` | `LedgerFacade.registerScheduled` (acepta una categoría archivada después) y `checkReferences`; `CategoryUsageContributor` |
@@ -2425,3 +2425,22 @@ El `workspace_id` y la estructura de roles existen desde la fase 1 aunque las in
 - **`piloto/compose.yaml`:** `db` → `usuarios` (ejecuta `db/usuarios.sql` y termina) → `api` (perfil `prod`) → `web`. Cada uno espera a que el anterior esté listo.
 - **`piloto/piloto.sh`:** crea las contraseñas y las claves, toma el correo del `.env`, y levanta, actualiza, copia o detiene. Tras arrancar repite `usuarios`, para que el API no lea `flyway_schema_history`.
 - **La web:** la imagen la crea `finanzas-web/Dockerfile`. Es el único proxy delante del API (`TRUSTED_PROXIES=1`).
+
+## G44. Paso 34 implementado: fijos semanales y tarjeta en dos monedas
+
+**Estado:** hecho; probado con Postman (colección 22). Decisiones en `docs/adr/0046`. **Base de datos:** V21 (`recurring_rules.day_of_week`) y V22 (`accounts.main_card_id`, `card_statements.extra_amount` y `total_amount`). **Contrato:** tres rutas nuevas y campos opcionales.
+
+| Pieza | Qué hace |
+|---|---|
+| `Schedule` (recurring) | Cada mes o cada semana: la primera fecha, la siguiente y la clave de cada vez |
+| `R2dbcReportQuery.COMMITMENTS` | Cuenta cada semana de un fijo semanal en su mes |
+| `Account.mainCardId`, `Account.extraCurrency` | La segunda moneda de una tarjeta |
+| `CardFinder` | Busca la tarjeta por su cuenta principal; la segunda da `NOT_A_CREDIT_CARD` |
+| `ManageExtraCurrencyService` | Crea o reactiva la segunda moneda, con la tarjeta reservada |
+| `ManageAccountsService`, `PurgeAccountService` | Archivan, reactivan, renombran y borran las dos juntas |
+| `CardCycles`, `CardMonth` | Qué días cierra cada periodo, y a cuál pertenece cada compra y cada pago |
+| `R2dbcCardActivity` | Lo gastado y lo pagado por día, en una consulta |
+| `PayCardService` | El pago de las dos deudas y los intereses, en una transacción |
+
+- **Movimientos de una tarjeta:** `GET /transactions?accountId=` con la principal trae los de las dos monedas; con la segunda, solo los suyos.
+- **Copia de seguridad:** `ACCOUNTS` sale con las principales antes que las segundas, para que al cargar exista la tarjeta. Las copias anteriores se siguen cargando.

@@ -23,6 +23,9 @@ public interface AccountRepository {
     /** Como {@link #findById}, y hasta terminar la transacción nadie puede registrar en ella: para borrarla o cambiarla. */
     Mono<Account> findByIdForUpdate(WorkspaceId workspaceId, UUID id);
 
+    /** La cuenta de la segunda moneda de una tarjeta, también archivada; o vacío si no tiene. */
+    Mono<Account> findExtraOf(WorkspaceId workspaceId, UUID cardId);
+
     /** En el orden de creación; nunca las borradas. */
     Flux<Account> findAll(WorkspaceId workspaceId, boolean includeArchived);
 

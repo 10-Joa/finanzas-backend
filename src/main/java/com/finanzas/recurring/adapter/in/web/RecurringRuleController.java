@@ -73,11 +73,11 @@ class RecurringRuleController {
 
     private static RecurringRuleCommand toCommand(RecurringRuleRequest b) {
         return new RecurringRuleCommand(b.name(), b.type(), b.amount(), b.accountId(), b.categoryId(), b.dayOfMonth(),
-                b.startDate(), b.endDate(), b.isEstimated(), b.active());
+                b.dayOfWeek(), b.startDate(), b.endDate(), b.isEstimated(), b.active());
     }
 
     private static RecurringRuleResponse toResponse(RecurringRule r) {
         return new RecurringRuleResponse(r.id(), r.name(), r.type().name(), r.amount(), r.estimated(), r.accountId(),
-                r.categoryId(), r.dayOfMonth(), r.startDate(), r.endDate(), r.active(), r.nextRun());
+                r.categoryId(), r.dayOfMonth(), r.dayOfWeek(), r.startDate(), r.endDate(), r.active(), r.nextRun());
     }
 }

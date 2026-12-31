@@ -66,6 +66,11 @@ public class InMemoryAccountRepository implements AccountRepository {
     }
 
     @Override
+    public Mono<Account> findExtraOf(WorkspaceId workspaceId, UUID cardId) {
+        return findAll(workspaceId, true).filter(a -> cardId.equals(a.mainCardId())).next();
+    }
+
+    @Override
     public Flux<Account> findAll(WorkspaceId workspaceId, boolean includeArchived) {
         return Flux.fromIterable(saved.stream()
                 .filter(a -> a.workspaceId().equals(workspaceId) && !deleted.contains(a.id()) && (includeArchived || !a.archived()))

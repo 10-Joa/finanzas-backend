@@ -145,7 +145,7 @@ class LedgerFacadeService implements LedgerFacade {
     public Flux<RegisteredTransaction> plannedExpensesOfProject(WorkspaceAccess access, UUID projectId) {
         return Flux.defer(() -> {
             RoleGuard.require(access, WorkspaceRole.VIEWER);
-            return transactions.findPage(access.workspaceId(), new TransactionFilter(null, null, null, null, projectId,
+            return transactions.findPage(access.workspaceId(), new TransactionFilter(null, null, null, null, null, projectId,
                             TransactionType.EXPENSE, TransactionStatus.PLANNED), null, Integer.MAX_VALUE)
                     .sort(Comparator.comparing(Transaction::date).thenComparing(Transaction::createdAt).thenComparing(Transaction::id))
                     .map(LedgerFacadeService::toRegistered);

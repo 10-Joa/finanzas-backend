@@ -17,7 +17,9 @@ import com.finanzas.shared.application.TransactionRunner;
 import com.finanzas.shared.domain.NotFoundException;
 import com.finanzas.shared.domain.ValidationException;
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -116,6 +118,17 @@ class RecurringRulesService implements ManageRecurringRulesUseCase, ListRecurrin
         }
         return new RuleDraft(c.name(), RuleType.parse(c.type()), c.amount(),
                 c.estimated() == null ? defaultEstimated : c.estimated(), c.accountId(), c.categoryId(), c.dayOfMonth(),
-                c.startDate(), c.endDate(), c.active() == null ? defaultActive : c.active());
+                weekday(c.dayOfWeek()), c.startDate(), c.endDate(), c.active() == null ? defaultActive : c.active());
+    }
+
+    private static DayOfWeek weekday(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return DayOfWeek.valueOf(value.strip().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            throw new ValidationException("dayOfWeek", "El día de la semana no es válido");
+        }
     }
 }

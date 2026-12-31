@@ -16,9 +16,13 @@ import java.util.UUID;
  * Cuenta del espacio (efectivo, ahorro, tarjeta de crédito o un tipo propio). El nombre es libre. Es inmutable: cada cambio
  * devuelve otra cuenta. Todas las reglas que no necesitan consultar otras cosas viven aquí; las que sí (nombre repetido,
  * movimientos, uso en otros módulos) las orquesta el caso de uso.
+ *
+ * <p>{@code mainCardId} solo está en la segunda moneda de una tarjeta: es la cuenta principal, de la que toma el nombre, el
+ * corte, el pago y el límite.
  */
 public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType type, UUID customTypeId,
-                      Money openingBalance, boolean archived, String paymentUrl, Integer closingDay, Integer dueDay, Money creditLimit) {
+                      Money openingBalance, boolean archived, String paymentUrl, Integer closingDay, Integer dueDay, Money creditLimit,
+                      UUID mainCardId) {
 
     public static final int MAX_NAME_LENGTH = 80;
     public static final int MAX_URL_LENGTH = 500;
@@ -54,29 +58,53 @@ public record Account(UUID id, WorkspaceId workspaceId, String name, AccountType
             throw new BusinessRuleException("CARD_FIELDS_NOT_ALLOWED",
                     "El día de corte, el día de pago y el límite solo se aceptan en tarjetas de crédito");
         }
+        if (mainCardId != null && (!type.isCreditCard() || closingDay != null || dueDay != null || creditLimit != null)) {
+            throw new IllegalArgumentException("La segunda moneda de una tarjeta no tiene fechas ni límite propios");
+        }
     }
 
     public static Account create(WorkspaceId workspaceId, String name, AccountType type, UUID customTypeId,
                                  Money openingBalance, String paymentUrl, Integer closingDay, Integer dueDay, Money creditLimit) {
         return new Account(UUID.randomUUID(), workspaceId, name, type, customTypeId, openingBalance, false, paymentUrl,
-                closingDay, dueDay, creditLimit);
+                closingDay, dueDay, creditLimit, null);
+    }
+
+    /** La cuenta donde van las compras de una tarjeta en otra moneda. */
+    public static Account extraCurrency(Account card, Money openingBalance) {
+        if (!card.isCreditCard() || card.mainCardId != null) {
+            throw new IllegalArgumentException("Solo una tarjeta de crédito acepta una segunda moneda");
+        }
+        if (openingBalance.currency().equals(card.currency())) {
+            throw new ValidationException("currency", "Elige una moneda distinta de la de la tarjeta");
+        }
+        return new Account(UUID.randomUUID(), card.workspaceId, card.name, AccountType.CREDIT_CARD, null, openingBalance, false, null,
+                null, null, null, card.id);
     }
 
     /** Reemplaza los datos editables (PUT); conserva id, espacio y si está archivada. */
     public Account withChanges(String newName, AccountType newType, UUID newCustomTypeId, Money newOpeningBalance,
                                String newPaymentUrl, Integer newClosingDay, Integer newDueDay, Money newCreditLimit) {
         return new Account(id, workspaceId, newName, newType, newCustomTypeId, newOpeningBalance, archived, newPaymentUrl,
-                newClosingDay, newDueDay, newCreditLimit);
+                newClosingDay, newDueDay, newCreditLimit, mainCardId);
     }
 
     public Account archive() {
         return new Account(id, workspaceId, name, type, customTypeId, openingBalance, true, paymentUrl, closingDay, dueDay,
-                creditLimit);
+                creditLimit, mainCardId);
     }
 
     public Account reactivate() {
         return new Account(id, workspaceId, name, type, customTypeId, openingBalance, false, paymentUrl, closingDay, dueDay,
-                creditLimit);
+                creditLimit, mainCardId);
+    }
+
+    public Account withOpeningBalance(Money newOpeningBalance) {
+        return withChanges(name, type, customTypeId, newOpeningBalance, paymentUrl, closingDay, dueDay, creditLimit);
+    }
+
+    /** La segunda moneda de una tarjeta se llama siempre como ella. */
+    public Account named(String newName) {
+        return withChanges(newName, type, customTypeId, openingBalance, paymentUrl, closingDay, dueDay, creditLimit);
     }
 
     public Currency currency() {
