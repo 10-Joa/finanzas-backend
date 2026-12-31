@@ -48,7 +48,7 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
     }
 
     /**
-     * Reemplaza los datos editables; solo afecta a lo que falta generar. Al reactivarla sigue desde el mes en curso: los
+     * Reemplaza los datos editables; las fechas solo afectan a lo que falta generar. Al reactivarla sigue desde el mes en curso: los
      * meses en pausa no se recuperan. Adelantar un inicio que estaba en el futuro también vuelve al mes en curso. Si ese
      * mes ya se generó, sigue en el próximo. Con una semanal es igual, por semanas.
      *
@@ -94,7 +94,12 @@ public record RecurringRule(UUID id, WorkspaceId workspaceId, String name, RuleT
 
     /** Una por regla y mes, o por regla y semana. */
     public String idempotencyKey() {
-        return "rule:" + id + ":" + schedule().periodKey(pending);
+        return keyPrefix() + schedule().periodKey(pending);
+    }
+
+    /** Con lo que empiezan las claves de todo lo que generó. */
+    public String keyPrefix() {
+        return "rule:" + id + ":";
     }
 
     public static void requireRoom(long existing) {

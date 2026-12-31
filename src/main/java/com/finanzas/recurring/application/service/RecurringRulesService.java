@@ -5,6 +5,7 @@ import com.finanzas.identity.api.WorkspaceAccess;
 import com.finanzas.identity.api.WorkspaceRole;
 import com.finanzas.identity.api.WorkspaceSettingsProvider;
 import com.finanzas.ledger.api.LedgerFacade;
+import com.finanzas.ledger.api.ScheduledData;
 import com.finanzas.recurring.application.port.in.ListRecurringRulesQuery;
 import com.finanzas.recurring.application.port.in.ManageRecurringRulesUseCase;
 import com.finanzas.recurring.application.port.in.RecurringRuleCommand;
@@ -80,7 +81,9 @@ class RecurringRulesService implements ManageRecurringRulesUseCase, ListRecurrin
                 return ledger.checkReferences(access, revised.type().name(), revised.accountId(), revised.categoryId(),
                                 current.categoryId())
                         .then(Mono.defer(() -> rules.update(revised)))
-                        .flatMap(saved -> changes.updated(access, "recurring_rule", ruleId, current, saved).thenReturn(saved));
+                        .flatMap(saved -> ledger.updateScheduled(access, saved.keyPrefix(), scheduled(current), scheduled(saved))
+                                .then(Mono.defer(() -> changes.updated(access, "recurring_rule", ruleId, current, saved)))
+                                .thenReturn(saved));
             }))).doOnSuccess(saved -> log.info("Regla recurrente actualizada user={} workspace={} regla={} próxima={}",
                     access.userId().value(), access.workspaceId().value(), ruleId, saved.nextRun()));
         });
@@ -96,6 +99,10 @@ class RecurringRulesService implements ManageRecurringRulesUseCase, ListRecurrin
                     .doOnSuccess(done -> log.info("Regla recurrente borrada user={} workspace={} regla={}",
                             access.userId().value(), access.workspaceId().value(), ruleId));
         });
+    }
+
+    private static ScheduledData scheduled(RecurringRule rule) {
+        return new ScheduledData(rule.type().name(), rule.amount(), rule.accountId(), rule.categoryId(), rule.name());
     }
 
     private Mono<RecurringRule> load(WorkspaceAccess access, UUID ruleId) {

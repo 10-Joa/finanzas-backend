@@ -13,6 +13,7 @@ import com.finanzas.identity.support.PassThroughTransactionRunner;
 import com.finanzas.identity.support.RecordingEventPublisher;
 import com.finanzas.identity.support.TestClock;
 import com.finanzas.ledger.api.NewTransaction;
+import com.finanzas.ledger.api.ScheduledData;
 import com.finanzas.recurring.application.port.in.RecurringRuleCommand;
 import com.finanzas.recurring.application.port.in.RegisterOccurrenceCommand;
 import com.finanzas.recurring.domain.RecurringRule;
@@ -33,6 +34,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Currency;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -288,6 +290,20 @@ class RecurringServicesTest {
         service.update(as(WorkspaceRole.EDITOR), rule.id(), command("60", 5, "2026-12-01", null, true)).block();
         run();
         assertThat(ledger.movements()).hasSize(1);
+    }
+
+    @Test
+    void al_editarla_avisa_de_lo_que_cambio_a_lo_que_esta_por_confirmar() {
+        RecurringRule rule = create(5, "2026-12-01");
+        UUID salary = UUID.randomUUID();
+        UUID bank = UUID.randomUUID();
+        service.update(as(WorkspaceRole.EDITOR), rule.id(), new RecurringRuleCommand("Sueldo", "INCOME", new BigDecimal("80"), bank, salary, 5,
+                null, LocalDate.parse("2026-12-01"), null, null, null)).block();
+
+        assertThat(ledger.updatedPrefix).isEqualTo("rule:" + rule.id() + ":");
+        assertThat(ledger.updates).containsExactly(List.of(
+                new ScheduledData("EXPENSE", new BigDecimal("50"), account, category, "Gimnasio"),
+                new ScheduledData("INCOME", new BigDecimal("80"), bank, salary, "Sueldo")));
     }
 
     @Test

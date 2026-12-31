@@ -2444,3 +2444,11 @@ El `workspace_id` y la estructura de roles existen desde la fase 1 aunque las in
 
 - **Movimientos de una tarjeta:** `GET /transactions?accountId=` con la principal trae los de las dos monedas; con la segunda, solo los suyos.
 - **Copia de seguridad:** `ACCOUNTS` sale con las principales antes que las segundas, para que al cargar exista la tarjeta. Las copias anteriores se siguen cargando.
+
+## G45. Paso 35 implementado: los pendientes siguen a su fijo
+
+**Estado:** hecho. Decisiones en `docs/adr/0047`. Sin cambios en la base ni en la forma del contrato.
+
+- **`PendingFollower` (ledger):** aplica el cambio a cada pendiente, ya reservado, y respeta lo corregido a mano. Se llama con `LedgerFacade.updateScheduled`.
+- **`RecurringRule.keyPrefix()`:** con lo que empiezan las claves de todo lo que generó una regla. Así se encuentran sus pendientes.
+- **`Column.SERVER_KEY` (backups):** reconoce también las claves semanales.

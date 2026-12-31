@@ -231,7 +231,7 @@ Pruebas de componentes con Testing Library (Vitest o Jest), pruebas de servicios
 - Al crear una regla que ya tocaba este mes (o que toca hoy), su movimiento aparece en menos de un minuto, no en la respuesta: refresca la lista de movimientos.
 - Una regla nueva nunca genera meses anteriores al actual, aunque `startDate` sea antigua. Si la persona quiere registrar el pasado, que lo haga a mano.
 - Una regla estimada genera un pendiente: «Marcar como pagado» usa el flujo del paso 4 (editar el monto con `PUT` si cambió y luego `confirm`).
-- Al pausar, los meses de la pausa no se recuperan. Editar o borrar una regla no toca los movimientos ya generados.
+- Al pausar, los meses de la pausa no se recuperan. Borrar una regla no toca los movimientos ya generados. Editarla cambia los que siguen por confirmar (paso 35), menos lo corregido a mano; los confirmados no se tocan.
 - Borrar una cuenta que usa una regla activa responde 409 `ACCOUNT_IN_USE`: ofrece ir a la regla para cambiarla, pausarla o borrarla.
 - El movimiento lleva el nombre de la regla en `note`, y como autor (`createdBy`) a la persona dueña del espacio.
 

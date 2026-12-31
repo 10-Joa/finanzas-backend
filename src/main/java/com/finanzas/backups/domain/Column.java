@@ -22,7 +22,7 @@ record Column(String name, Kind kind, int maxLength) {
 
     private static final int MAX_YEAR = 2999;
     /** Las claves que pone el servidor: dicen qué meses generó ya un fijo y qué interés va con qué pago. */
-    private static final Pattern SERVER_KEY = Pattern.compile("(rule:|installment-[a-z]+:)([0-9a-f-]{36})(:\\d{4}-\\d{2})?");
+    private static final Pattern SERVER_KEY = Pattern.compile("(rule:|installment-[a-z]+:)([0-9a-f-]{36})(:\\d{4}-(?:W?\\d{2}))?");
 
     /** El valor listo para guardar; null si no debe guardarse. {@code newId}: el id que toma cada uno en el espacio nuevo. */
     Object accept(Object value, UnaryOperator<UUID> newId) {

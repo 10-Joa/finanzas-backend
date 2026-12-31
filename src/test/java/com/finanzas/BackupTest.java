@@ -164,7 +164,8 @@ class BackupTest {
                          (#cambio, #ws, '2026-12-02', 'TRANSFER', 'POSTED', 100, #efectivo, #coop, 375.20, 3.752, 375.20, NULL, NULL, NULL, NULL, NULL, '{}', #autor, @, @, NULL),
                          (#cuota1, #ws, '2026-12-03', 'TRANSFER', 'POSTED', 200, #coop, #tarjeta, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'installment-payment:' || #compra, '{}', #autor, @, @, NULL),
                          (#interes, #ws, '2026-12-03', 'EXPENSE', 'PLANNED', 5, #coop, NULL, NULL, NULL, NULL, #comida, NULL, NULL, NULL, 'installment-interest:' || #cuota1, '{}', #autor, @, @, NULL),
-                         (#fijo, #ws, '2026-12-05', 'EXPENSE', 'POSTED', 50, #coop, NULL, NULL, NULL, NULL, #comida, NULL, NULL, NULL, 'rule:' || #regla || ':2026-12', '{}', #autor, @, @, @);
+                         (#fijo, #ws, '2026-12-05', 'EXPENSE', 'POSTED', 50, #coop, NULL, NULL, NULL, NULL, #comida, NULL, NULL, NULL, 'rule:' || #regla || ':2026-12', '{}', #autor, @, @, @),
+                         (#semana, #ws, '2026-12-09', 'EXPENSE', 'PLANNED', 1, #coop, NULL, NULL, NULL, NULL, #comida, NULL, NULL, NULL, 'rule:' || #regla2 || ':2026-W50', '{}', #autor, @, @, @);
                 INSERT INTO exchange_rates (id, workspace_id, from_currency, to_currency, date, rate, source, created_at) VALUES (#tasa, #ws, 'USD', 'PEN', '2026-12-02', 3.752, 'MANUAL', @);
                 INSERT INTO recurring_rules (id, workspace_id, name, type, amount, is_estimated, account_id, category_id, day_of_month, day_of_week, start_date, end_date, active, next_run, created_at, updated_at, deleted_at)
                   VALUES (#regla, #ws, 'Luz', 'EXPENSE', 50, true, #coop, #comida, 5, NULL, '2026-01-05', '2027-12-05', true, '2027-01-05', @, @, NULL), (#regla2, #ws, 'Quitada', 'EXPENSE', 1, false, #coop, #comida, NULL, 3, '2026-01-05', NULL, false, NULL, @, @, @);
@@ -190,7 +191,7 @@ class BackupTest {
         int[] second = {0};
         String ready = Pattern.compile("#(\\w+)").matcher(script).replaceAll(m -> "'" + ids.computeIfAbsent(m.group(1), n -> UUID.randomUUID().toString()) + "'");
         ready = Pattern.compile("@").matcher(ready).replaceAll(m -> "timestamptz '2026-12-01 10:00:00.123456+00' + interval '" + second[0]++ + " seconds'");
-        ready = ready.replaceAll("'(rule:|installment-\\w+:)' \\|\\| '([0-9a-f-]+)'(?: \\|\\| '(:[0-9-]+)')?", "'$1$2$3'").replace("null'", "'");
+        ready = ready.replaceAll("'(rule:|installment-\\w+:)' \\|\\| '([0-9a-f-]+)'(?: \\|\\| '(:[0-9W-]+)')?", "'$1$2$3'").replace("null'", "'");
         for (String statement : ready.split(";\\n")) {
             if (!statement.isBlank()) {
                 sql(statement);
@@ -227,7 +228,7 @@ class BackupTest {
         List<String> before = new ArrayList<>(withoutIds(file.replace("\"idempotency_key\":\"clave-del-cliente\",", "")));
         assertThat(withoutIds(again)).isEqualTo(before);
         assertThat(count("asset_contents", "workspace_id = '" + space + "' AND content = (SELECT content FROM asset_contents WHERE asset_id = '" + ids.get("foto") + "')")).isOne();
-        assertThat(count("transactions", "workspace_id = '" + space + "' AND created_by = '" + ana.id() + "'")).isEqualTo(5);
+        assertThat(count("transactions", "workspace_id = '" + space + "' AND created_by = '" + ana.id() + "'")).isEqualTo(6);
         assertThat(count("savings_contributions", "workspace_id = '" + space + "' AND created_by = '" + ana.id() + "'")).isEqualTo(2);
         assertThat(count("transactions t JOIN recurring_rules r ON r.workspace_id = t.workspace_id",
                 "t.workspace_id = '" + space + "' AND t.idempotency_key = 'rule:' || r.id || ':2026-12'")).isOne();

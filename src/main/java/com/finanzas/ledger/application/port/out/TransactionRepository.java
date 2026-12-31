@@ -28,6 +28,9 @@ public interface TransactionRepository {
     /** El movimiento de esa clave de idempotencia, BORRADO O NO (la clave sigue consumida), o vacío. */
     Mono<Transaction> findByIdempotencyKey(WorkspaceId workspaceId, String key);
 
+    /** Los pendientes no borrados cuya clave de idempotencia empieza así. */
+    Flux<UUID> findPlannedIds(WorkspaceId workspaceId, String keyPrefix);
+
     /** Borrado lógico. */
     Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at);
 

@@ -5664,7 +5664,10 @@ paths:
 
         **Reglas de negocio:**
 
-        - Los cambios aplican a los movimientos futuros; los ya generados no se tocan
+        - Los movimientos por confirmar (`PLANNED`) que ya generó toman el tipo, el nombre, el monto, la cuenta y la categoría
+        nuevos, menos lo que se haya corregido a mano en ellos; su fecha no cambia. Los confirmados no se tocan
+
+        - Si pasan a una cuenta en otra moneda sin tipo de cambio guardado, esos pendientes se quedan como estaban
 
         - `active=false` la pausa. Al reactivarla sigue desde el mes en curso: los meses en pausa no se recuperan
 

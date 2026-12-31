@@ -91,6 +91,12 @@ public class InMemoryTransactionRepository implements TransactionRepository {
     }
 
     @Override
+    public Flux<UUID> findPlannedIds(WorkspaceId workspaceId, String keyPrefix) {
+        return Flux.fromIterable(saved.stream().filter(t -> t.workspaceId().equals(workspaceId) && !t.isPosted() && !deleted.contains(t.id())
+                && t.idempotency() != null && t.idempotency().key().startsWith(keyPrefix)).map(Transaction::id).toList());
+    }
+
+    @Override
     public Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at) {
         deleted.add(id);
         return Mono.empty();

@@ -54,6 +54,7 @@ Plantilla de mensaje:
 | 32 | Prueba piloto en Docker: web, API y base, como publicadas | **Hecho**. Detalle en `03-BACK.md` G43, `docs/adr/0044` y `piloto/README.md` |
 | 33 | Correcciones de la revisión final: correo confirmado para los archivos, límites que se recuerdan y fijos al despertar | **Hecho**. Detalle en `docs/adr/0045` |
 | 34 | Fijos semanales y tarjeta en dos monedas. En la web, el paso F11 | **Hecho**. Detalle en `docs/adr/0046` |
+| 35 | Al editar un fijo, sus movimientos por confirmar cambian con él | **Hecho; probado con Postman**. Detalle en `docs/adr/0047` |
 
 Endpoints del contrato: **131** (dos agregados en el paso 9B, uno en el 10, cuatro en el 13, dos en el 16, tres en el 20, cuatro en el 21, uno en el 22, uno en el 23, uno en el 26, dos en el 27, tres en el 28, uno en el 29 y uno en el 30); **todos implementados**.
 
@@ -428,7 +429,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 - `nextRun` lo calcula el servidor (`Schedule`, dominio puro)
 - **Job diario** en `adapter/in/job` (`@Scheduled`): para cada regla activa con `next_run <= hoy` (hoy según la zona de **cada espacio**) (se revisa cada minuto, configurable) crea el movimiento con la clave de idempotencia `rule:{id}:{yyyy-MM}` y avanza `next_run`. Si el servidor estuvo apagado, **se pone al día** los meses pendientes
 - Con varias instancias no hace falta bloquear: la clave de idempotencia impide duplicar y el avance de `next_run` solo se guarda si nadie lo movió (ADR 0012)
-- Editar una regla afecta solo a los movimientos futuros; borrarla no borra los ya generados; implementa `AccountUsageContributor` (una cuenta con reglas activas no se puede borrar)
+- Editar una regla afecta a los movimientos futuros y a los que siguen por confirmar (paso 35); borrarla no borra los ya generados; implementa `AccountUsageContributor` (una cuenta con reglas activas no se puede borrar)
 
 **Piezas a crear:**
 

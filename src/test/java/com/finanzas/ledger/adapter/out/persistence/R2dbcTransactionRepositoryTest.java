@@ -125,6 +125,31 @@ class R2dbcTransactionRepositoryTest {
     }
 
     @Test
+    void encuentra_los_pendientes_de_una_regla() {
+        UUID planned = insert(ws, "2026-12-01", "5", "a");
+        UUID weekly = insert(ws, "2026-12-01", "5", "a");
+        UUID posted = insert(ws, "2026-12-01", "5", "a");
+        UUID deleted = insert(ws, "2026-12-01", "5", "a");
+        UUID another = insert(ws, "2026-12-01", "5", "a");
+        UUID foreign = insert(other, "2026-12-01", "5", "a");
+        insert(ws, "2026-12-01", "5", "sin clave");
+        sql("UPDATE transactions SET status = 'PLANNED' WHERE id <> '" + posted + "'");
+        key(planned, "rule:1:2026-12");
+        key(weekly, "rule:1:2026-W52");
+        key(posted, "rule:1:2026-11");
+        key(deleted, "rule:1:2026-10");
+        key(another, "rule:12:2026-12");
+        key(foreign, "rule:1:2026-12");
+        repository.markDeleted(ws, deleted, Instant.now()).block();
+
+        assertThat(repository.findPlannedIds(ws, "rule:1:").collectList().block()).containsExactlyInAnyOrder(planned, weekly);
+    }
+
+    private static void key(UUID id, String key) {
+        sql("UPDATE transactions SET idempotency_key = '" + key + "' WHERE id = '" + id + "'");
+    }
+
+    @Test
     void entrega_fecha_monto_y_nota_de_los_vigentes_del_rango() {
         insert(ws, "2026-11-30", "1", "antes");
         insert(ws, "2026-12-01", "5.50", "Taxi");
