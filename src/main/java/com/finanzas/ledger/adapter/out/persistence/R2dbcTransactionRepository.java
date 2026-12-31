@@ -111,6 +111,16 @@ class R2dbcTransactionRepository implements TransactionRepository {
     }
 
     @Override
+    public Flux<UUID> findPlannedIds(WorkspaceId workspaceId, String keyPrefix) {
+        return db.sql("SELECT id FROM transactions WHERE workspace_id = :ws AND status = 'PLANNED' AND deleted_at IS NULL "
+                        + "AND starts_with(idempotency_key, :prefix) ORDER BY id")
+                .bind("ws", workspaceId.value())
+                .bind("prefix", keyPrefix)
+                .map((row, metadata) -> row.get("id", UUID.class))
+                .all();
+    }
+
+    @Override
     public Mono<Void> markDeleted(WorkspaceId workspaceId, UUID id, Instant at) {
         return db.sql("UPDATE transactions SET deleted_at = :at, updated_at = now(), version = version + 1 "
                         + "WHERE id = :id AND workspace_id = :ws AND deleted_at IS NULL")

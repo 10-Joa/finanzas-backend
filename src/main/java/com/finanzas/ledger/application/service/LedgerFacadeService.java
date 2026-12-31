@@ -7,6 +7,7 @@ import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
+import com.finanzas.ledger.api.ScheduledData;
 import com.finanzas.ledger.application.port.in.CategoryCommand;
 import com.finanzas.ledger.application.port.in.ListCategoriesQuery;
 import com.finanzas.ledger.application.port.in.ManageCategoriesUseCase;
@@ -45,12 +46,14 @@ class LedgerFacadeService implements LedgerFacade {
     private final ListCategoriesQuery listCategories;
     private final ManageCategoriesUseCase manageCategories;
     private final TransactionRepository transactions;
+    private final PendingFollower pending;
     private final Clock clock;
     private final ChangeLog changes;
 
     LedgerFacadeService(RegisterTransactionUseCase register, TransactionAssembler assembler, AccountRepository accounts,
                         ExchangeRateLookup rates, ListCategoriesQuery listCategories,
-                        ManageCategoriesUseCase manageCategories, TransactionRepository transactions, Clock clock, ChangeLog changes) {
+                        ManageCategoriesUseCase manageCategories, TransactionRepository transactions, PendingFollower pending,
+                        Clock clock, ChangeLog changes) {
         this.register = register;
         this.assembler = assembler;
         this.accounts = accounts;
@@ -58,6 +61,7 @@ class LedgerFacadeService implements LedgerFacade {
         this.listCategories = listCategories;
         this.manageCategories = manageCategories;
         this.transactions = transactions;
+        this.pending = pending;
         this.clock = clock;
         this.changes = changes;
     }
@@ -70,6 +74,14 @@ class LedgerFacadeService implements LedgerFacade {
     @Override
     public Mono<RegisteredTransaction> registerScheduled(WorkspaceAccess access, NewTransaction t, String idempotencyKey) {
         return register.registerScheduled(access, toCommand(t), idempotencyKey).map(LedgerFacadeService::toRegistered);
+    }
+
+    @Override
+    public Mono<Void> updateScheduled(WorkspaceAccess access, String keyPrefix, ScheduledData before, ScheduledData after) {
+        return Mono.defer(() -> {
+            RoleGuard.require(access, WorkspaceRole.EDITOR);
+            return pending.follow(access, keyPrefix, before, after);
+        });
     }
 
     @Override

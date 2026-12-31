@@ -92,7 +92,7 @@ class LedgerScenario {
     final AccountBalancesService balances = new AccountBalancesService(context, balanceQuery, lookup);
     final ExchangeRatesService exchangeRates = new ExchangeRatesService(rates, changes);
     final LedgerFacadeService facade = new LedgerFacadeService(register, assembler, accounts, lookup, listCategories,
-            manageCategories, transactions, clock, changes);
+            manageCategories, transactions, new PendingFollower(context, assembler, accounts, transactions, changes), clock, changes);
 
     WorkspaceAccess access(WorkspaceId workspace, WorkspaceRole role) {
         return new WorkspaceAccess(workspace, user, role);

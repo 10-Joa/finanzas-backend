@@ -25,6 +25,12 @@ public interface LedgerFacade {
     Mono<RegisteredTransaction> registerScheduled(WorkspaceAccess access, NewTransaction transaction, String idempotencyKey);
 
     /**
+     * Lo programado cambió: sus movimientos sin confirmar (los de clave {@code keyPrefix}…) toman los datos nuevos, menos lo que
+     * la persona corrigió a mano. La fecha no cambia, y los confirmados no se tocan. Va en la transacción de quien llama.
+     */
+    Mono<Void> updateScheduled(WorkspaceAccess access, String keyPrefix, ScheduledData before, ScheduledData after);
+
+    /**
      * Comprueba que se puede programar dinero con esa cuenta y esa categoría: existen en el espacio, no están archivadas
      * (400 VALIDATION_ERROR) y la categoría es del tipo indicado (422 CATEGORY_KIND_MISMATCH).
      *

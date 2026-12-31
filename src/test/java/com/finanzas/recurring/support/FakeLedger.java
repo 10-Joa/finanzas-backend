@@ -5,6 +5,7 @@ import com.finanzas.ledger.api.AccountInfo;
 import com.finanzas.ledger.api.LedgerFacade;
 import com.finanzas.ledger.api.NewTransaction;
 import com.finanzas.ledger.api.RegisteredTransaction;
+import com.finanzas.ledger.api.ScheduledData;
 import com.finanzas.shared.domain.ConflictException;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -97,6 +98,17 @@ public class FakeLedger implements LedgerFacade {
     @Override
     public Mono<Void> deleteTransaction(WorkspaceAccess access, UUID transactionId) {
         throw new UnsupportedOperationException("Este módulo no lo usa");
+    }
+
+    /** Cada aviso de que una regla cambió: antes y después. */
+    public final List<List<ScheduledData>> updates = new ArrayList<>();
+    public String updatedPrefix;
+
+    @Override
+    public Mono<Void> updateScheduled(WorkspaceAccess access, String keyPrefix, ScheduledData before, ScheduledData after) {
+        updates.add(List.of(before, after));
+        updatedPrefix = keyPrefix;
+        return Mono.empty();
     }
 
     @Override
