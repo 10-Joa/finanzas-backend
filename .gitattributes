@@ -6,3 +6,7 @@
 # Se ejecutan dentro de Linux, aunque se descarguen en Windows
 *.sh text eol=lf
 db/usuarios.sql text eol=lf
+
+# Los escribe db/generar.py con saltos de Linux: sin esto, en Windows salen como modificados sin estarlo
+/db/*.sql text eol=lf
+/db/cambios/*.sql text eol=lf
