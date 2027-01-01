@@ -819,7 +819,7 @@ Después del paso 4 los pasos 5 a 9 y 11 son independientes entre sí: se pueden
 
 ## 6. Plan del frontend (`finanzas-web`)
 
-> **Estado:** F0 a F9 y F10A a F10E3 hechos; F10F0 a F10F2 también; F10F3 (anotar sin conexión) queda para más adelante; siguiente, F10G (publicación). El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
+> **Estado:** F0 a F9 y F10A a F10E3 hechos; F10F0 a F10F2 también; F10F3 (anotar sin conexión) queda para más adelante; F11 y F10G (publicación) hechos el 2026-12-31. El detalle de cada paso está en `finanzas-web/docs/02-PLAN.md`.
 
 El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.md`). El trabajo del front es construirlas sobre el contrato `openapi.yaml`. Cada paso del front necesita el paso de backend indicado.
 
@@ -851,7 +851,7 @@ El diseño ya está hecho: el canvas con **41 pantallas** (enlace en `04-FRONT.m
 - **Abandonar un espacio:** resuelto en el paso 13. **Transferir la propiedad** sigue fuera del contrato.
 - **Categorías iniciales:** eliminadas en el paso 22 (ADR 0029).
 - **Rotación de claves JWT con JWKS** y caché de la comprobación de sesión: descartadas por ahora (ADR 0020).
-- **Despliegue:** el perfil de producción ya existe (`07-DESPLIEGUE.md`). El piloto está hecho (`piloto/README.md`). Falta publicar cada parte.
+- **Despliegue:** el perfil de producción ya existe (`07-DESPLIEGUE.md`). El piloto está hecho (`piloto/README.md`). Publicado el 2026-12-31: API en Render, base en Neon y web en Vercel.
 
 ## 8. Cómo cerrar un paso
 
