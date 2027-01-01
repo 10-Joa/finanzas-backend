@@ -1,6 +1,6 @@
 # Despliegue: qué necesita el backend para publicarse
 
-> Aún **no hay nada publicado**. Este documento dice qué configurar y con qué se comprobó. El piloto en Docker está en `piloto/README.md`.
+> **Publicado el 2026-12-31:** API en Render, base en Neon y web en Vercel, desde la rama `produccion`. Este documento dice qué configurar y con qué se comprobó. El piloto en Docker está en `piloto/README.md`.
 
 ## 1. Los tres entornos
 
